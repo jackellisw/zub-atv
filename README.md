@@ -25,3 +25,6 @@ product brief is [PROJECT_BRIEF.md](PROJECT_BRIEF.md); build progress is in
   the tvOS simulator.
 - `scripts/test-server/` runs a local Jellyfin with test media for end-to-end
   checks. See its README.
+- `scripts/player-smoke.sh` plays one test file in the tvOS simulator through
+  the app's `-ZenPlayURL` debug entry and saves the player log and screenshots.
+  The launch arguments are listed in `App/Sources/DebugPlayer.swift`.

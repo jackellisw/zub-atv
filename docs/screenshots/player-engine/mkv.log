@@ -1,0 +1,37 @@
+2026-12-07 23:28:00.892 Df [ZenPlayer:debug] engine created in 60 ms
+2026-12-07 23:28:01.166 Df [ZenPlayer:debug] debug play http://127.0.0.1:8765/Movies/Test%20Pattern%20%282020%29/Test%20Pattern%20%282020%29.mkv
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [cplayer] ● Video  --vid=1               (h264 1920x1080 23.976 fps)
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [cplayer] ● Audio  --aid=1  --alang=eng  'English Stereo' (aac 2ch 48000 Hz) [default]
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [cplayer] ○ Audio  --aid=2  --alang=fre  'French 5.1' (ac3 6ch 48000 Hz)
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [cplayer] ○ Subs   --sid=1  --slang=eng  'English SRT' (subrip)
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [cplayer] ○ Subs   --sid=2  --slang=eng  'English Styled ASS' (ass)
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [display-tags] File tags:
+2026-12-07 23:28:01.186 I  [ZenPlayer:mpv] mpv [display-tags]  Title: Test Pattern
+2026-12-07 23:28:01.242 E  [ZenPlayer:mpv] mpv [ffmpeg/video] h264: Failed setup for format videotoolbox_vld: hwaccel initialisation returned error.
+2026-12-07 23:28:01.242 E  [ZenPlayer:mpv] mpv [ffmpeg/video] h264: no frame!
+2026-12-07 23:28:01.244 Df [ZenPlayer:mpv] file loaded 79 ms after load
+2026-12-07 23:28:01.442 I  [ZenPlayer:mpv] mpv [cplayer] AO: [avfoundation] 48000Hz stereo 2ch float
+2026-12-07 23:28:01.442 Df [ZenPlayer:mpv] video configured 277 ms after load
+2026-12-07 23:28:01.506 Df [ZenPlayer:mpv] video configured 340 ms after load
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer] VO: [gpu-next] 1920x1080 yuv420p
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer] Track switched:
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer]  ● Video  --vid=1               (h264 [High] 1920x1080 23.976 fps)
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer]  ● Audio  --aid=1  --alang=eng  'English Stereo' (aac [LC] 2ch 48000 Hz) [default]
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer]  ○ Audio  --aid=2  --alang=fre  'French 5.1' (ac3 6ch 48000 Hz)
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer]  ○ Subs   --sid=1  --slang=eng  'English SRT' (subrip)
+2026-12-07 23:28:01.506 I  [ZenPlayer:mpv] mpv [cplayer]  ● Subs   --sid=2  --slang=eng  'English Styled ASS' (ass)
+2026-12-07 23:28:01.565 I  [ZenPlayer:display] Match Content is off, display mode left alone
+2026-12-07 23:28:01.565 I  [ZenPlayer:display] Match Content is off, display mode left alone
+2026-12-07 23:28:01.565 Df [ZenPlayer:mpv] first frame 399 ms after load
+2026-12-07 23:28:02.226 Df [ZenPlayer:debug] stats state=playing t=0.71 cached=- aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=1/0 vbr=- audio=aac abr=0.13Mb/s net=0.1MB/s buffer=175.7s color=bt.709/bt.1886 range=sdr startup=399ms seek=-
+2026-12-07 23:28:03.240 Df [ZenPlayer:debug] stats state=playing t=1.75 cached=- aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=1/0 vbr=2.48Mb/s audio=aac abr=0.13Mb/s net=50.8MB/s buffer=174.7s color=bt.709/bt.1886 range=sdr startup=399ms seek=-
+2026-12-07 23:28:04.280 Df [ZenPlayer:debug] stats state=playing t=2.79 cached=2.0-180.0 aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=1/0 vbr=2.48Mb/s audio=aac abr=0.12Mb/s net=50.6MB/s buffer=173.7s color=bt.709/bt.1886 range=sdr startup=399ms seek=-
+2026-12-07 23:28:04.623 Df [ZenPlayer:debug] debug seek to 101.000000
+2026-12-07 23:28:04.690 Df [ZenPlayer:mpv] seek done in 67 ms
+2026-12-07 23:28:05.322 Df [ZenPlayer:debug] stats state=playing t=100.77 cached=2.0-180.0 aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=0.0MB/s buffer=75.6s color=bt.709/bt.1886 range=sdr startup=399ms seek=67ms
+2026-12-07 23:28:06.334 Df [ZenPlayer:debug] stats state=playing t=101.77 cached=2.0-180.0 aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=2.62Mb/s audio=aac abr=0.12Mb/s net=0.0MB/s buffer=74.6s color=bt.709/bt.1886 range=sdr startup=399ms seek=67ms
+2026-12-07 23:28:07.379 Df [ZenPlayer:debug] stats state=playing t=102.81 cached=2.0-180.0 aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=2.62Mb/s audio=aac abr=0.12Mb/s net=0.0MB/s buffer=73.6s color=bt.709/bt.1886 range=sdr startup=399ms seek=67ms
+2026-12-07 23:28:07.825 Df [ZenPlayer:debug] debug seek to 122.000000
+2026-12-07 23:28:07.896 Df [ZenPlayer:mpv] seek done in 70 ms
+2026-12-07 23:28:07.910 Df [ZenPlayer:debug] debug script done
+2026-12-07 23:28:07.910 Df [ZenPlayer:debug] stats state=playing t=120.16 cached=2.0-180.0 aid=1 sid=4 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=2.62Mb/s audio=aac abr=0.12Mb/s net=0.0MB/s buffer=73.6s color=bt.709/bt.1886 range=sdr startup=399ms seek=70ms
