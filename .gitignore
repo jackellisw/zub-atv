@@ -7,3 +7,4 @@ build/
 *.xcresult
 Local.xcconfig
 decisions.local.tsv
+.claude/worktrees/
