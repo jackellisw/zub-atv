@@ -3,7 +3,7 @@ import ZenCore
 
 // Wire types to ZenCore types. Pure functions, so fixtures test them without a server.
 
-extension ItemDTO {
+package extension ItemDTO {
     var kind: ItemKind? {
         switch self.Type {
         case "Movie": .movie
@@ -92,7 +92,7 @@ extension UserDataDTO {
     }
 }
 
-extension MediaStreamDTO {
+package extension MediaStreamDTO {
     var range: DynamicRange {
         switch VideoRangeType {
         case "SDR": return .sdr
@@ -104,14 +104,35 @@ extension MediaStreamDTO {
         case "DOVIWithHLG": return .dolbyVision(profile: DvProfile ?? 8, compatibleWith: .hlg)
         case "DOVIWithSDR": return .dolbyVision(profile: DvProfile ?? 8, compatibleWith: .sdr)
         case "DOVIWithEL", "DOVIWithELHDR10Plus": return .dolbyVision(profile: DvProfile ?? 7, compatibleWith: .hdr10)
-        default:
-            // Unknown or DOVIInvalid: describe the base layer from its transfer curve.
-            switch ColorTransfer {
-            case "smpte2084": return .hdr10
-            case "arib-std-b67": return .hlg
-            default: return .sdr
-            }
+        default: break
         }
+        switch ExtendedVideoType {
+        case "Hdr10": return .hdr10
+        case "Hdr10Plus": return .hdr10Plus
+        case "HyperLogGamma": return .hlg
+        case "DolbyVision": return embyDolbyVision
+        default: break
+        }
+        // Unknown, DOVIInvalid or Emby's None: describe the base layer from its transfer curve.
+        switch ColorTransfer {
+        case "smpte2084": return .hdr10
+        case "arib-std-b67": return .hlg
+        default: return .sdr
+        }
+    }
+
+    /// `DoviProfile81` is profile 8 with compatibility id 1. The id names the fallback layer:
+    /// 1 HDR10, 2 SDR, 4 HLG, 6 HDR10 under a profile 7 enhancement layer, 0 none.
+    private var embyDolbyVision: DynamicRange {
+        let digits = (ExtendedVideoSubType ?? "").compactMap(\.wholeNumberValue)
+        guard digits.count == 2 else { return .dolbyVision(profile: 5, compatibleWith: nil) }
+        let fallback: DynamicRange.Fallback? = switch digits[1] {
+        case 1, 6: .hdr10
+        case 2: .sdr
+        case 4: .hlg
+        default: nil
+        }
+        return .dolbyVision(profile: digits[0], compatibleWith: fallback)
     }
 
     var videoTrack: VideoTrack {
@@ -137,7 +158,7 @@ extension MediaStreamDTO {
     }
 }
 
-extension MediaSegmentDTO {
+package extension MediaSegmentDTO {
     var segment: MediaSegment? {
         let kind: MediaSegment.Kind? = switch self.Type {
         case "Intro": .intro
@@ -151,14 +172,40 @@ extension MediaSegmentDTO {
     }
 }
 
-extension Connection {
+package extension [ChapterDTO] {
+    /// Real chapters, without Emby's intro and credits markers.
+    var chapters: [Chapter] {
+        filter { ($0.MarkerType ?? "Chapter") == "Chapter" }.map { Chapter(start: Wire.seconds($0.StartPositionTicks), name: $0.Name) }
+    }
+
+    /// Emby's markers as segments: the intro runs from `IntroStart` to `IntroEnd`, the
+    /// credits from `CreditsStart` to the end.
+    func markerSegments(runtime: TimeInterval?) -> [MediaSegment] {
+        func marker(_ type: String) -> TimeInterval? {
+            first { $0.MarkerType == type }.map { Wire.seconds($0.StartPositionTicks) }
+        }
+        var segments: [MediaSegment] = []
+        if let start = marker("IntroStart"), let end = marker("IntroEnd"), end > start {
+            segments.append(MediaSegment(kind: .intro, start: start, end: end))
+        }
+        if let start = marker("CreditsStart"), let runtime, runtime > start {
+            segments.append(MediaSegment(kind: .outro, start: start, end: runtime))
+        }
+        return segments
+    }
+}
+
+package extension Connection {
     /// Joins the item (chapters, trickplay, resume point), the direct-play answer and the
-    /// skip segments into what the player needs.
+    /// skip segments into what the player needs. Jellyfin's segments arrive separately;
+    /// Emby's are markers among the chapters.
     func playbackSource(item: ItemDTO, info: PlaybackInfoResponseDTO, segments: [MediaSegmentDTO]) throws -> PlaybackSource {
         guard let source = info.MediaSources?.first, info.ErrorCode == nil else {
-            throw JellyfinError.noDirectPlaySource(info.ErrorCode)
+            throw MediaBrowserError.noDirectPlaySource(info.ErrorCode)
         }
         let streams = source.MediaStreams ?? []
+        let runtime = (source.RunTimeTicks ?? item.RunTimeTicks).map(Wire.seconds)
+        let chapters = item.Chapters ?? []
         var query = ["static": "true", "mediaSourceId": source.Id]
         query["playSessionId"] = info.PlaySessionId
 
@@ -167,7 +214,7 @@ extension Connection {
             origin: .server(item: ItemID(rawValue: item.Id), mediaSourceID: source.Id, playSessionID: info.PlaySessionId),
             title: title(item),
             container: source.Container,
-            runtime: (source.RunTimeTicks ?? item.RunTimeTicks).map(Wire.seconds),
+            runtime: runtime,
             video: streams.first { $0.Type == "Video" }?.videoTrack,
             audio: streams.filter { $0.Type == "Audio" }.map { $0.audioTrack(defaultIndex: source.DefaultAudioStreamIndex) },
             subtitles: streams.filter { $0.Type == "Subtitle" }.map {
@@ -176,8 +223,8 @@ extension Connection {
                     externalURL: $0.IsExternal == true ? subtitleURL($0, item: item.Id, source: source.Id) : nil
                 )
             },
-            chapters: (item.Chapters ?? []).map { Chapter(start: Wire.seconds($0.StartPositionTicks), name: $0.Name) },
-            segments: segments.compactMap(\.segment).sorted { $0.start < $1.start },
+            chapters: chapters.chapters,
+            segments: (segments.compactMap(\.segment) + chapters.markerSegments(runtime: runtime)).sorted { $0.start < $1.start },
             trickplay: trickplay(item.Trickplay?[source.Id], item: item.Id, source: source.Id),
             startPosition: item.UserData?.PlaybackPositionTicks.map(Wire.seconds) ?? 0,
             fileSize: source.Size

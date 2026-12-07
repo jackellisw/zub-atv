@@ -34,8 +34,10 @@ let package = Package(
         ),
         .testTarget(name: "ZenCoreTests", dependencies: ["ZenCore"]),
         .testTarget(name: "ZenCacheTests", dependencies: ["ZenCache"]),
-        // The only module that knows Jellyfin's wire format.
-        .target(name: "JellyfinKit", dependencies: ["ZenCore"]),
+        // The wire format Jellyfin and Emby share (Jellyfin forked Emby 3.5), with a `Dialect`
+        // for what differs. Its own types stay package-internal; the two kits are the public face.
+        .target(name: "MediaBrowserKit", dependencies: ["ZenCore"]),
+        .target(name: "JellyfinKit", dependencies: ["MediaBrowserKit"]),
         .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit"], resources: [.copy("Fixtures")]),
         // TMDB discover, search and requests, all through Seerr. Talks to Jellyfin only
         // through the approver closure Quick Connect sign-in takes.
