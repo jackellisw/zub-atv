@@ -213,6 +213,7 @@ package extension Connection {
             url: keyedURL("/Videos/\(item.Id)/stream", query),
             origin: .server(item: ItemID(rawValue: item.Id), mediaSourceID: source.Id, playSessionID: info.PlaySessionId),
             title: title(item),
+            seriesID: item.kind == .episode ? item.SeriesId.map(ItemID.init(rawValue:)) : nil,
             container: source.Container,
             runtime: runtime,
             video: streams.first { $0.Type == "Video" }?.videoTrack,

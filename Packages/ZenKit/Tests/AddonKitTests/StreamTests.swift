@@ -62,6 +62,7 @@ func recordedResponsesWithoutWebLinksYieldNothing(name: String) throws {
     #expect(source.headers == stream.requestHeaders)
     #expect(source.origin == .addon(addonID: "com.stremio.torrentio.addon", contentID: "tt0903747:1:1"))
     #expect(source.title == "Pilot")
+    #expect(source.seriesID == "tt0903747", "episodes are remembered per show")
     #expect(source.fileSize == 10_093_173_145)
     #expect(source.container == "mkv")
     #expect(source.startPosition == 42)

@@ -154,6 +154,14 @@ struct LiveTests {
         #expect(sheet.starts(with: [0xFF, 0xD8]), "a JPEG tile sheet")
     }
 
+    @Test func episodeSourceNamesItsSeries() async throws {
+        let server = try await Live.shared.value
+        let show = try await Live.item(named: "Test Show", in: .shows)
+        let season = try #require(try await server.children(of: show.id).first)
+        let episode = try #require(try await server.children(of: season.id).first)
+        #expect(try await server.playbackSource(for: episode.id).seriesID == show.id)
+    }
+
     @Test func hdrDemoReportsHDR10() async throws {
         let server = try await Live.shared.value
         let movie = try await Live.item(named: "HDR Demo", in: .movies)

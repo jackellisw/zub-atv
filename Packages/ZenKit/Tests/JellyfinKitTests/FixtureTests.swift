@@ -127,6 +127,7 @@ private func playback(_ slug: String) throws -> PlaybackSource {
     #expect(mediaSource == "cec1200f21ca9a94edc56a72b86ee97d")
     #expect(session != nil)
 
+    #expect(source.seriesID == nil, "a movie belongs to no series")
     #expect(source.container == "mkv")
     #expect(source.video?.range == .sdr)
     #expect(source.video?.width == 1920)
