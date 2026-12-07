@@ -8,3 +8,4 @@ build/
 Local.xcconfig
 decisions.local.tsv
 .claude/worktrees/
+ZenMedia.xcodeproj/
