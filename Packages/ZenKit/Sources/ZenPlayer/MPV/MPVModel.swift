@@ -13,9 +13,9 @@ enum MPVOptions {
             ("target-colorspace-hint", "yes"),
             ("ao", "avfoundation"), ("audio-channels", "auto-safe"), ("audio-format", "float"),
             ("cache", "yes"),
-            // About 10 s of a 100 Mb/s remux ahead, 2.5 s behind for short back seeks.
+            // Reads ahead until the byte cap: about 10 s of a 100 Mb/s remux, 2.5 s behind.
             ("demuxer-max-bytes", "128MiB"), ("demuxer-max-back-bytes", "32MiB"),
-            ("demuxer-readahead-secs", "120"), ("demuxer-seekable-cache", "yes"),
+            ("demuxer-seekable-cache", "yes"),
             ("hr-seek", "no"),
             ("demuxer-mkv-subtitle-preroll", "yes"), ("demuxer-mkv-subtitle-preroll-secs", "2"),
             ("network-timeout", "15"),
@@ -29,7 +29,15 @@ enum MPVOptions {
 
 /// What mpv has reported about the current file. `state` is the one value the app sees.
 struct MPVPlayback: Hashable {
-    enum Phase: Hashable { case idle, loading, loaded, failed(PlayerError) }
+    enum Phase: Hashable {
+        case idle
+        /// `loadfile` is sent; mpv has not opened the file yet.
+        case opening
+        /// mpv opened the file and picked its tracks; no frame yet.
+        case opened
+        case loaded
+        case failed(PlayerError)
+    }
 
     var phase = Phase.idle
     var paused = false
@@ -40,7 +48,7 @@ struct MPVPlayback: Hashable {
     var state: PlayerState {
         switch phase {
         case .idle: .idle
-        case .loading: .loading
+        case .opening, .opened: .loading
         case .failed(let error): .failed(error)
         case .loaded:
             if eofReached { .ended }
@@ -49,6 +57,9 @@ struct MPVPlayback: Hashable {
             else { .playing }
         }
     }
+
+    /// Track choices sent before this would be overwritten when mpv opens the file.
+    var fileIsOpen: Bool { phase == .opened || phase == .loaded }
 }
 
 /// mpv's `track-list`, mapped to the stream indexes the app selects by.

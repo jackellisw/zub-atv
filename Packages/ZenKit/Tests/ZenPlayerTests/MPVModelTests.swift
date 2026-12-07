@@ -4,9 +4,13 @@ import ZenCore
 @testable import ZenPlayer
 
 @Test func stateIsLoadingUntilTheFirstFrame() {
-    var p = MPVPlayback(phase: .loading)
+    var p = MPVPlayback(phase: .opening)
     p.pausedForCache = true
     #expect(p.state == .loading)
+    #expect(!p.fileIsOpen)
+    p.phase = .opened
+    #expect(p.state == .loading)
+    #expect(p.fileIsOpen)
     p.phase = .loaded
     #expect(p.state == .buffering)
     p.pausedForCache = false

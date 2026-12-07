@@ -27,7 +27,10 @@ let package = Package(
             dependencies: [
                 "ZenCore",
                 .product(name: "MPVKit", package: "MPVKit", condition: .when(platforms: [.tvOS])),
-            ]
+            ],
+            // UIWindow.avDisplayManager is an AVKit category with no symbol to link against,
+            // so an autolinked AVKit gets dropped and the call crashes as an unrecognized selector.
+            linkerSettings: [.linkedFramework("AVKit", .when(platforms: [.tvOS]))]
         ),
         .testTarget(name: "ZenCoreTests", dependencies: ["ZenCore"]),
         .testTarget(name: "ZenCacheTests", dependencies: ["ZenCache"]),
