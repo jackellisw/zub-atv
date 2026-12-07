@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0398544165ECBC4629FE981B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F8D7D845998851F1755385C3 /* Assets.xcassets */; };
 		9543252536332F45B5259190 /* ZenCache in Frameworks */ = {isa = PBXBuildFile; productRef = D63AC48245464DBB7EC47F51 /* ZenCache */; };
 		AECDFEB74F58C1D26F95E6C3 /* ZenCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8772ACB645A894D88B7AFF1E /* ZenCore */; };
 		B653E5CA07057B601B01C4F7 /* ZenMediaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0449A1B69B60409A5D322EB8 /* ZenMediaApp.swift */; };
@@ -17,6 +18,7 @@
 		3503F7D12E96F53A3989B72A /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		4585385EB9AFE8ACEF8C4308 /* ZenMedia.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ZenMedia.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D481185C0ADCA7BC70F91C9C /* ZenKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ZenKit; path = Packages/ZenKit; sourceTree = SOURCE_ROOT; };
+		F8D7D845998851F1755385C3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -52,6 +54,7 @@
 		AF15A8D70F6A3041AAFA6C80 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				F8D7D845998851F1755385C3 /* Assets.xcassets */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -98,6 +101,7 @@
 			buildConfigurationList = 1F92F57724EFA962883ED2B6 /* Build configuration list for PBXNativeTarget "ZenMedia" */;
 			buildPhases = (
 				627BE4DA6276FA99E3BD147B /* Sources */,
+				47574C7BC61B820FD3C60059 /* Resources */,
 				14E8F787D5A2E23764DCD549 /* Frameworks */,
 			);
 			buildRules = (
@@ -148,6 +152,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		47574C7BC61B820FD3C60059 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0398544165ECBC4629FE981B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		627BE4DA6276FA99E3BD147B /* Sources */ = {
