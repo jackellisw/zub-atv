@@ -143,6 +143,8 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
     public var providerIDs: [String: String]
     public var images: ImageTags
     public var dateAdded: Date?
+    /// Changes whenever the server saves new metadata for the item.
+    public var etag: String?
     public var userData: UserData
 
     public init(
@@ -151,13 +153,13 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         premiereDate: Date? = nil, runtime: TimeInterval? = nil, officialRating: String? = nil,
         communityRating: Double? = nil, criticRating: Double? = nil, genres: [String] = [],
         providerIDs: [String: String] = [:], images: ImageTags = .init(), dateAdded: Date? = nil,
-        userData: UserData = .init()
+        etag: String? = nil, userData: UserData = .init()
     ) {
         self.id = id; self.kind = kind; self.library = library; self.placement = placement
         self.name = name; self.sortName = sortName ?? name; self.overview = overview; self.year = year
         self.premiereDate = premiereDate; self.runtime = runtime; self.officialRating = officialRating
         self.communityRating = communityRating; self.criticRating = criticRating; self.genres = genres
-        self.providerIDs = providerIDs; self.images = images; self.dateAdded = dateAdded; self.userData = userData
+        self.providerIDs = providerIDs; self.images = images; self.dateAdded = dateAdded; self.etag = etag; self.userData = userData
     }
 
     public var imdbID: String? { providerIDs["Imdb"] ?? providerIDs["imdb"] }

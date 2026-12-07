@@ -10,11 +10,13 @@ public protocol MediaServer: Sendable {
     /// Every item in a library, in pages, for the one-time full sync.
     func allItems(in library: Library) -> AsyncThrowingStream<[MediaItem], Error>
 
-    /// Items added or changed since `since`, plus fresh user data.
-    func changes(since: Date) async throws -> ChangeSet
+    /// One cheap row per item for the launch sweep. Comparing it with the cache
+    /// finds new items, changed metadata (etag), deletions and watched-state changes,
+    /// none of which Jellyfin's date filters report on their own.
+    func fingerprints(in library: Library) async throws -> [ItemFingerprint]
 
-    /// Ids currently on the server for a library, to detect deletions cheaply.
-    func itemIDs(in library: Library) async throws -> Set<ItemID>
+    /// Full rows for items the sweep found new or changed.
+    func items(_ ids: [ItemID]) async throws -> [MediaItem]
 
     func continueWatching() async throws -> [MediaItem]
     func nextUp() async throws -> [MediaItem]
@@ -29,8 +31,9 @@ public protocol MediaServer: Sendable {
     func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL
 }
 
-public struct ChangeSet: Sendable {
-    public var items: [MediaItem]
-    public var serverTime: Date
-    public init(items: [MediaItem], serverTime: Date) { self.items = items; self.serverTime = serverTime }
+public struct ItemFingerprint: Hashable, Sendable {
+    public var id: ItemID
+    public var etag: String?
+    public var userData: UserData
+    public init(id: ItemID, etag: String?, userData: UserData) { self.id = id; self.etag = etag; self.userData = userData }
 }
