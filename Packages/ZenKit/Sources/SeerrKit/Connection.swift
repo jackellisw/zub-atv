@@ -31,6 +31,7 @@ struct Connection: Sendable {
 
     /// Sends one request and returns the body and the 2xx status. Any other status
     /// throws the error `errors` maps it to, or `.http(status:)`.
+    @discardableResult
     func send(
         _ method: String, _ path: String, _ query: [String: String] = [:], body: (any Encodable)? = nil,
         errors: [Int: SeerrError] = signedInErrors

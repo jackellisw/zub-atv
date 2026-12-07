@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Removes the container and deletes its config and cache, so the next ./up.sh runs the wizard again. Media is kept.
+# Removes the containers and deletes their config and cache, so the next ./up.sh runs the wizard again
+# and ./seerr-up.sh links a fresh Seerr to the new server. Media is kept.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 "$DIR/down.sh"
-rm -rf "$DIR/config" "$DIR/cache" "$DIR/.env"
-echo "deleted config, cache and .env"
+rm -rf "$DIR/config" "$DIR/cache" "$DIR/seerr-config" "$DIR/.env"
+echo "deleted config, cache, seerr-config and .env"
