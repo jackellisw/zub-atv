@@ -1,0 +1,6 @@
+// Shared build settings. The bundle id is not decided yet (see PROJECT_BRIEF.md).
+// To sign for your Apple TV, create Config/Local.xcconfig (gitignored) with:
+//   DEVELOPMENT_TEAM = <your team id>
+//   ZEN_BUNDLE_ID = <a bundle id unique to your free account>
+ZEN_BUNDLE_ID = io.github.jackellisw.zenmedia
+#include? "Local.xcconfig"
