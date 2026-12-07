@@ -34,6 +34,8 @@ targets:
         product: SeerrKit
       - package: ZenKit
         product: AddonKit
+      - package: ZenKit
+        product: ZenPlayer
     info:
       path: App/Info.plist
       properties:
@@ -61,5 +63,7 @@ schemes:
         ZenMedia: all
     run:
       config: Debug
+      # MoltenVK crashes HDR playback under Metal API Validation (MoltenVK issue #2226).
+      enableGPUValidationMode: false
     archive:
       config: Release
