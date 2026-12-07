@@ -26,6 +26,8 @@ targets:
     dependencies:
       - package: ZenKit
         product: ZenCore
+      - package: ZenKit
+        product: ZenCache
     info:
       path: App/Info.plist
       properties:
