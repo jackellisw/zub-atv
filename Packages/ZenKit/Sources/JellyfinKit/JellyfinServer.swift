@@ -117,6 +117,11 @@ public struct JellyfinServer: MediaServer {
         try await connection.send(played ? "POST" : "DELETE", "/UserPlayedItems/\(item.rawValue)")
     }
 
+    /// Approves a Quick Connect code another client is showing (Seerr's, for one), as this user.
+    public func authorizeQuickConnect(code: String) async throws {
+        try await connection.send("POST", "/QuickConnect/Authorize", ["code": code])
+    }
+
     /// Image endpoints need no token, so the URL stays a stable cache key.
     public func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL {
         connection.url(

@@ -1,0 +1,716 @@
+{
+ "id": 10378,
+ "adult": false,
+ "budget": 175433,
+ "genres": [
+  {
+   "id": 16,
+   "name": "Animation"
+  },
+  {
+   "id": 35,
+   "name": "Comedy"
+  },
+  {
+   "id": 10751,
+   "name": "Family"
+  }
+ ],
+ "relatedVideos": [
+  {
+   "site": "YouTube",
+   "key": "aqz-KE-bpKQ",
+   "name": "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
+   "size": 2160,
+   "type": "Clip",
+   "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+  },
+  {
+   "site": "YouTube",
+   "key": "yUQM7H4Swgw",
+   "name": "Big Buck Bunny trailer",
+   "size": 720,
+   "type": "Trailer",
+   "url": "https://www.youtube.com/watch?v=yUQM7H4Swgw"
+  },
+  {
+   "site": "Vimeo",
+   "key": "798022",
+   "name": "Big Buck Bunny - Official Trailer",
+   "size": 1080,
+   "type": "Trailer"
+  }
+ ],
+ "originalLanguage": "en",
+ "originalTitle": "Big Buck Bunny",
+ "popularity": 2.5336,
+ "productionCompanies": [
+  {
+   "id": 6908,
+   "name": "Blender Foundation",
+   "originCountry": "NL",
+   "logoPath": "/l7mhd4PXPeJPOxSL1MqSfKUtTRW.png"
+  }
+ ],
+ "productionCountries": [
+  {
+   "iso_3166_1": "NL",
+   "name": "Netherlands"
+  }
+ ],
+ "releaseDate": "2008-04-10",
+ "releases": {
+  "results": [
+   {
+    "iso_3166_1": "AU",
+    "release_dates": [
+     {
+      "certification": "G",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-04-10T00:00:00.000Z",
+      "type": 4
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "DE",
+    "release_dates": [
+     {
+      "certification": "6",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-05-30T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "FI",
+    "release_dates": [
+     {
+      "certification": "S",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-05-30T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "FR",
+    "release_dates": [
+     {
+      "certification": "TP",
+      "descriptors": [],
+      "iso_639_1": "fr",
+      "note": "",
+      "release_date": "2008-05-30T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "NL",
+    "release_dates": [
+     {
+      "certification": "AL",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-04-10T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "RO",
+    "release_dates": [
+     {
+      "certification": "AP",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-04-10T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "SE",
+    "release_dates": [
+     {
+      "certification": "7",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-04-10T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "US",
+    "release_dates": [
+     {
+      "certification": "G",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "2008-04-10T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "G",
+      "descriptors": [],
+      "iso_639_1": "en",
+      "note": "Sunflower re-release (HDR, 4k, HFR, stereoscopic)",
+      "release_date": "2013-12-18T00:00:00.000Z",
+      "type": 4
+     }
+    ]
+   }
+  ]
+ },
+ "revenue": 0,
+ "spokenLanguages": [
+  {
+   "english_name": "No Language",
+   "iso_639_1": "xx",
+   "name": "No Language"
+  }
+ ],
+ "status": "Released",
+ "title": "Big Buck Bunny",
+ "video": false,
+ "voteAverage": 6.466,
+ "voteCount": 204,
+ "backdropPath": "/xtdybjRRZ15mCrPOvEld305myys.jpg",
+ "homepage": "https://peach.blender.org/",
+ "imdbId": "tt1254207",
+ "overview": "Follow a day of the life of Big Buck Bunny when he meets three bullying rodents: Frank, Rinky, and Gamera. The rodents amuse themselves by harassing helpless creatures by throwing fruits, nuts and rocks at them. After the deaths of two of Bunny's favorite butterflies, and an offensive attack on Bunny himself, Bunny sets aside his gentle nature and orchestrates a complex plan for revenge.",
+ "posterPath": "/i9jJzvoXET4D9pOkoEwncSdNNER.jpg",
+ "runtime": 8,
+ "tagline": "",
+ "credits": {
+  "cast": [],
+  "crew": [
+   {
+    "creditId": "52fe43639251416c7500e59d",
+    "department": "Directing",
+    "id": 64936,
+    "job": "Director",
+    "name": "Sacha Goedegebure",
+    "gender": 2,
+    "profilePath": null
+   },
+   {
+    "creditId": "52fe43639251416c7500e5a3",
+    "department": "Art",
+    "id": 58958,
+    "job": "Art Direction",
+    "name": "Andreas Goralczyk",
+    "gender": 2,
+    "profilePath": null
+   },
+   {
+    "creditId": "52fe43639251416c7500e5a9",
+    "department": "Art",
+    "id": 64937,
+    "job": "Art Direction",
+    "name": "Enrico Valenza",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "52fe43639251416c7500e5af",
+    "department": "Visual Effects",
+    "id": 64938,
+    "job": "Animation",
+    "name": "Nathan Vegdahl",
+    "gender": 0,
+    "profilePath": "/7OnUDwz5Btig11IUXl6acTHoAYV.jpg"
+   },
+   {
+    "creditId": "52fe43639251416c7500e5b5",
+    "department": "Visual Effects",
+    "id": 64939,
+    "job": "Animation",
+    "name": "William Reynish",
+    "gender": 2,
+    "profilePath": null
+   },
+   {
+    "creditId": "52fe43639251416c7500e5bb",
+    "department": "Crew",
+    "id": 64940,
+    "job": "Technical Supervisor",
+    "name": "Campbell Barton",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "52fe43639251416c7500e5c1",
+    "department": "Crew",
+    "id": 64941,
+    "job": "Technical Supervisor",
+    "name": "Brecht van Lommel",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "52fe43639251416c7500e5c7",
+    "department": "Production",
+    "id": 133632,
+    "job": "Producer",
+    "name": "Ton Roosendaal",
+    "gender": 2,
+    "profilePath": "/2iRRkA2oCsPLSSLz1HKDhwJZlgy.jpg"
+   },
+   {
+    "creditId": "52fe43639251416c7500e5cd",
+    "department": "Sound",
+    "id": 133634,
+    "job": "Original Music Composer",
+    "name": "Jan Morgenstern",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "6226178fa7e363006c4b870a",
+    "department": "Sound",
+    "id": 133634,
+    "job": "Sound",
+    "name": "Jan Morgenstern",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "622617abc8113d0044b2f0a0",
+    "department": "Visual Effects",
+    "id": 64937,
+    "job": "Animation",
+    "name": "Enrico Valenza",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "622617bbc9044c001c120e87",
+    "department": "Visual Effects",
+    "id": 64940,
+    "job": "Animation",
+    "name": "Campbell Barton",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "622617cab686b90074e02341",
+    "department": "Visual Effects",
+    "id": 64941,
+    "job": "Animation",
+    "name": "Brecht van Lommel",
+    "gender": 0,
+    "profilePath": null
+   },
+   {
+    "creditId": "63cebad14f9a9900c6aeec55",
+    "department": "Crew",
+    "id": 3887610,
+    "job": "Thanks",
+    "name": "Evert Meulie",
+    "gender": 2,
+    "profilePath": null
+   },
+   {
+    "creditId": "6a86edefc5466e235ef3cc7b",
+    "department": "Writing",
+    "id": 64936,
+    "job": "Screenplay",
+    "name": "Sacha Goedegebure",
+    "gender": 2,
+    "profilePath": null
+   }
+  ]
+ },
+ "externalIds": {
+  "facebookId": null,
+  "imdbId": "tt1254207",
+  "instagramId": null,
+  "twitterId": null
+ },
+ "mediaInfo": {
+  "downloadStatus": [],
+  "downloadStatus4k": [],
+  "id": 1,
+  "mediaType": "movie",
+  "tmdbId": 10378,
+  "tvdbId": null,
+  "imdbId": null,
+  "status": 3,
+  "status4k": 1,
+  "createdAt": "2026-12-07T23:09:19.000Z",
+  "updatedAt": "2026-12-07T23:09:19.000Z",
+  "lastSeasonChange": "2026-12-07T23:09:19.000Z",
+  "mediaAddedAt": "2026-12-07T23:09:19.000Z",
+  "serviceId": null,
+  "serviceId4k": null,
+  "externalServiceId": null,
+  "externalServiceId4k": null,
+  "externalServiceSlug": null,
+  "externalServiceSlug4k": null,
+  "ratingKey": null,
+  "ratingKey4k": null,
+  "jellyfinMediaId": null,
+  "jellyfinMediaId4k": null,
+  "requests": [
+   {
+    "id": 1,
+    "status": 2,
+    "createdAt": "2026-12-07T23:09:19.000Z",
+    "updatedAt": "2026-12-07T23:09:19.000Z",
+    "type": "movie",
+    "is4k": false,
+    "serverId": null,
+    "profileId": null,
+    "rootFolder": null,
+    "languageProfileId": null,
+    "tags": null,
+    "isAutoRequest": false,
+    "ignoreQuota": false,
+    "media": {
+     "downloadStatus": [],
+     "downloadStatus4k": [],
+     "id": 1,
+     "mediaType": "movie",
+     "tmdbId": 10378,
+     "tvdbId": null,
+     "imdbId": null,
+     "status": 3,
+     "status4k": 1,
+     "createdAt": "2026-12-07T23:09:19.000Z",
+     "updatedAt": "2026-12-07T23:09:19.000Z",
+     "lastSeasonChange": "2026-12-07T23:09:19.000Z",
+     "mediaAddedAt": "2026-12-07T23:09:19.000Z",
+     "serviceId": null,
+     "serviceId4k": null,
+     "externalServiceId": null,
+     "externalServiceId4k": null,
+     "externalServiceSlug": null,
+     "externalServiceSlug4k": null,
+     "ratingKey": null,
+     "ratingKey4k": null,
+     "jellyfinMediaId": null,
+     "jellyfinMediaId4k": null
+    },
+    "requestedBy": {
+     "permissions": 2,
+     "warnings": [],
+     "id": 1,
+     "plexUsername": null,
+     "jellyfinUsername": "zen",
+     "username": null,
+     "recoveryLinkExpirationDate": null,
+     "userType": 3,
+     "jellyfinUserId": "292aec7ca1fb42368ec542064441aba6",
+     "avatar": "/avatarproxy/292aec7ca1fb42368ec542064441aba6?v=null",
+     "avatarETag": null,
+     "avatarVersion": null,
+     "movieQuotaLimit": null,
+     "movieQuotaDays": null,
+     "tvQuotaLimit": null,
+     "tvQuotaDays": null,
+     "createdAt": "2026-12-07T23:07:27.000Z",
+     "updatedAt": "2026-12-07T23:07:27.000Z",
+     "requestCount": 2,
+     "displayName": "zen"
+    },
+    "modifiedBy": {
+     "permissions": 2,
+     "warnings": [],
+     "id": 1,
+     "plexUsername": null,
+     "jellyfinUsername": "zen",
+     "username": null,
+     "recoveryLinkExpirationDate": null,
+     "userType": 3,
+     "jellyfinUserId": "292aec7ca1fb42368ec542064441aba6",
+     "avatar": "/avatarproxy/292aec7ca1fb42368ec542064441aba6?v=null",
+     "avatarETag": null,
+     "avatarVersion": null,
+     "movieQuotaLimit": null,
+     "movieQuotaDays": null,
+     "tvQuotaLimit": null,
+     "tvQuotaDays": null,
+     "createdAt": "2026-12-07T23:07:27.000Z",
+     "updatedAt": "2026-12-07T23:07:27.000Z",
+     "requestCount": 2,
+     "displayName": "zen"
+    },
+    "seasons": [],
+    "seasonCount": 0
+   }
+  ],
+  "issues": [],
+  "seasons": []
+ },
+ "watchProviders": [
+  {
+   "iso_3166_1": "AL",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=AL",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "AT",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=AT",
+   "buy": [
+    {
+     "displayPriority": 15,
+     "logoPath": "/mjB4eyswPoC0XeJPUd1W1oitOlh.png",
+     "id": 20,
+     "name": "maxdome Store"
+    }
+   ],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "BA",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=BA",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "BE",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=BE",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "CA",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=CA",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "CH",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=CH",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "CY",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=CY",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "CZ",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=CZ",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "DE",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=DE",
+   "buy": [
+    {
+     "displayPriority": 21,
+     "logoPath": "/mjB4eyswPoC0XeJPUd1W1oitOlh.png",
+     "id": 20,
+     "name": "maxdome Store"
+    }
+   ],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "DK",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=DK",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "ES",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=ES",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "FI",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=FI",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "FR",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=FR",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "GB",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=GB",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "GR",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=GR",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "HU",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=HU",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "IE",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=IE",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "IT",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=IT",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "LU",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=LU",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "ME",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=ME",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "MK",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=MK",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "MT",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=MT",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "NL",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=NL",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "NO",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=NO",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "PL",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=PL",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "PT",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=PT",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "RO",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=RO",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "RS",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=RS",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "SE",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=SE",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "SI",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=SI",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "SK",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=SK",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "UA",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=UA",
+   "buy": [],
+   "flatrate": []
+  },
+  {
+   "iso_3166_1": "US",
+   "link": "https://www.themoviedb.org/movie/10378-big-buck-bunny/watch?locale=US",
+   "buy": [],
+   "flatrate": []
+  }
+ ],
+ "keywords": [
+  {
+   "id": 990,
+   "name": "squirrel"
+  },
+  {
+   "id": 3208,
+   "name": "bunny"
+  },
+  {
+   "id": 1522,
+   "name": "repayment"
+  },
+  {
+   "id": 3698,
+   "name": "mobbing"
+  },
+  {
+   "id": 9748,
+   "name": "revenge"
+  },
+  {
+   "id": 215268,
+   "name": "open source"
+  },
+  {
+   "id": 222333,
+   "name": "blender"
+  },
+  {
+   "id": 263473,
+   "name": "conejo"
+  },
+  {
+   "id": 263548,
+   "name": "short film"
+  },
+  {
+   "id": 320420,
+   "name": "hilarious"
+  }
+ ],
+ "onUserWatchlist": false
+}
