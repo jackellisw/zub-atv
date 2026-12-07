@@ -70,7 +70,7 @@ public actor LibrarySync {
         func report(_ library: Library?) { state = .syncing(SyncProgress(library: library?.name, itemsSynced: synced)) }
         report(nil)
         let libraries = try await server.libraries()
-        try await store.removeLibraries(notIn: libraries.map(\.id))
+        try await store.setLibraries(libraries)
 
         for library in libraries {
             report(library)

@@ -53,6 +53,7 @@ private func ids(_ items: [MediaItem]) -> [ItemID] { items.map(\.id) }
     let store = try await store(with: Array(items))
     #expect(ids(try store.fetch(.seasons(of: "s1"))) == ["s1-1", "s1-2", "s1-0"])
     #expect(ids(try store.fetch(.episodes(of: "s1-1"))) == ["e1", "e2", "e0"])
+    #expect(ids(try store.fetch(.episodes(ofSeries: "s1"))) == ["e1", "e2", "e0", "e3"])
 }
 
 @Test func itemByIDRoundTripsTheWholeItem() async throws {

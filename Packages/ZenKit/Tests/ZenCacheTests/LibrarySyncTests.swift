@@ -108,11 +108,14 @@ private func manyMovies(_ count: Int) -> [MediaItem] {
     let server = FakeServer(libraries: [movies, shows], items: sampleItems())
     let store = try LibraryStore(directory: temporaryCache())
     let sync = LibrarySync(server: server, store: store)
+    #expect(try store.fetch(.libraries).isEmpty)
     try await sync.sync()
+    #expect(try store.fetch(.libraries) == [movies, shows])
 
     server.state.withLock { $0.libraries = [shows] }
     try await sync.sync()
 
+    #expect(try store.fetch(.libraries) == [shows])
     #expect(try store.fetch(.items(in: movies, sortedBy: .name)).isEmpty)
     #expect(try store.fetch(.items(in: shows, sortedBy: .name)).map(\.id) == ["s1"])
 }

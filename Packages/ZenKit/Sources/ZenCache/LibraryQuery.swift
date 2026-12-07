@@ -47,6 +47,17 @@ extension LibraryQuery where Value == [MediaItem] {
         )
     }
 
+    /// Every episode of a series in broadcast order: by season, then episode number.
+    public static func episodes(ofSeries series: ItemID) -> Self {
+        items(
+            """
+            WHERE series_id = ? AND kind = 'episode'
+            ORDER BY season_number IS NULL, season_number, episode_number IS NULL, episode_number, sort_name
+            """,
+            [series.rawValue]
+        )
+    }
+
     public static func episodes(of season: ItemID) -> Self {
         items(
             "WHERE season_id = ? ORDER BY episode_number IS NULL, episode_number, sort_name",
@@ -77,6 +88,16 @@ extension LibraryQuery where Value == MediaItem? {
         Self { db in
             try Data.fetchOne(db, sql: "SELECT json FROM items WHERE id = ?", arguments: [id.rawValue])
                 .map { try JSONDecoder().decode(MediaItem.self, from: $0) }
+        }
+    }
+}
+
+extension LibraryQuery where Value == [Library] {
+    /// The server's libraries in its order, as the last sync listed them. Empty before the first sync.
+    public static var libraries: Self {
+        Self { db in
+            try Data.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [LibraryStore.librariesKey])
+                .map { try JSONDecoder().decode([Library].self, from: $0) } ?? []
         }
     }
 }
