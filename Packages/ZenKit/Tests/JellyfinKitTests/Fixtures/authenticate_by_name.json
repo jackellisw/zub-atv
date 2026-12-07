@@ -16,7 +16,7 @@
   "HasCustomDeviceName": false,
   "Id": "10f1ee8973eb007cfefbb7a882fa1ee7",
   "IsActive": true,
-  "LastActivityDate": "2026-12-07T22:55:02.6678025Z",
+  "LastActivityDate": "2026-12-07T23:03:45.056938Z",
   "LastPlaybackCheckIn": "0001-01-01T00:00:00.0000000Z",
   "NowPlayingQueue": [],
   "PlayState": {
@@ -58,8 +58,8 @@
   "HasConfiguredPassword": true,
   "HasPassword": true,
   "Id": "292aec7ca1fb42368ec542064441aba6",
-  "LastActivityDate": "2026-12-07T22:55:02.6664117Z",
-  "LastLoginDate": "2026-12-07T22:55:02.6664117Z",
+  "LastActivityDate": "2026-12-07T23:03:45.0541228Z",
+  "LastLoginDate": "2026-12-07T23:03:45.0541228Z",
   "Name": "zen",
   "Policy": {
    "AccessSchedules": [],
@@ -95,7 +95,7 @@
    "EnabledDevices": [],
    "EnabledFolders": [],
    "ForceRemoteSourceTranscoding": false,
-   "InvalidLoginAttemptCount": 0,
+   "InvalidLoginAttemptCount": 1,
    "IsAdministrator": true,
    "IsDisabled": false,
    "IsHidden": true,
