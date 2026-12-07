@@ -1,0 +1,4 @@
+{"streams":[
+{"name":"MediaFusion 4K ⚡️","description":"🎥 Breaking Bad S01E01 2160p DV HDR10 H.265\n💾 9.4 GB\n🔗 TorBox","url":"https://mediafusion.example/streaming_provider/SECRET/playback/torbox/abcdef0123456789abcdef0123456789abcdef01/1/1/Breaking.Bad.S01E01.mkv","behaviorHints":{"bingeGroup":"MediaFusion-4K-DV","filename":"Breaking.Bad.S01E01.mkv","videoSize":10093173145,"notWebReady":true,"proxyHeaders":{"request":{"User-Agent":"MediaFusion/5.0","Referer":"https://mediafusion.example/"},"response":{"Content-Type":"video/x-matroska"}}}},
+{"name":"MediaFusion ⚠️","description":"Debrid API key is invalid","url":"https://mediafusion.example/static/exceptions/invalid_token.mp4","behaviorHints":{"notWebReady":true}}
+]}

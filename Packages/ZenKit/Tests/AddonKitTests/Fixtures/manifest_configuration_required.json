@@ -1,0 +1,1 @@
+{"id":"com.example.needsconfig","version":"1.0.0","name":"Debrid Search","description":"Needs a debrid key","resources":["stream"],"types":["movie","series"],"idPrefixes":["tt"],"catalogs":[],"behaviorHints":{"configurable":true,"configurationRequired":true}}

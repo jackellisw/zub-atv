@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "ZenCache", targets: ["ZenCache"]),
         .library(name: "JellyfinKit", targets: ["JellyfinKit"]),
         .library(name: "SeerrKit", targets: ["SeerrKit"]),
+        .library(name: "AddonKit", targets: ["AddonKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
@@ -28,5 +29,8 @@ let package = Package(
         // through the approver closure Quick Connect sign-in takes.
         .target(name: "SeerrKit"),
         .testTarget(name: "SeerrKitTests", dependencies: ["SeerrKit", "JellyfinKit"], resources: [.copy("Fixtures")]),
+        // The Stremio addon protocol: install links, stream lookup, local addon progress.
+        .target(name: "AddonKit", dependencies: ["ZenCore"]),
+        .testTarget(name: "AddonKitTests", dependencies: ["AddonKit"], resources: [.copy("Fixtures")]),
     ]
 )

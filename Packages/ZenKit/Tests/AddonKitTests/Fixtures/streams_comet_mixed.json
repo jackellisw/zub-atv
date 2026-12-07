@@ -1,0 +1,10 @@
+{"streams":[
+{"name":"[TB⚡] Comet 2160p","description":"Breaking.Bad.S01E01.2160p.WEB-DL.HDR10+.HEVC.mkv\n💾 7.21 GB 🔎 Torrentio","url":"https://comet.example/eyJkZWJyaWRTZXJ2aWNlIjoidG9yYm94In0=/playback/aaaabbbbccccddddeeeeffff0000111122223333/0/2/1/1?torrent_name=Breaking.Bad&name=Breaking%20Bad&media_id=tt0903747%3A1%3A1&media_type=series","behaviorHints":{"bingeGroup":"comet|aaaabbbbccccddddeeeeffff0000111122223333","filename":"Breaking.Bad.S01E01.2160p.WEB-DL.HDR10+.HEVC.mkv","videoSize":7742000000}},
+{"name":"[P2P] Comet 1080p","description":"Breaking.Bad.S01E01.1080p.BluRay.x264.mkv","infoHash":"1111222233334444555566667777888899990000","fileIdx":0,"sources":["dht:1111222233334444555566667777888899990000"],"behaviorHints":{"bingeGroup":"comet|1111222233334444555566667777888899990000","videoSize":2100000000}},
+{"name":"Trailer","ytId":"HhesaQXLuRY"},
+{"name":"Open in browser","externalUrl":"https://www.imdb.com/title/tt0903747/"},
+{"name":"FTP mirror","url":"ftp://files.example/Breaking.Bad.S01E01.mkv"},
+{"name":"Broken","url":12345},
+"not a stream object",
+{"name":"[TB⚡] Comet 720p","description":"Breaking.Bad.S01E01.720p.AV1.mkv 💾 650 MB","url":"http://192.168.1.20:8000/playback/9999/0/1/1/1","behaviorHints":{"videoSize":"not a number","_cometKodiMetaV1":{"x":1}}}
+]}
