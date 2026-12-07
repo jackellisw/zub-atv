@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "ZenCore", targets: ["ZenCore"]),
         .library(name: "ZenCache", targets: ["ZenCache"]),
         .library(name: "JellyfinKit", targets: ["JellyfinKit"]),
+        .library(name: "SeerrKit", targets: ["SeerrKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
@@ -23,5 +24,9 @@ let package = Package(
         // The only module that knows Jellyfin's wire format.
         .target(name: "JellyfinKit", dependencies: ["ZenCore"]),
         .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit"], resources: [.copy("Fixtures")]),
+        // TMDB discover, search and requests, all through Seerr. Talks to Jellyfin only
+        // through the approver closure Quick Connect sign-in takes.
+        .target(name: "SeerrKit"),
+        .testTarget(name: "SeerrKitTests", dependencies: ["SeerrKit", "JellyfinKit"], resources: [.copy("Fixtures")]),
     ]
 )

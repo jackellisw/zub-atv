@@ -30,6 +30,8 @@ targets:
         product: ZenCache
       - package: ZenKit
         product: JellyfinKit
+      - package: ZenKit
+        product: SeerrKit
     info:
       path: App/Info.plist
       properties:

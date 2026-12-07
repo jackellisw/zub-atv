@@ -1,0 +1,65 @@
+import Foundation
+
+/// A signed-in Seerr: TMDB discover rows, search, details and requests. Seerr calls TMDB
+/// with its own key, so the app needs none. A call throws `SeerrError.signedOut` once
+/// the session ends.
+public struct SeerrClient: Sendable {
+    public let session: SeerrSession
+    let connection: Connection
+
+    public init(session: SeerrSession, urlSession: URLSession = .shared) {
+        self.session = session
+        connection = Connection(baseURL: session.baseURL, cookie: session.cookie, session: urlSession)
+    }
+
+    /// The signed-in user; doubles as the check that the stored session still works.
+    public func currentUser() async throws -> SeerrUser {
+        let user: UserDTO = try await connection.get("/auth/me")
+        return user.user
+    }
+
+    /// One page of a discover row. Pages start at 1; `Page.nextPage` is the one to ask for next.
+    public func discover(_ row: DiscoverRow, page: Int = 1) async throws -> Page<DiscoverTitle> {
+        let path = switch row {
+        case .trending: "/discover/trending"
+        case .popularMovies: "/discover/movies"
+        case .popularTV: "/discover/tv"
+        case .upcomingMovies: "/discover/movies/upcoming"
+        }
+        let result: PageDTO = try await connection.get(path, ["page": String(page)])
+        return result.titles
+    }
+
+    /// TMDB movies and shows matching `query`. People and collections are left out.
+    public func search(_ query: String, page: Int = 1) async throws -> Page<DiscoverTitle> {
+        let result: PageDTO = try await connection.get("/search", ["query": query, "page": String(page)])
+        return result.titles
+    }
+
+    public func details(_ mediaType: MediaType, tmdbID: Int) async throws -> TitleDetails {
+        let result: TitleDTO = try await connection.get("/\(mediaType.rawValue)/\(tmdbID)")
+        return result.details(as: mediaType)
+    }
+
+    /// Requests a movie with Seerr's default server and quality profile. Returns `.approved`
+    /// when the user may auto-approve, `.pending` otherwise.
+    public func requestMovie(tmdbID: Int) async throws -> RequestStatus {
+        try await request(RequestBodyDTO(mediaType: MediaType.movie.rawValue, mediaId: tmdbID))
+    }
+
+    /// Requests some seasons of a show. Seerr drops seasons already requested or available,
+    /// and throws `.alreadyRequested` when none are left.
+    public func requestShow(tmdbID: Int, seasons: [Int]) async throws -> RequestStatus {
+        try await request(RequestBodyDTO(mediaType: MediaType.tv.rawValue, mediaId: tmdbID, seasons: seasons))
+    }
+
+    /// A 403 here is the request route's own refusal (quota, permission, blocklist); an
+    /// ended session also answers 403, which `currentUser()` tells apart.
+    private func request(_ body: RequestBodyDTO) async throws -> RequestStatus {
+        let errors: [Int: SeerrError] = [401: .signedOut, 403: .requestRefused, 409: .alreadyRequested]
+        let (data, response) = try await connection.send("POST", "/request", body: body, errors: errors)
+        // 202: every season asked for was already requested or available.
+        guard response.statusCode == 201 else { throw SeerrError.alreadyRequested }
+        return RequestStatus(try JSONDecoder().decode(RequestDTO.self, from: data).status)
+    }
+}

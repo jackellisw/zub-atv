@@ -1,0 +1,146 @@
+import Foundation
+
+/// A signed-in Seerr user: the server plus its `connect.sid` session cookie. The cookie
+/// lasts 30 days from sign-in and use does not extend it, so the app stores this and
+/// signs in again when a call throws `SeerrError.signedOut`.
+public struct SeerrSession: Hashable, Codable, Sendable {
+    public var baseURL: URL
+    public var cookie: String
+    public init(baseURL: URL, cookie: String) { self.baseURL = baseURL; self.cookie = cookie }
+}
+
+public struct SeerrUser: Hashable, Sendable {
+    public var id: Int
+    public var displayName: String
+}
+
+public enum SeerrError: Error, Hashable, Sendable {
+    /// Wrong username or password, or Seerr refused this Jellyfin user.
+    case invalidCredentials
+    /// The session cookie expired or was revoked: sign in again.
+    case signedOut
+    /// This Seerr has no Quick Connect: older than 3.4, set up for Emby, or Jellyfin's
+    /// Quick Connect is off. Fall back to the password.
+    case quickConnectUnavailable
+    /// Everything asked for is already requested or available.
+    case alreadyRequested
+    /// The user may not request this: no permission, quota used up, or blocklisted.
+    case requestRefused
+    case http(status: Int)
+}
+
+public enum MediaType: String, Hashable, Codable, Sendable {
+    case movie, tv
+}
+
+/// Where a title or season stands in Seerr: Seerr's `MediaStatus`. A title Seerr has
+/// never seen is `.unknown`.
+public enum Availability: Hashable, Sendable {
+    case unknown
+    /// Requested, waiting for approval.
+    case pending
+    /// Approved and on its way.
+    case processing
+    case partiallyAvailable
+    case available
+    case blocklisted
+    /// Was available and got removed; requestable again.
+    case deleted
+    /// A value newer than this client.
+    case unrecognized(Int)
+
+    init(_ raw: Int) {
+        self = switch raw {
+        case 1: .unknown
+        case 2: .pending
+        case 3: .processing
+        case 4: .partiallyAvailable
+        case 5: .available
+        case 6: .blocklisted
+        case 7: .deleted
+        default: .unrecognized(raw)
+        }
+    }
+
+    /// Whether a request button makes sense. A partly available show can still take
+    /// requests for its missing seasons; check each season's own availability.
+    public var canRequest: Bool {
+        switch self {
+        case .unknown, .deleted, .partiallyAvailable: true
+        default: false
+        }
+    }
+}
+
+/// Where one request stands: Seerr's `MediaRequestStatus`.
+public enum RequestStatus: Hashable, Sendable {
+    case pending, approved, declined, failed, completed
+    case unrecognized(Int)
+
+    init(_ raw: Int) {
+        self = switch raw {
+        case 1: .pending
+        case 2: .approved
+        case 3: .declined
+        case 4: .failed
+        case 5: .completed
+        default: .unrecognized(raw)
+        }
+    }
+}
+
+/// A TMDB image path. The image CDN is public, so the URL needs no key.
+public struct TMDBImage: Hashable, Codable, Sendable {
+    public var path: String
+
+    /// TMDB's fixed widths. Posters show at `w500`/`w780` on a 4K TV, backdrops at `w1280` or `original`.
+    public enum Size: String, Sendable {
+        case w342, w500, w780, w1280, original
+    }
+
+    public func url(_ size: Size) -> URL {
+        URL(string: "https://image.tmdb.org/t/p/\(size.rawValue)\(path)")!
+    }
+}
+
+/// A movie or show from TMDB, as discover rows and search list it.
+public struct DiscoverTitle: Hashable, Sendable, Identifiable {
+    public var tmdbID: Int
+    public var mediaType: MediaType
+    public var title: String
+    public var year: Int?
+    public var overview: String
+    public var poster: TMDBImage?
+    public var backdrop: TMDBImage?
+    public var availability: Availability
+
+    /// TMDB ids are unique only within a media type.
+    public var id: String { "\(mediaType.rawValue)-\(tmdbID)" }
+}
+
+public struct SeasonInfo: Hashable, Sendable {
+    public var number: Int
+    public var name: String
+    public var episodeCount: Int
+    public var availability: Availability
+}
+
+/// One title with its external ids, and for a show, its seasons (specials left out,
+/// since Seerr skips them by default).
+public struct TitleDetails: Hashable, Sendable {
+    public var summary: DiscoverTitle
+    public var imdbID: String?
+    public var tvdbID: Int?
+    public var seasons: [SeasonInfo]
+}
+
+public struct Page<Item: Hashable & Sendable>: Hashable, Sendable {
+    public var items: [Item]
+    public var page: Int
+    public var totalPages: Int
+    public var nextPage: Int? { page < totalPages ? page + 1 : nil }
+}
+
+public enum DiscoverRow: Hashable, Sendable, CaseIterable {
+    case trending, popularMovies, popularTV, upcomingMovies
+}

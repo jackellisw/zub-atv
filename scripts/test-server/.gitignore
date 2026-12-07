@@ -2,3 +2,4 @@ media/
 config/
 cache/
 .env
+seerr-config/

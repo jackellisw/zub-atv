@@ -1,0 +1,424 @@
+{
+ "page": 1,
+ "totalPages": 500,
+ "totalResults": 10000,
+ "results": [
+  {
+   "id": 1003596,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    878,
+    28,
+    12
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Avengers: Doomsday",
+   "overview": "Beloved heroes from three distinct universes are set on a deadly collision course and face an existential threat unlike anything they've ever encountered.",
+   "popularity": 314.5889,
+   "releaseDate": "2026-12-16",
+   "title": "Avengers: Doomsday",
+   "video": false,
+   "voteAverage": 0,
+   "voteCount": 0,
+   "backdropPath": "/4NxnrRmI7goXMsRASwSegf50MC8.jpg",
+   "posterPath": "/jzPwsojjFStf5lR5Nm07w2hH56G.jpg"
+  },
+  {
+   "id": 1400940,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    27,
+    53,
+    878
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Clayface",
+   "overview": "Matt Hagen's meteoric rise from Gotham street kid to Hollywood leading man is tragically cut short when a local crime boss's actions leave him horribly disfigured. Abandoned by his team and with nothing left, Matt seeks out a cutting edge treatment that miraculously returns him to his former self… but also unexpectedly affects his grip on reality, spiraling him down a destructive path of all-consuming revenge.",
+   "popularity": 236.1507,
+   "releaseDate": "2026-10-19",
+   "title": "Clayface",
+   "video": false,
+   "voteAverage": 7.618,
+   "voteCount": 774,
+   "backdropPath": "/f1TVhqJJdxMvUsUDuKHS0ekgYkk.jpg",
+   "posterPath": "/9l1NuFjel2j89hiuiJbsxfblqjy.jpg"
+  },
+  {
+   "id": 1170608,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    878,
+    12
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Dune: Part Three",
+   "overview": "Nearly two decades after he seized control of the Imperium, Paul Atreides is now a ruthless Emperor, and must face the consequences of his reign as old allies return, terrifying new threats emerge, and betrayal lurks in every shadow. Haunted by visions of Imperial collapse and the reappearance of his long-lost love, Paul is drawn into a sweeping conspiracy, with Chani at the heart of its unfolding mystery. As enemies close in, Paul must confront the true cost of power and the fate of those he loves the most.",
+   "popularity": 106.4951,
+   "releaseDate": "2026-12-15",
+   "title": "Dune: Part Three",
+   "video": false,
+   "voteAverage": 0,
+   "voteCount": 0,
+   "backdropPath": "/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg",
+   "posterPath": "/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg"
+  },
+  {
+   "id": 791523,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    16,
+    12,
+    14
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Wildwood",
+   "overview": "Prue and her classmate Curtis are drawn into a magical forest filled with enchanted creatures, loyal allies, and formidable adversaries as they embark on a desperate quest to rescue Prue's abducted baby brother from a murder of crows led by a mysterious woman named Alexandra.",
+   "popularity": 44.9205,
+   "releaseDate": "2026-10-22",
+   "title": "Wildwood",
+   "video": false,
+   "voteAverage": 8.4,
+   "voteCount": 359,
+   "backdropPath": "/sl5NJ1vtyhP9Vr88bB4blULsJYp.jpg",
+   "posterPath": "/snFM00mpNAfUzUtkdEW0uDEvXA0.jpg"
+  },
+  {
+   "id": 1368337,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    12,
+    28,
+    14
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "The Odyssey",
+   "overview": "Odysseus, the legendary King of Ithaca, embarks on a long and perilous journey home following the Trojan War. Throughout his voyage, he is forced to confront the whims of gods, mythological monsters, and trials that stretch both his cunning and his humanity to the breaking point.",
+   "popularity": 170.2543,
+   "releaseDate": "2026-07-15",
+   "title": "The Odyssey",
+   "video": false,
+   "voteAverage": 8.04,
+   "voteCount": 5886,
+   "backdropPath": "/CB00q3rBf09v8OC0FVNPlBtwmN.jpg",
+   "posterPath": "/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg"
+  },
+  {
+   "id": 1137888,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    10751,
+    35,
+    28,
+    14
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "The Man with the Bag",
+   "overview": "When Santa's iconic red bag is stolen by a rogue elf with a grudge, Christmas is suddenly at risk. With his biggest night of the year fast-approaching, Santa recruits a thief from his 'Naughty List' who quickly assembles a crew of criminally skilled misfits - with a little help from elves and reindeer - to pull off the most unexpected heist of their lives.",
+   "popularity": 212.1767,
+   "releaseDate": "2026-12-02",
+   "title": "The Man with the Bag",
+   "video": false,
+   "voteAverage": 6.5,
+   "voteCount": 241,
+   "backdropPath": "/7SGz2lSS2JC2vIsoyfjX9ubYntD.jpg",
+   "posterPath": "/s5nq2q5tB9N0nUYsZE9LR1BuQw6.jpg"
+  },
+  {
+   "id": 969681,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    878,
+    28,
+    12
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Spider-Man: Brand New Day",
+   "overview": "Fighting crime full-time as Spider-Man in a world that doesn't remember him—and the pressure of seeing his old friends move on without him—sparks a change in Peter Parker he may not have the power to control. But that transformation might also be the only thing that can stop a shocking new threat to the city and those he loves - a powerful villain no one can even see.",
+   "popularity": 237.8799,
+   "releaseDate": "2026-07-29",
+   "title": "Spider-Man: Brand New Day",
+   "video": false,
+   "voteAverage": 8.434,
+   "voteCount": 7422,
+   "backdropPath": "/r08LxMJCbf1SiJIWeyH9aJmdqwC.jpg",
+   "posterPath": "/bjiS5ipwxb9JFy3XRRN4OAilSeX.jpg"
+  },
+  {
+   "id": 64840,
+   "firstAirDate": "2016-01-22",
+   "genreIds": [
+    80,
+    9648,
+    10765,
+    18
+   ],
+   "mediaType": "tv",
+   "name": "Signal",
+   "originCountry": [
+    "KR"
+   ],
+   "originalLanguage": "ko",
+   "originalName": "시그널",
+   "overview": " Detectives from the present and a detective from the past communicate via walkie-talkie to solve a long-time unsolved case.",
+   "popularity": 17.5539,
+   "voteAverage": 8.165,
+   "voteCount": 212,
+   "backdropPath": "/wuFv8PRksmARa0PDRnLAbPtVfUN.jpg",
+   "posterPath": "/9icDiP3TCTade5zGO6BizxaIp1o.jpg"
+  },
+  {
+   "id": 1379537,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    35,
+    18
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "The Gallerist",
+   "overview": "Desperate to save her career, an opportunistic gallerist passes off a corpse as art at Art Basel Miami, drawing the attention of influencers and police.",
+   "popularity": 91.8681,
+   "releaseDate": "2026-12-04",
+   "title": "The Gallerist",
+   "video": false,
+   "voteAverage": 6.148,
+   "voteCount": 71,
+   "backdropPath": "/wGhCtIvzi9GSV6v2WymX7GQfxuT.jpg",
+   "posterPath": "/i6UlG5u8BTsbsSnjFvcoqy68gDH.jpg"
+  },
+  {
+   "id": 258862,
+   "firstAirDate": "2026-12-05",
+   "genreIds": [
+    18,
+    10759
+   ],
+   "mediaType": "tv",
+   "name": "Sacred Jewel",
+   "originCountry": [
+    "KR"
+   ],
+   "originalLanguage": "ko",
+   "originalName": "신의 구슬",
+   "overview": "In 1258, with defeat looming after nearly three decades of war against the Mongols, Goryeo's emperor orders the Sacred Jewel of Avalokitesvara retrieved. An elite Yabyeolcho unit leaves Gangdo to find this last hope, crossing ravaged lands and the Baekdu-daegan while evading Mongol forces. Reaching the mainland, they find Goryeo devastated and are soon pursued by the Mongols' deadliest unit.",
+   "popularity": 52.4536,
+   "voteAverage": 8,
+   "voteCount": 4,
+   "backdropPath": "/yc7xi4ajWRsgI8GE7h80Wi0pnLj.jpg",
+   "posterPath": "/fOQiU9RNvQDhvkGGhAS1PsphZmL.jpg"
+  },
+  {
+   "id": 858035,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    878,
+    18
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Klara and the Sun",
+   "overview": "When Klara, an Artificial Friend who wants nothing more than to find the perfect home, meets Josie, each immediately senses a kindred spirit in the other. Josie has a fraught relationship with her mother and they've suffered great loss, but Klara's innocent wonder and unwavering loyalty begin to heal the family and bring light to Josie's complicated world.",
+   "popularity": 14.7779,
+   "releaseDate": "2026-10-21",
+   "title": "Klara and the Sun",
+   "video": false,
+   "voteAverage": 6.2,
+   "voteCount": 43,
+   "backdropPath": "/wxggaclXGNdO0U8u8zd8Vn0A5lV.jpg",
+   "posterPath": "/xqovj2p6HRsgHxN81qYAYF4StgM.jpg"
+  },
+  {
+   "id": 1300968,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    878,
+    28,
+    12
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "The Hunger Games: Sunrise on the Reaping",
+   "overview": "Return to the world of Panem 24 years before Katniss Everdeen volunteers in her sister's place, commencing on the morning of the reaping of the 50th Hunger Games, also known as the Second Quarter Quell.",
+   "popularity": 237.7227,
+   "releaseDate": "2026-11-18",
+   "title": "The Hunger Games: Sunrise on the Reaping",
+   "video": false,
+   "voteAverage": 7.6,
+   "voteCount": 631,
+   "backdropPath": "/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg",
+   "posterPath": "/5ffVOGY3x3Sn3jovzvycJeizpks.jpg"
+  },
+  {
+   "id": 911916,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    16,
+    28,
+    12,
+    878
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Spider-Man: Beyond the Spider-Verse",
+   "overview": "Hunted by Miguel O'Hara's Spider Society and uncertain whether he can trust the friends who once stood beside him, Miles finds himself trapped in a universe where he comes face-to-face with the Prowler - an alternate version of himself who never became Spider-Man. With his father's life at stake, Miles has to find his way home and fight to change a future he refuses to believe is already written.",
+   "popularity": 20.5279,
+   "releaseDate": "2027-06-16",
+   "title": "Spider-Man: Beyond the Spider-Verse",
+   "video": false,
+   "voteAverage": 0,
+   "voteCount": 0,
+   "backdropPath": "/7tT2w75p69nll5PvALpWFCYx5dU.jpg",
+   "posterPath": "/tDNFKKSWHao7cKYWPstCgoBSyJ6.jpg"
+  },
+  {
+   "id": 1422041,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    18,
+    10752
+   ],
+   "originalLanguage": "es",
+   "originalTitle": "La bola negra",
+   "overview": "The intertwined lives of three men in three different eras, three lives intimately linked by sexuality and desire, pain, and legacy.",
+   "popularity": 42.7965,
+   "releaseDate": "2026-09-25",
+   "title": "LA BOLA NEGRA",
+   "video": false,
+   "voteAverage": 7.798,
+   "voteCount": 307,
+   "backdropPath": "/bDsmYvrzto7xrEwqDpLC3SPhn9A.jpg",
+   "posterPath": "/7HwFQTMghL6HOvzEnXYUvyuZXeh.jpg"
+  },
+  {
+   "id": 1078446,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    28,
+    35
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Violent Night 2",
+   "overview": "When Santa forgets the true meaning of Christmas, he finds himself in the heart of a lively mall community in desperate need of his help. Sapped of his magic, he’ll need another way to take on the goons threatening the mall, and time is running out. Santa has to rediscover his faith in goodness and call in some last-minute reinforcements from the one person no baddie wants to tangle with: Mrs. Claus.",
+   "popularity": 57.564,
+   "releaseDate": "2026-12-02",
+   "title": "Violent Night 2",
+   "video": false,
+   "voteAverage": 6.7,
+   "voteCount": 50,
+   "backdropPath": "/uaxJlZLq5ghEimDhYNrU1w5YA1i.jpg",
+   "posterPath": "/7HPvgItDw9NgW3iy4tFRRuGNbuN.jpg"
+  },
+  {
+   "id": 1255833,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    53
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "Whalefall",
+   "overview": "Following the death of his father, Jay Gardiner goes diving off the central Coast of California in search of his remains, but is swallowed by a massive sperm whale. While trapped inside its belly with only one hour of oxygen left, Jay comes to realize that the hard-earned lessons his father imparted may be the key to his escape.",
+   "popularity": 163.7405,
+   "releaseDate": "2026-10-14",
+   "title": "Whalefall",
+   "video": false,
+   "voteAverage": 7.177,
+   "voteCount": 407,
+   "backdropPath": "/uCA9Uz9Iq7PxCc21S5cRrjyEn2x.jpg",
+   "posterPath": "/vjTYUTgh9nO88i6HZ4YPRhiFL05.jpg"
+  },
+  {
+   "id": 85077,
+   "firstAirDate": "2019-04-21",
+   "genreIds": [
+    10759,
+    10751,
+    18
+   ],
+   "mediaType": "tv",
+   "name": "The Chosen",
+   "originCountry": [
+    "US"
+   ],
+   "originalLanguage": "en",
+   "originalName": "The Chosen",
+   "overview": "The life of Christ through the eyes of those who encountered him.",
+   "popularity": 123.1547,
+   "voteAverage": 8.877,
+   "voteCount": 1104,
+   "backdropPath": "/2YQFwn9aF7huTFHxn9lFTAn14F.jpg",
+   "posterPath": "/nr0r7YTn1l84KLG1iCSO5ofHTvO.jpg"
+  },
+  {
+   "id": 1765072,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    99
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "You Can See Everything",
+   "overview": "Thirty-four days before she's sent to prison, notorious Silicon Valley founder Elizabeth Holmes invites a skeptical film crew to document her every move. What begins as an intimate portrait of an enigmatic felon becomes a mind-bending three-year journey into the abyss.",
+   "popularity": 101.9801,
+   "releaseDate": "2026-10-16",
+   "title": "You Can See Everything",
+   "video": false,
+   "voteAverage": 8.316,
+   "voteCount": 444,
+   "backdropPath": "/fnIcdPVaO4JAzfLhv8OVEqFK6a7.jpg",
+   "posterPath": "/1CfIdJEAm3m1bgZ0jgjmZRxiCi5.jpg"
+  },
+  {
+   "id": 1402181,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    35,
+    10749,
+    80,
+    28
+   ],
+   "originalLanguage": "ta",
+   "originalTitle": "சீன்",
+   "overview": "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago. This time, he must solve it with a chaotic and troublesome team. As they struggle to work together and deal with the twists and turns of the case, the investigation takes them on a chaotic and unpredictable ride.",
+   "popularity": 189.9074,
+   "releaseDate": "2026-11-05",
+   "title": "Scene",
+   "video": false,
+   "voteAverage": 7.7,
+   "voteCount": 32,
+   "backdropPath": "/uCWVDfnITA1vemQ3WlPAafg4F5n.jpg",
+   "posterPath": "/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg"
+  },
+  {
+   "id": 950028,
+   "mediaType": "movie",
+   "adult": false,
+   "genreIds": [
+    35,
+    18,
+    10749
+   ],
+   "originalLanguage": "en",
+   "originalTitle": "The Invite",
+   "overview": "Joe and Angela's marriage is on thin ice. When they invite their enigmatic upstairs neighbors for a dinner party, the night spirals into unexpected places. Have they reignited the spark or lit the match that burns it all down?",
+   "popularity": 26.5124,
+   "releaseDate": "2026-06-25",
+   "title": "The Invite",
+   "video": false,
+   "voteAverage": 7.195,
+   "voteCount": 1064,
+   "backdropPath": "/lEwqBGNR65KZv6Ej5ufcmhZu2y2.jpg",
+   "posterPath": "/b7Dr8Chzse8VagexAporUu2RtLx.jpg"
+  }
+ ]
+}
