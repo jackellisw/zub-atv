@@ -1,0 +1,10 @@
+{
+ "AppName": "Zen Media",
+ "AppVersion": "0.1",
+ "Authenticated": false,
+ "Code": "390530",
+ "DateAdded": "2026-12-07T23:03:45.0633478Z",
+ "DeviceId": "zen-capture-fixtures",
+ "DeviceName": "fixtures",
+ "Secret": "REDACTED"
+}

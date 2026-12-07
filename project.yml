@@ -28,6 +28,8 @@ targets:
         product: ZenCore
       - package: ZenKit
         product: ZenCache
+      - package: ZenKit
+        product: JellyfinKit
     info:
       path: App/Info.plist
       properties:

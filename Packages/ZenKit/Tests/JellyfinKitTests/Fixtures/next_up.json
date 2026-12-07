@@ -1,0 +1,118 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:25.6150699Z",
+   "Etag": "ded72c9fa91abfe1e78f19116bbba131",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "2b14988ccd233c3515bc1be5835865e8",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "2222856610aa57b9bf32fa9fc463488a": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM",
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "2222856610aa57b9bf32fa9fc463488a"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Second Light",
+   "Overview": "Test Show S1E2: Second Light.",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "PremiereDate": "2022-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+   "SeasonName": "Season 1",
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0002 - Second Light",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "2b14988ccd233c3515bc1be5835865e8",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b001002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:36.342708Z",
+   "Etag": "3be6e4c5cc8a23e623aa7618eeb37b37",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "fe4a1e50d8500a5596f189ed32a35dee",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0fff10ca12f04628d9b74590919ad26a": "W}I=4RGr#BIjNpPlxuX8jbWTf6f+j]bHjvbHjvbHxuX8n+awW-XR"
+    },
+    "Primary": {
+     "3fcbf2bd9a0adb8039bb20c63608cb35": "d~KnuM,$tJ@BxbfgbFr^bHjZbHfjoyn~j?jIr^W.a{n,",
+     "f1283b3f4c393a9eff9825cb6f35233f": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM"
+    }
+   },
+   "ImageTags": {
+    "Primary": "f1283b3f4c393a9eff9825cb6f35233f"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Continuation",
+   "Overview": "Other Show S1E2: Continuation.",
+   "ParentBackdropImageTags": [
+    "0fff10ca12f04628d9b74590919ad26a"
+   ],
+   "ParentBackdropItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "ParentPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "PremiereDate": "2023-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "6b3cc9cf1040ac092a4a951cb95d979b",
+   "SeasonName": "Season 1",
+   "SeriesId": "16e9905e69a1da83d52f2d1ab365567c",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0002 - Continuation",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "fe4a1e50d8500a5596f189ed32a35dee",
+    "Key": "16e9905e-69a1-da83-d52f-2d1ab365567c001002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  }
+ ],
+ "StartIndex": 0,
+ "TotalRecordCount": 2
+}

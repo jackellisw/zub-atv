@@ -1,0 +1,139 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [
+    "0df530f1667b490415938ff5af35eeb1"
+   ],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:48:33.7497413Z",
+   "Etag": "d7e709a00f2ca768cf0f12126cf74400",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "253464972b1e4d28042ddc471cb9e140",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0df530f1667b490415938ff5af35eeb1": "W#GvklG#N5.qMxttxuS^WYrsWVk9j[bFbHj=bHbGtSXMa$nQaxk7"
+    },
+    "Primary": {
+     "959bcfc44b54ae8cc4bca38649df2cec": "d~KxF;,$tJ@BxbfgbFr^bHjZbHfQoyn$j?e=r^W.a{n,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "959bcfc44b54ae8cc4bca38649df2cec"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "HDR Demo",
+   "Overview": "Zen Media test fixture: HDR Demo.",
+   "PremiereDate": "2021-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2021,
+   "ProviderIds": {},
+   "RunTimeTicks": 600050000,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "hdr demo",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "253464972b1e4d28042ddc471cb9e140",
+    "Key": "25346497-2b1e-4d28-042d-dc471cb9e140",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [
+    "74947008efe32d109272a041ec933d93"
+   ],
+   "ChannelId": null,
+   "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+   "DateCreated": "2026-12-07T22:40:21.2612129Z",
+   "Etag": "9daeaeee2830984cce54b64fc565b860",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "1c9b80ac2a103ae191895af3b948db6d",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "74947008efe32d109272a041ec933d93": "W;I=4L3yV$zUV;l2xuS_a$nhbFf*j[bFj[bEj[bGxuS^jcjFjrk8"
+    },
+    "Primary": {
+     "8f9eae3bc562e710f056de1a9103b5f7": "d~KeG$=9tJ@BxbfgbFr^jua{a}jtt6n~j?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "8f9eae3bc562e710f056de1a9103b5f7"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Plain MP4",
+   "Overview": "Zen Media test fixture: Plain MP4.",
+   "PremiereDate": "2019-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2019,
+   "ProviderIds": {},
+   "RunTimeTicks": 600000000,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "plain mp0000000004",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "1c9b80ac2a103ae191895af3b948db6d",
+    "Key": "1c9b80ac-2a10-3ae1-9189-5af3b948db6d",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [
+    "fd4ab0cbdadab8aa8b2bbd59674bc6c5"
+   ],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:39:53.3542051Z",
+   "Etag": "f0b25305b10bae046855debe9a927788",
+   "GenreItems": [],
+   "Genres": [],
+   "HasSubtitles": true,
+   "Id": "cec1200f21ca9a94edc56a72b86ee97d",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "fd4ab0cbdadab8aa8b2bbd59674bc6c5": "W^Hp6Jx$nO.#Q_-gxufza{rvWFocfkbFbHjsbHfitRoaj?nSe=oI"
+    },
+    "Primary": {
+     "0ca37c75f98d9659b6359680c8a949f8": "d~KeJ;=9tJ@BxbfgbEr^j[bFfkj@oyoIk9jIn,W.X5o3"
+    }
+   },
+   "ImageTags": {
+    "Primary": "0ca37c75f98d9659b6359680c8a949f8"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Test Pattern",
+   "Overview": "Zen Media test fixture: Test Pattern.",
+   "PremiereDate": "2020-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2020,
+   "ProviderIds": {},
+   "RunTimeTicks": 1800209999,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "test pattern",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "cec1200f21ca9a94edc56a72b86ee97d",
+    "Key": "cec1200f-21ca-9a94-edc5-6a72b86ee97d",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  }
+ ],
+ "StartIndex": 0,
+ "TotalRecordCount": 3
+}

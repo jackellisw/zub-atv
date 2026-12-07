@@ -10,6 +10,7 @@ let package = Package(
     products: [
         .library(name: "ZenCore", targets: ["ZenCore"]),
         .library(name: "ZenCache", targets: ["ZenCache"]),
+        .library(name: "JellyfinKit", targets: ["JellyfinKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
@@ -19,5 +20,8 @@ let package = Package(
         .target(name: "ZenCache", dependencies: ["ZenCore", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "ZenCoreTests", dependencies: ["ZenCore"]),
         .testTarget(name: "ZenCacheTests", dependencies: ["ZenCache"]),
+        // The only module that knows Jellyfin's wire format.
+        .target(name: "JellyfinKit", dependencies: ["ZenCore"]),
+        .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit"], resources: [.copy("Fixtures")]),
     ]
 )
