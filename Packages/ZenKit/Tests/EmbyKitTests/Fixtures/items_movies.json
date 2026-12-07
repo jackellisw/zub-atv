@@ -1,0 +1,95 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [
+    "cd18ddf70c2e97ba753dadd155c0489b_639322803154893829"
+   ],
+   "DateCreated": "2026-12-07T22:48:33.0000000Z",
+   "Etag": "3de6f0faec0b7cbc751b59fbc40ba3cd",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "11",
+   "ImageTags": {
+    "Primary": "820fedfd58dcf4e71c233fba1dbb9393_639322803154536748"
+   },
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "HDR Demo",
+   "Overview": "Zen Media test fixture: HDR Demo.",
+   "PremiereDate": "2021-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2021,
+   "ProviderIds": {},
+   "RunTimeTicks": 600050000,
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "HDR Demo",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [
+    "64dd9ea676c2a102b195b93b39c6ea0b_639322803155937481"
+   ],
+   "DateCreated": "2026-12-07T22:40:21.0000000Z",
+   "Etag": "3de6f0faec0b7cbc751b59fbc40ba3cd",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "10",
+   "ImageTags": {
+    "Primary": "1722c97c009fb22377dc988bdc7a11c2_639322803155487913"
+   },
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Plain MP4",
+   "Overview": "Zen Media test fixture: Plain MP4.",
+   "PremiereDate": "2019-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2019,
+   "ProviderIds": {},
+   "RunTimeTicks": 600000000,
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Plain MP4",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [
+    "16afea95a46212fced7506bd3606f03f_639322803154152904"
+   ],
+   "DateCreated": "2026-12-07T22:39:53.0000000Z",
+   "Etag": "3de6f0faec0b7cbc751b59fbc40ba3cd",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "12",
+   "ImageTags": {
+    "Primary": "a40aebb73efb02f2cedb5f65dc69ef4f_639322803153804451"
+   },
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Test Pattern",
+   "Overview": "Zen Media test fixture: Test Pattern.",
+   "PremiereDate": "2020-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2020,
+   "ProviderIds": {},
+   "RunTimeTicks": 1800210000,
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Test Pattern",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  }
+ ],
+ "TotalRecordCount": 3
+}

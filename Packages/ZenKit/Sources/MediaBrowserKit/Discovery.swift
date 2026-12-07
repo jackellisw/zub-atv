@@ -19,11 +19,11 @@ public enum DiscoveryEvent: Hashable, Sendable {
     case unavailable(String)
 }
 
-extension JellyfinSignIn {
-    /// Broadcasts Jellyfin's discovery probe on UDP 7359 and reports each server once as it answers.
-    public static func discover(timeout: Duration = .seconds(2)) -> AsyncStream<DiscoveryEvent> {
+extension SignInCore {
+    /// Broadcasts the dialect's discovery probe on UDP 7359 and reports each server once as it answers.
+    package static func discover(_ dialect: Dialect, timeout: Duration) -> AsyncStream<DiscoveryEvent> {
         AsyncStream { continuation in
-            let probe = DiscoveryProbe(continuation: continuation)
+            let probe = DiscoveryProbe(message: dialect.discoveryProbe, continuation: continuation)
             let timer = Task {
                 try? await Task.sleep(for: timeout)
                 probe.finish(.timedOut)
@@ -47,10 +47,13 @@ private final class DiscoveryProbe: Sendable {
         var done = false
     }
 
+    private let message: String
     private let continuation: AsyncStream<DiscoveryEvent>.Continuation
     private let state = Mutex(State())
 
-    init(continuation: AsyncStream<DiscoveryEvent>.Continuation) { self.continuation = continuation }
+    init(message: String, continuation: AsyncStream<DiscoveryEvent>.Continuation) {
+        self.message = message; self.continuation = continuation
+    }
 
     func start() {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
@@ -60,7 +63,7 @@ private final class DiscoveryProbe: Sendable {
         address.sin_family = sa_family_t(AF_INET)
         address.sin_port = in_port_t(7359).bigEndian
         address.sin_addr.s_addr = INADDR_BROADCAST
-        let probe = Array("who is JellyfinServer?".utf8)
+        let probe = Array(message.utf8)
         let sent = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
                 setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size)) == 0
@@ -74,7 +77,7 @@ private final class DiscoveryProbe: Sendable {
             return fail(reason)
         }
 
-        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: DispatchQueue(label: "JellyfinKit.discovery"))
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: DispatchQueue(label: "MediaBrowserKit.discovery"))
         source.setEventHandler { [weak self] in
             var buffer = [UInt8](repeating: 0, count: 64 * 1024)
             while true {

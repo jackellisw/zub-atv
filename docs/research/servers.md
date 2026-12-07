@@ -479,6 +479,20 @@ Jellyfin forked from Emby 3.5 in 2018. The shapes (`BaseItemDto`, `UserData`, `M
 
 Design consequence: put `ServerClient` behind a protocol. Emby needs its own auth header builder, user-scoped paths, a BIF parser in place of tile cropping, and a chapter-marker-to-segment mapper.
 
+**Verified against Emby 4.10.3.0** (`emby/embyserver:latest`, local test server, 2026-12-07) [live]. EmbyKit and JellyfinKit share one client in `MediaBrowserKit`; its `Dialect` holds the differences.
+
+- Emby accepts Jellyfin's `Authorization: MediaBrowser ..., Token="..."` header, so no separate header builder is needed. In URLs Emby takes `api_key` and answers `ApiKey` with 401.
+- `/System/Info/Public` has no `ProductName` and no `StartupWizardCompleted`. A missing product name is how sign-in tells Emby from Jellyfin.
+- Item ids are small integers as strings (`"12"`), and media source ids are `mediasource_<id>`.
+- `/Items` returns `UserData` only with `userId`. `ProductionYear`, `PremiereDate` and the ratings come back only when named in `fields`.
+- `Etag` is the same for every item right after a scan and changes when that item's metadata is saved, so per-item comparison still finds changes.
+- The default `/Shows/NextUp` returned nothing, even after a reported full playback. `LegacyNextUp=true`, which Emby's own web app sends, returns the next episodes.
+- `POST /Sessions/Playing` without `PlaySessionId` fails with 400.
+- `/Users/{id}/PlayedItems/{id}` DELETE resets the resume position, as Jellyfin's does.
+- No device-code or Quick Connect sign-in for local users. The only PIN flow is Emby Connect, which needs an emby.media account.
+- Dynamic range is `ExtendedVideoType` (`None`, `Hdr10`, `Hdr10Plus`, `HyperLogGamma`, `DolbyVision`) with the Dolby Vision profile and fallback in `ExtendedVideoSubType` (`DoviProfile81`).
+- Intro and credits markers come from Emby's intro detection, which needs episodes that share an intro. Nothing in the API writes them, so the live server has none and the marker mapping is checked by fixture only.
+
 ---
 
 ## Part C: Plex

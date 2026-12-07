@@ -3,3 +3,5 @@ config/
 cache/
 .env
 seerr-config/
+emby-config/
+.env.emby

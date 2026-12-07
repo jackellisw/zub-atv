@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "ZenCore", targets: ["ZenCore"]),
         .library(name: "ZenCache", targets: ["ZenCache"]),
         .library(name: "JellyfinKit", targets: ["JellyfinKit"]),
+        .library(name: "EmbyKit", targets: ["EmbyKit"]),
         .library(name: "SeerrKit", targets: ["SeerrKit"]),
         .library(name: "AddonKit", targets: ["AddonKit"]),
         .library(name: "ZenPlayer", targets: ["ZenPlayer"]),
@@ -34,9 +35,13 @@ let package = Package(
         ),
         .testTarget(name: "ZenCoreTests", dependencies: ["ZenCore"]),
         .testTarget(name: "ZenCacheTests", dependencies: ["ZenCache"]),
-        // The only module that knows Jellyfin's wire format.
-        .target(name: "JellyfinKit", dependencies: ["ZenCore"]),
+        // The wire format Jellyfin and Emby share (Jellyfin forked Emby 3.5), with a `Dialect`
+        // for what differs. Its own types stay package-internal; the two kits are the public face.
+        .target(name: "MediaBrowserKit", dependencies: ["ZenCore"]),
+        .target(name: "JellyfinKit", dependencies: ["MediaBrowserKit"]),
         .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit"], resources: [.copy("Fixtures")]),
+        .target(name: "EmbyKit", dependencies: ["MediaBrowserKit"]),
+        .testTarget(name: "EmbyKitTests", dependencies: ["EmbyKit"], resources: [.copy("Fixtures")]),
         // TMDB discover, search and requests, all through Seerr. Talks to Jellyfin only
         // through the approver closure Quick Connect sign-in takes.
         .target(name: "SeerrKit"),

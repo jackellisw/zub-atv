@@ -1,0 +1,428 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:34.0000000Z",
+   "Etag": "8445c575db9fda415fabbca221442208",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "17",
+   "ImageTags": {
+    "Primary": "c00db56b3e0f29e8a474163e6329700e_639322833042376128"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Beginning",
+   "Overview": "Other Show S1E1: Beginning.",
+   "ParentBackdropImageTags": [
+    "2b175bdf001bf2a724f601fdacdc6448_639322803157487909"
+   ],
+   "ParentBackdropItemId": "13",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2023-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "15",
+   "SeasonName": "Season 1",
+   "SeriesId": "13",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "21687367c9d85249a249033f84ce77c0_639322803157122730",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Beginning",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": true
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:36.0000000Z",
+   "Etag": "8445c575db9fda415fabbca221442208",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "16",
+   "ImageTags": {
+    "Primary": "df614e220b24b64fb49519152dd25383_639322833037028600"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Continuation",
+   "Overview": "Other Show S1E2: Continuation.",
+   "ParentBackdropImageTags": [
+    "2b175bdf001bf2a724f601fdacdc6448_639322803157487909"
+   ],
+   "ParentBackdropItemId": "13",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2023-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "15",
+   "SeasonName": "Season 1",
+   "SeriesId": "13",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "21687367c9d85249a249033f84ce77c0_639322803157122730",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Continuation",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:32.0000000Z",
+   "Etag": "cfd5a1b4b723d1b8d29cd886d28ab239",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "24",
+   "ImageTags": {
+    "Primary": "1dea77f75c398bb91c65684cd1402f54_639322833068678170"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Finale",
+   "Overview": "Test Show S2E2: Finale.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 2,
+   "PremiereDate": "2022-02-02T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "19",
+   "SeasonName": "Season 2",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Finale",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:29.0000000Z",
+   "Etag": "278ee00d21e54d563b8e2005e3cff4c2",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "23",
+   "ImageTags": {
+    "Primary": "ef2658e34e22a3f2e0e68f2315f2e80e_639322833063430173"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "New Season",
+   "Overview": "Test Show S2E1: New Season.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 2,
+   "PremiereDate": "2022-02-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "19",
+   "SeasonName": "Season 2",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "New Season",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "AirDays": [],
+   "BackdropImageTags": [
+    "2b175bdf001bf2a724f601fdacdc6448_639322803157487909"
+   ],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "3de6f0faec0b7cbc751b59fbc40ba3cd",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "13",
+   "ImageTags": {
+    "Primary": "21687367c9d85249a249033f84ce77c0_639322803157122730"
+   },
+   "IsFolder": true,
+   "Name": "Other Show",
+   "Overview": "Zen Media test fixture: Other Show.",
+   "PremiereDate": "2023-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Other Show",
+   "Type": "Series",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 1
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:23.0000000Z",
+   "Etag": "84a620d9c527035b7c919c114528d949",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "20",
+   "ImageTags": {
+    "Primary": "cfec10f691e6b1b1da8b15a0e23fe24c_639322833047823838"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Pilot",
+   "Overview": "Test Show S1E1: Pilot.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "18",
+   "SeasonName": "Season 1",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Pilot",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": true
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "3de6f0faec0b7cbc751b59fbc40ba3cd",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "15",
+   "ImageTags": {},
+   "IndexNumber": 1,
+   "IsFolder": true,
+   "Name": "Season 1",
+   "ParentBackdropImageTags": [
+    "2b175bdf001bf2a724f601fdacdc6448_639322803157487909"
+   ],
+   "ParentBackdropItemId": "13",
+   "ProviderIds": {},
+   "SeriesId": "13",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "21687367c9d85249a249033f84ce77c0_639322803157122730",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Season 1",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 1
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "8445c575db9fda415fabbca221442208",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "18",
+   "ImageTags": {},
+   "IndexNumber": 1,
+   "IsFolder": true,
+   "Name": "Season 1",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ProviderIds": {},
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Season 1",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 2
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "278ee00d21e54d563b8e2005e3cff4c2",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "19",
+   "ImageTags": {},
+   "IndexNumber": 2,
+   "IsFolder": true,
+   "Name": "Season 2",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ProviderIds": {},
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Season 2",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 2
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:25.0000000Z",
+   "Etag": "278ee00d21e54d563b8e2005e3cff4c2",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "22",
+   "ImageTags": {
+    "Primary": "f8358fb79e695f33e3edc0466b71a7b9_639322833058267685"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Second Light",
+   "Overview": "Test Show S1E2: Second Light.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2022-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "18",
+   "SeasonName": "Season 1",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Second Light",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "AirDays": [],
+   "BackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "8445c575db9fda415fabbca221442208",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "14",
+   "ImageTags": {
+    "Primary": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218"
+   },
+   "IsFolder": true,
+   "Name": "Test Show",
+   "Overview": "Zen Media test fixture: Test Show.",
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Test Show",
+   "Type": "Series",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 4
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:27.0000000Z",
+   "Etag": "84a620d9c527035b7c919c114528d949",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "21",
+   "ImageTags": {
+    "Primary": "d0da539f166f7f87fb1792c559507bea_639322833053136714"
+   },
+   "IndexNumber": 3,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Third Signal",
+   "Overview": "Test Show S1E3: Third Signal.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2022-01-03T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "18",
+   "SeasonName": "Season 1",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Third Signal",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  }
+ ],
+ "TotalRecordCount": 12
+}
