@@ -2,8 +2,8 @@
 import PackageDescription
 
 // Modules are split so other servers (Emby, Plex) slot in beside Jellyfin
-// without touching the app. Everything except the player builds on macOS too,
-// so `swift test` runs on the Mac without a simulator.
+// without touching the app. ZenPlayer links MPVKit on tvOS only; its pure logic
+// builds on macOS too, so `swift test` runs on the Mac without a simulator.
 let package = Package(
     name: "ZenKit",
     platforms: [.tvOS("27.0"), .macOS("26.0")],
@@ -13,13 +13,22 @@ let package = Package(
         .library(name: "JellyfinKit", targets: ["JellyfinKit"]),
         .library(name: "SeerrKit", targets: ["SeerrKit"]),
         .library(name: "AddonKit", targets: ["AddonKit"]),
+        .library(name: "ZenPlayer", targets: ["ZenPlayer"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
+        .package(url: "https://github.com/mpvkit/MPVKit.git", exact: "1.1.0-n9.0.2"),
     ],
     targets: [
         .target(name: "ZenCore"),
         .target(name: "ZenCache", dependencies: ["ZenCore", .product(name: "GRDB", package: "GRDB.swift")]),
+        .target(
+            name: "ZenPlayer",
+            dependencies: [
+                "ZenCore",
+                .product(name: "MPVKit", package: "MPVKit", condition: .when(platforms: [.tvOS])),
+            ]
+        ),
         .testTarget(name: "ZenCoreTests", dependencies: ["ZenCore"]),
         .testTarget(name: "ZenCacheTests", dependencies: ["ZenCache"]),
         // The only module that knows Jellyfin's wire format.
@@ -32,5 +41,6 @@ let package = Package(
         // The Stremio addon protocol: install links, stream lookup, local addon progress.
         .target(name: "AddonKit", dependencies: ["ZenCore"]),
         .testTarget(name: "AddonKitTests", dependencies: ["AddonKit"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "ZenPlayerTests", dependencies: ["ZenPlayer"]),
     ]
 )

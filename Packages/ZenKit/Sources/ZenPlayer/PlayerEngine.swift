@@ -1,0 +1,56 @@
+import Foundation
+import Observation
+import ZenCore
+#if canImport(UIKit)
+import UIKit
+#endif
+
+public enum PlayerState: Hashable, Sendable {
+    case idle
+    /// A file is opening; no frame is on screen yet.
+    case loading
+    case playing
+    case paused
+    /// Wants to play but is waiting for data, after a seek or when the cache runs dry.
+    case buffering
+    /// Reached the end of the file. The last frame stays on screen.
+    case ended
+    case failed(PlayerError)
+}
+
+public enum PlayerError: Error, Hashable, Sendable {
+    /// The engine itself could not start.
+    case engineUnavailable(String)
+    /// The file could not be opened or played. The payload is the engine's reason.
+    case playbackFailed(String)
+}
+
+/// What the app's player controls talk to. Each engine (mpv now, the native
+/// Dolby Vision path later) implements it, and `EngineChooser` picks one per source.
+@MainActor
+public protocol PlayerEngine: AnyObject, Observable {
+    var state: PlayerState { get }
+    var currentTime: TimeInterval { get }
+    var duration: TimeInterval? { get }
+    /// The cached span around the play position, for the scrub bar.
+    var bufferedRange: ClosedRange<TimeInterval>? { get }
+    /// `AudioTrack.index` of the playing track, nil when audio is off.
+    var selectedAudioIndex: Int? { get }
+    /// `SubtitleTrack.index` of the shown track, nil when subtitles are off.
+    var selectedSubtitleIndex: Int? { get }
+    var stats: PlayerStats { get }
+
+    func load(_ source: PlaybackSource)
+    func play()
+    func pause()
+    func seek(to time: TimeInterval)
+    func seek(by offset: TimeInterval)
+    func selectAudio(_ index: Int?)
+    func selectSubtitle(_ index: Int?)
+    func stop()
+
+    #if canImport(UIKit)
+    /// The surface the engine draws into. Embed it full screen behind the controls.
+    var videoView: UIView { get }
+    #endif
+}
