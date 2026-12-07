@@ -5,7 +5,6 @@ import Foundation
 
 struct QueryResultDTO<Item: Decodable>: Decodable {
     var Items: [Item]
-    var TotalRecordCount: Int?
 }
 
 struct UserDataDTO: Decodable {
@@ -108,7 +107,6 @@ struct MediaStreamDTO: Decodable {
     var AverageFrameRate: Double?
     var BitDepth: Int?
     var BitRate: Int?
-    var VideoRange: String?
     var VideoRangeType: String?
     var ColorTransfer: String?
     var DvProfile: Int?

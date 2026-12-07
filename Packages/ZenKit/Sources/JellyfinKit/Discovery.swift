@@ -1,5 +1,5 @@
+import Darwin
 import Foundation
-import Network
 import Synchronization
 import ZenCore
 
@@ -30,73 +30,88 @@ extension JellyfinSignIn {
             }
             continuation.onTermination = { _ in
                 timer.cancel()
-                probe.cancel()
+                probe.finish(nil)
             }
             probe.start()
         }
     }
 }
 
-/// One broadcast over a Network framework connection group. Holds the dedupe set and
-/// guarantees a single terminal event.
+/// One broadcast and its replies. A BSD socket, because Network framework cannot send
+/// a broadcast: `NWMulticastGroup` rejects broadcast addresses (EINVAL) and `NWConnection`
+/// has no SO_BROADCAST (EACCES), and a connected UDP flow would drop the unicast replies.
 private final class DiscoveryProbe: Sendable {
+    private struct State {
+        var seen: Set<String> = []
+        var source: (any DispatchSourceRead)?
+        var done = false
+    }
+
     private let continuation: AsyncStream<DiscoveryEvent>.Continuation
-    private let queue = DispatchQueue(label: "JellyfinKit.discovery")
-    private let state = Mutex<(seen: Set<String>, group: NWConnectionGroup?, done: Bool)>(([], nil, false))
+    private let state = Mutex(State())
 
     init(continuation: AsyncStream<DiscoveryEvent>.Continuation) { self.continuation = continuation }
 
     func start() {
-        let group: NWConnectionGroup
-        do {
-            let broadcast = try NWMulticastGroup(for: [.hostPort(host: "255.255.255.255", port: 7359)])
-            let parameters = NWParameters.udp
-            parameters.allowLocalEndpointReuse = true
-            group = NWConnectionGroup(with: broadcast, using: parameters)
-        } catch {
-            return finish(.unavailable(String(describing: error)))
-        }
-        state.withLock { $0.group = group }
-
-        group.setReceiveHandler(maximumMessageSize: 64 * 1024, rejectOversizedMessages: true) { [weak self] _, content, _ in
-            guard let content, let reply = try? Wire.decode(DiscoveryReplyDTO.self, from: content) else { return }
-            self?.found(reply)
-        }
-        group.stateUpdateHandler = { [weak self] state in
-            switch state {
-            case .ready:
-                group.send(content: Data("who is JellyfinServer?".utf8)) { error in
-                    if let error { self?.finish(.unavailable(String(describing: error))) }
-                }
-            case .failed(let error), .waiting(let error):
-                self?.finish(.unavailable(String(describing: error)))
-            default:
-                break
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return fail("socket") }
+        var on: Int32 = 1
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = in_port_t(7359).bigEndian
+        address.sin_addr.s_addr = INADDR_BROADCAST
+        let probe = Array("who is JellyfinServer?".utf8)
+        let sent = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+                setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size)) == 0
+                    && fcntl(fd, F_SETFL, O_NONBLOCK) == 0
+                    && sendto(fd, probe, probe.count, 0, target, socklen_t(MemoryLayout<sockaddr_in>.size)) == probe.count
             }
         }
-        group.start(queue: queue)
+        guard sent else {
+            let reason = String(cString: strerror(errno))
+            close(fd)
+            return fail(reason)
+        }
+
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: DispatchQueue(label: "JellyfinKit.discovery"))
+        source.setEventHandler { [weak self] in
+            var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+            while true {
+                let count = recv(fd, &buffer, buffer.count, 0)
+                guard count > 0 else { return }
+                self?.received(Data(buffer[..<count]))
+            }
+        }
+        source.setCancelHandler { close(fd) }
+        let alreadyDone = state.withLock { state in
+            if !state.done { state.source = source }
+            return state.done
+        }
+        if alreadyDone { close(fd) } else { source.resume() }
     }
 
-    private func found(_ reply: DiscoveryReplyDTO) {
-        guard let url = URL(string: reply.Address) else { return }
+    private func received(_ data: Data) {
+        guard let reply = try? Wire.decode(DiscoveryReplyDTO.self, from: data), let url = URL(string: reply.Address) else { return }
         let isNew = state.withLock { !$0.done && $0.seen.insert(reply.Id).inserted }
         if isNew {
             continuation.yield(.found(DiscoveredServer(id: ServerID(rawValue: reply.Id), name: reply.Name ?? reply.Address, url: url)))
         }
     }
 
-    func finish(_ event: DiscoveryEvent) {
-        let first = state.withLock { s in
-            defer { s.done = true }
-            return !s.done
-        }
-        guard first else { return }
-        continuation.yield(event)
-        continuation.finish()
-        cancel()
-    }
+    private func fail(_ reason: String) { finish(.unavailable(reason)) }
 
-    func cancel() {
-        state.withLock { $0.group }?.cancel()
+    /// Ends discovery once; `nil` when the consumer went away and wants no event.
+    func finish(_ event: DiscoveryEvent?) {
+        let source: (any DispatchSourceRead)?? = state.withLock { state in
+            guard !state.done else { return .none }
+            state.done = true
+            defer { state.source = nil }
+            return .some(state.source)
+        }
+        guard case .some(let source) = source else { return }
+        source?.cancel()
+        if let event { continuation.yield(event) }
+        continuation.finish()
     }
 }

@@ -95,7 +95,10 @@ public struct JellyfinSignIn: Sendable {
     func serverInfo(at url: URL) async throws -> ServerInfo {
         var connection = Connection(baseURL: url, device: device, token: nil, session: session)
         connection.timeout = 5
-        let data = try await connection.send("GET", "/System/Info/Public")
+        let data: Data
+        do { data = try await connection.send("GET", "/System/Info/Public") } catch JellyfinError.http {
+            throw JellyfinError.notJellyfin(url)
+        }
         guard let info = try? Wire.decode(PublicSystemInfoDTO.self, from: data),
               info.ProductName?.contains("Jellyfin") ?? true
         else { throw JellyfinError.notJellyfin(url) }
