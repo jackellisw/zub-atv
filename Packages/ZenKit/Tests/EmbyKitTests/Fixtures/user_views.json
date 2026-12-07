@@ -1,0 +1,75 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "CanDelete": false,
+   "CanDownload": false,
+   "CollectionType": "movies",
+   "DateCreated": "2026-12-07T23:35:03.2923195Z",
+   "DateModified": "0001-01-01T00:00:00.0000000Z",
+   "DisplayPreferencesId": "babe8876957343ee89ea3f6d44e1d3bb",
+   "Etag": "5dde1b41cc2b4d28268e06ddd917632d",
+   "ExternalUrls": [],
+   "ForcedSortName": "Movies",
+   "Guid": "babe8876957343ee89ea3f6d44e1d3bb",
+   "Id": "3",
+   "ImageTags": {
+    "Primary": "42cfad4dc43a0b8603de4265532dff85_639322833072476887"
+   },
+   "IsFolder": true,
+   "LockData": false,
+   "LockedFields": [],
+   "Name": "Movies",
+   "ParentId": "2",
+   "PresentationUniqueKey": "babe8876957343ee89ea3f6d44e1d3bb",
+   "PrimaryImageAspectRatio": 1.7777777777777777,
+   "ProviderIds": {},
+   "RemoteTrailers": [],
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Movies",
+   "Taglines": [],
+   "Type": "CollectionFolder",
+   "UserData": {
+    "IsFavorite": false,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "CanDelete": false,
+   "CanDownload": false,
+   "CollectionType": "tvshows",
+   "DateCreated": "2026-12-07T23:35:03.3239338Z",
+   "DateModified": "0001-01-01T00:00:00.0000000Z",
+   "DisplayPreferencesId": "20740c1503ab41bab69f979df45be82e",
+   "Etag": "0f6f7110dce5ff609874472d8b808836",
+   "ExternalUrls": [],
+   "ForcedSortName": "Shows",
+   "Guid": "20740c1503ab41bab69f979df45be82e",
+   "Id": "5",
+   "ImageTags": {
+    "Primary": "42cfad4dc43a0b8603de4265532dff85_639322833072491985"
+   },
+   "IsFolder": true,
+   "LockData": false,
+   "LockedFields": [],
+   "Name": "Shows",
+   "ParentId": "2",
+   "PresentationUniqueKey": "20740c1503ab41bab69f979df45be82e",
+   "PrimaryImageAspectRatio": 1.7777777777777777,
+   "ProviderIds": {},
+   "RemoteTrailers": [],
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Shows",
+   "Taglines": [],
+   "Type": "CollectionFolder",
+   "UserData": {
+    "IsFavorite": false,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  }
+ ],
+ "TotalRecordCount": 2
+}

@@ -1,0 +1,65 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "8445c575db9fda415fabbca221442208",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "18",
+   "ImageTags": {},
+   "IndexNumber": 1,
+   "IsFolder": true,
+   "Name": "Season 1",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ProviderIds": {},
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Season 1",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 2
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "278ee00d21e54d563b8e2005e3cff4c2",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "19",
+   "ImageTags": {},
+   "IndexNumber": 2,
+   "IsFolder": true,
+   "Name": "Season 2",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ProviderIds": {},
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Season 2",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 2
+   }
+  }
+ ],
+ "TotalRecordCount": 2
+}

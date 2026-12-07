@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "ZenCore", targets: ["ZenCore"]),
         .library(name: "ZenCache", targets: ["ZenCache"]),
         .library(name: "JellyfinKit", targets: ["JellyfinKit"]),
+        .library(name: "EmbyKit", targets: ["EmbyKit"]),
         .library(name: "SeerrKit", targets: ["SeerrKit"]),
         .library(name: "AddonKit", targets: ["AddonKit"]),
         .library(name: "ZenPlayer", targets: ["ZenPlayer"]),
@@ -39,6 +40,8 @@ let package = Package(
         .target(name: "MediaBrowserKit", dependencies: ["ZenCore"]),
         .target(name: "JellyfinKit", dependencies: ["MediaBrowserKit"]),
         .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit"], resources: [.copy("Fixtures")]),
+        .target(name: "EmbyKit", dependencies: ["MediaBrowserKit"]),
+        .testTarget(name: "EmbyKitTests", dependencies: ["EmbyKit"], resources: [.copy("Fixtures")]),
         // TMDB discover, search and requests, all through Seerr. Talks to Jellyfin only
         // through the approver closure Quick Connect sign-in takes.
         .target(name: "SeerrKit"),

@@ -20,9 +20,10 @@ package struct ServerCore: Sendable {
     static let idBatchSize = 100
 
     /// Everything a `MediaItem` holds. MediaSources, Chapters and Trickplay are left
-    /// out because they are heavy and only playback needs them.
+    /// out because they are heavy and only playback needs them. Emby sends the year, premiere
+    /// date and ratings only when asked; Jellyfin always sends them and skips names it does not know.
     static let rowQuery: [String: String] = [
-        "fields": "Overview,Genres,ProviderIds,DateCreated,Etag,SortName",
+        "fields": "Overview,Genres,ProviderIds,DateCreated,Etag,SortName,ProductionYear,PremiereDate,OfficialRating,CommunityRating,CriticRating",
         "enableUserData": "true",
         "enableImageTypes": "Primary,Backdrop,Thumb,Logo",
         "imageTypeLimit": "1",

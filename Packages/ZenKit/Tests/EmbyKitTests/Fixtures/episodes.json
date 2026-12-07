@@ -1,0 +1,122 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:23.0000000Z",
+   "Etag": "84a620d9c527035b7c919c114528d949",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "20",
+   "ImageTags": {
+    "Primary": "cfec10f691e6b1b1da8b15a0e23fe24c_639322833047823838"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Pilot",
+   "Overview": "Test Show S1E1: Pilot.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "18",
+   "SeasonName": "Season 1",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Pilot",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": true
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:25.0000000Z",
+   "Etag": "278ee00d21e54d563b8e2005e3cff4c2",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "22",
+   "ImageTags": {
+    "Primary": "f8358fb79e695f33e3edc0466b71a7b9_639322833058267685"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Second Light",
+   "Overview": "Test Show S1E2: Second Light.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2022-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "18",
+   "SeasonName": "Season 1",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Second Light",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "DateCreated": "2026-12-07T22:40:27.0000000Z",
+   "Etag": "84a620d9c527035b7c919c114528d949",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "21",
+   "ImageTags": {
+    "Primary": "d0da539f166f7f87fb1792c559507bea_639322833053136714"
+   },
+   "IndexNumber": 3,
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Third Signal",
+   "Overview": "Test Show S1E3: Third Signal.",
+   "ParentBackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "ParentBackdropItemId": "14",
+   "ParentIndexNumber": 1,
+   "PremiereDate": "2022-01-03T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "18",
+   "SeasonName": "Season 1",
+   "SeriesId": "14",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218",
+   "ServerId": "e1f874e4b1ef4388b2b58579991c45f7",
+   "SortName": "Third Signal",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  }
+ ],
+ "TotalRecordCount": 3
+}

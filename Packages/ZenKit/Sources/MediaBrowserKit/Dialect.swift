@@ -53,8 +53,8 @@ package enum Dialect: Sendable {
         }
     }
 
-    /// Next Up without in-progress or rewatched episodes. Emby's default Next Up returns
-    /// nothing for episodes marked played by hand; its own web app asks for the legacy one.
+    /// Next Up without in-progress or rewatched episodes. Emby 4.10's default Next Up came
+    /// back empty on the test server even after a full playback; its own web app asks for the legacy one.
     var nextUpQuery: [String: String] {
         switch self {
         case .jellyfin: ["enableResumable": "false", "enableRewatching": "false"]
