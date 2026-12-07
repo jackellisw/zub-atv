@@ -1,0 +1,261 @@
+import SwiftUI
+import ZenCache
+import ZenCore
+
+/// A movie, show or episode, laid out like the Apple TV app: full-bleed
+/// backdrop, title, one line of facts, overview and a row of compact buttons.
+/// A show adds its seasons and episodes below.
+struct DetailsView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.theme) private var theme
+    @State private var item: MediaItem
+    @State private var seasons: [MediaItem]
+    @State private var episodes: [MediaItem]
+    @State private var failure: String?
+
+    init(item: MediaItem, store: LibraryStore) {
+        _item = State(initialValue: item)
+        // Read before the first frame, so focus lands on Play rather than on
+        // whichever button existed before the episodes loaded.
+        let isSeries = item.kind == .series
+        _seasons = State(initialValue: isSeries ? (try? store.fetch(.seasons(of: item.id))) ?? [] : [])
+        _episodes = State(initialValue: isSeries ? (try? store.fetch(.episodes(ofSeries: item.id))) ?? [] : [])
+    }
+
+    /// What Play starts: the item itself, or a show's next episode.
+    private var target: MediaItem? {
+        item.kind == .series ? episodes.nextToPlay : item
+    }
+
+    var body: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 40) {
+                hero
+                    .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in
+                        item.kind == .series ? height * 0.88 : height
+                    }
+                if !seasons.isEmpty {
+                    SeasonsSection(seasons: seasons, episodes: episodes, initial: target?.episode?.seasonID)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 60)
+        }
+        .scrollClipDisabled()
+        .background { backdrop }
+        .toolbar(.hidden, for: .tabBar)
+        .task(id: item.id) {
+            await follow(.item(item.id)) { if let value = $0, value != item { item = value } }
+        }
+        .task(id: item.id) {
+            guard item.kind == .series else { return }
+            await follow(.seasons(of: item.id)) { if $0 != seasons { seasons = $0 } }
+        }
+        .task(id: item.id) {
+            guard item.kind == .series else { return }
+            await follow(.episodes(ofSeries: item.id)) { if $0 != episodes { episodes = $0 } }
+        }
+    }
+
+    /// Applies each new result of `query` until the page goes away. A failed read
+    /// ends the updates; the page keeps what it shows.
+    private func follow<Value>(_ query: LibraryQuery<Value>, _ apply: (Value) -> Void) async {
+        do {
+            for try await value in session.store.observe(query) { apply(value) }
+        } catch {}
+    }
+
+    // MARK: Hero
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            title
+            if let series = item.episode?.seriesName, let label = item.episodeLabel {
+                Text("\(series) · \(label)")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(theme.secondaryText)
+            }
+            facts
+            if let overview = item.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.system(size: 27))
+                    .foregroundStyle(theme.text.opacity(0.85))
+                    .lineLimit(3)
+                    .frame(maxWidth: 1050, alignment: .leading)
+            }
+            actions.padding(.top, 12)
+            if let failure {
+                Text(failure).foregroundStyle(theme.warning)
+            }
+        }
+        .padding(.bottom, 20)
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        if let logo = item.logoRef {
+            ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit)
+                .frame(maxWidth: 640, maxHeight: 200, alignment: .bottomLeading)
+                .accessibilityLabel(item.name)
+                .accessibilityIdentifier("details.title")
+        } else {
+            Text(item.name)
+                .font(.system(size: 76, weight: .bold))
+                .lineLimit(2)
+                .frame(maxWidth: 1300, alignment: .leading)
+                .accessibilityIdentifier("details.title")
+        }
+    }
+
+    /// Year, the ratings Jellyfin has, runtime, then the official rating as a badge.
+    private var facts: some View {
+        var parts: [String] = []
+        if let year = item.year { parts.append(String(year)) }
+        if let rating = item.communityRating { parts.append("★ \(rating.formatted(.number.precision(.fractionLength(1))))") }
+        if let critics = item.criticRating { parts.append("\(Int(critics))% critics") }
+        if item.kind == .series, !seasons.isEmpty {
+            parts.append(seasons.count == 1 ? "1 season" : "\(seasons.count) seasons")
+        } else if let runtime = item.runtime {
+            parts.append(Format.runtime(runtime))
+        }
+        return HStack(spacing: 18) {
+            Text(parts.joined(separator: "  ·  "))
+            if let official = item.officialRating {
+                Text(official)
+                    .font(.system(size: 20, weight: .bold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3)
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.secondaryText, lineWidth: 2))
+            }
+        }
+        .font(.system(size: 26, weight: .medium))
+        .foregroundStyle(theme.secondaryText)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 22) {
+            if let target {
+                Button { session.playback.play(item: target) } label: {
+                    Label(playTitle(target), systemImage: "play.fill")
+                }
+                .accessibilityIdentifier("details.play")
+                if target.userData.isInProgress {
+                    Button { session.playback.play(item: target, fromStart: true) } label: {
+                        Label("Start Over", systemImage: "arrow.counterclockwise")
+                    }
+                    .accessibilityIdentifier("details.startOver")
+                }
+            }
+            Button(action: toggleWatched) {
+                if item.userData.played {
+                    Label("Mark Unwatched", systemImage: "eye.slash")
+                } else {
+                    Label("Mark Watched", systemImage: "checkmark")
+                }
+            }
+            .accessibilityIdentifier("details.watched")
+        }
+        .buttonStyle(CompactButtonStyle())
+        .focusSection()
+    }
+
+    private func playTitle(_ target: MediaItem) -> String {
+        let episode = item.kind == .series ? target.episodeLabel.map { " \($0)" } ?? "" : ""
+        guard target.userData.isInProgress else { return "Play\(episode)" }
+        return "Resume\(episode) \(Format.timestamp(target.userData.position))"
+    }
+
+    private func toggleWatched() {
+        let item = item
+        Task {
+            do {
+                try await session.setPlayed(!item.userData.played, item)
+                failure = nil
+            } catch {
+                failure = Format.error(error)
+            }
+        }
+    }
+
+    private var backdrop: some View {
+        ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: 1920)
+            .overlay {
+                LinearGradient(
+                    stops: [.init(color: theme.background.opacity(0.2), location: 0), .init(color: theme.background.opacity(0.97), location: 0.85)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+            .overlay {
+                LinearGradient(colors: [theme.background.opacity(0.8), .clear], startPoint: .leading, endPoint: .center)
+            }
+            .ignoresSafeArea()
+    }
+}
+
+/// Season tabs over that season's episodes. Moving focus onto a tab switches season.
+private struct SeasonsSection: View {
+    let seasons: [MediaItem]
+    let episodes: [MediaItem]
+    @State private var selected: ItemID?
+    @FocusState private var focused: ItemID?
+
+    init(seasons: [MediaItem], episodes: [MediaItem], initial: ItemID?) {
+        self.seasons = seasons
+        self.episodes = episodes
+        _selected = State(initialValue: initial ?? seasons.first?.id)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ForEach(seasons) { season in
+                    Button(season.name) { selected = season.id }
+                        .buttonStyle(SeasonTabStyle(isSelected: season.id == selected))
+                        .focused($focused, equals: season.id)
+                }
+            }
+            .focusSection()
+            .onChange(of: focused) { _, season in
+                if let season { selected = season }
+            }
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 40) {
+                    ForEach(episodes.filter { $0.episode?.seasonID == selected }) { episode in
+                        EpisodeCard(episode: episode)
+                    }
+                }
+                .padding(.vertical, 28)
+            }
+            .scrollClipDisabled()
+            .focusSection()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("details.episodes")
+    }
+}
+
+private struct SeasonTabStyle: ButtonStyle {
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Styled(configuration: configuration, isSelected: isSelected)
+    }
+
+    private struct Styled: View {
+        let configuration: Configuration
+        let isSelected: Bool
+        @Environment(\.isFocused) private var isFocused
+        @Environment(\.theme) private var theme
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 26, weight: .semibold))
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .foregroundStyle(isFocused ? Color.black : isSelected ? theme.text : theme.secondaryText)
+                .background(Capsule().fill(isFocused ? Color.white : isSelected ? theme.surface.opacity(1.6) : .clear))
+                .scaleEffect(isFocused ? 1.06 : 1)
+                .animation(.easeOut(duration: 0.16), value: isFocused)
+        }
+    }
+}

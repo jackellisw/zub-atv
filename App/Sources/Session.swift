@@ -1,0 +1,198 @@
+import Foundation
+import JellyfinKit
+import Observation
+import ZenCache
+import ZenCore
+
+/// A signed-in account and everything that serves it. Building one reads only
+/// the cache, so Home renders at once; `refresh()` then syncs in the background.
+@Observable @MainActor
+final class Session {
+    let account: Account
+    let server: JellyfinServer
+    let store: LibraryStore
+    let sync: LibrarySync
+    let artwork: ArtworkCache
+    let playback: PlaybackCoordinator
+    let home: HomeModel
+
+    private(set) var libraries: [Library]
+    private(set) var syncState: SyncState = .idle
+    private(set) var lastSynced: Date?
+
+    @ObservationIgnored var onUnauthorized: () -> Void = {}
+    @ObservationIgnored private var watchers: [Task<Void, Never>] = []
+    @ObservationIgnored private var refreshing: Task<Void, Never>?
+
+    init(account: Account, device: JellyfinDevice) throws {
+        let directory = CacheDirectory(account: account.key)
+        let server = JellyfinServer(account: account, device: device)
+        let store = try LibraryStore(directory: directory)
+        self.account = account
+        self.server = server
+        self.store = store
+        sync = LibrarySync(server: server, store: store)
+        artwork = ArtworkCache(directory: directory, server: server)
+        playback = PlaybackCoordinator(server: server)
+        let libraries = (try? store.fetch(.libraries)) ?? []
+        self.libraries = libraries
+        home = HomeModel(store: store, server: server, nextUpFile: directory.root.appending(path: "next-up.json"), libraries: libraries)
+        lastSynced = latestSync()
+        watch()
+    }
+
+    /// Syncs the library and Next Up. Runs on launch, on return to the
+    /// foreground and from Settings; a call while one runs joins it.
+    func refresh() {
+        guard refreshing == nil else { return }
+        refreshing = Task {
+            async let library: Void? = try? sync.sync()
+            async let nextUp: Void = home.refreshNextUp()
+            _ = await (library, nextUp)
+            refreshing = nil
+        }
+    }
+
+    func setPlayed(_ played: Bool, _ item: MediaItem) async throws {
+        try await server.setPlayed(played, item: item.id)
+        // Show the change now; the refresh below brings in what the server
+        // changed with it (a series' episodes, Next Up).
+        var updated = item
+        updated.userData.played = played
+        updated.userData.position = 0
+        if played { updated.userData.lastPlayed = Date() }
+        try await store.upsert([updated])
+        refresh()
+    }
+
+    func close() {
+        for watcher in watchers { watcher.cancel() }
+        refreshing?.cancel()
+        home.close()
+    }
+
+    private func watch() {
+        let libraryUpdates = store.observe(.libraries)
+        watchers.append(Task { [weak self] in
+            do {
+                for try await libraries in libraryUpdates where libraries != self?.libraries {
+                    self?.libraries = libraries
+                    self?.home.setLibraries(libraries)
+                }
+            } catch {}
+        })
+        let sync = sync
+        watchers.append(Task { [weak self] in
+            for await state in await sync.states() {
+                self?.syncChanged(state)
+            }
+        })
+    }
+
+    private func syncChanged(_ state: SyncState) {
+        if case .syncing = syncState, case .idle = state { lastSynced = latestSync() }
+        syncState = state
+        if case .failed(let error) = state, (error as? JellyfinError) == .unauthorized { onUnauthorized() }
+    }
+
+    private func latestSync() -> Date? {
+        libraries.compactMap { try? store.fetch(.lastSynced($0.id)) }.max()
+    }
+}
+
+/// One row on Home. Rows are data so presets (build step 3) can reorder and hide them.
+enum HomeRow: Hashable, Identifiable {
+    case continueWatching
+    case nextUp
+    case recentlyAdded
+    case library(Library)
+
+    var id: Self { self }
+
+    static func standard(for libraries: [Library]) -> [HomeRow] {
+        [.continueWatching, .nextUp, .recentlyAdded] + libraries.map(HomeRow.library)
+    }
+
+    var title: String {
+        switch self {
+        case .continueWatching: "Continue Watching"
+        case .nextUp: "Next Up"
+        case .recentlyAdded: "Recently Added"
+        case .library(let library): library.name
+        }
+    }
+
+    enum CardStyle { case landscape, poster }
+
+    var cardStyle: CardStyle {
+        switch self {
+        case .continueWatching, .nextUp: .landscape
+        case .recentlyAdded, .library: .poster
+        }
+    }
+
+    /// The cache query behind the row. Next Up comes from the server instead.
+    var query: LibraryQuery<[MediaItem]>? {
+        switch self {
+        case .continueWatching: .continueWatching(limit: 20)
+        case .recentlyAdded: .recentlyAdded(limit: 20)
+        case .library(let library): .items(in: library, sortedBy: .dateAdded, page: 0..<20)
+        case .nextUp: nil
+        }
+    }
+}
+
+/// Home's rows and their items. Cache rows are read once up front, so the first
+/// frame has content, then follow the store. Next Up shows the last server
+/// answer, kept in a small file, until a fresh one arrives.
+@Observable @MainActor
+final class HomeModel {
+    private(set) var rows: [HomeRow] = []
+    private(set) var items: [HomeRow: [MediaItem]] = [:]
+
+    private let store: LibraryStore
+    private let server: JellyfinServer
+    private let nextUpFile: URL
+    @ObservationIgnored private var observations: [HomeRow: Task<Void, Never>] = [:]
+
+    init(store: LibraryStore, server: JellyfinServer, nextUpFile: URL, libraries: [Library]) {
+        self.store = store
+        self.server = server
+        self.nextUpFile = nextUpFile
+        items[.nextUp] = (try? Data(contentsOf: nextUpFile)).flatMap { try? JSONDecoder().decode([MediaItem].self, from: $0) }
+        setLibraries(libraries)
+    }
+
+    func setLibraries(_ libraries: [Library]) {
+        rows = HomeRow.standard(for: libraries)
+        for (row, observation) in observations where !rows.contains(row) {
+            observation.cancel()
+            observations[row] = nil
+            items[row] = nil
+        }
+        for row in rows where observations[row] == nil {
+            guard let query = row.query else { continue }
+            items[row] = try? store.fetch(query)
+            let updates = store.observe(query)
+            observations[row] = Task { [weak self] in
+                do {
+                    for try await value in updates where value != self?.items[row] {
+                        self?.items[row] = value
+                    }
+                } catch {}
+            }
+        }
+    }
+
+    func refreshNextUp() async {
+        guard let fresh = try? await server.nextUp() else { return }
+        if fresh != items[.nextUp] { items[.nextUp] = fresh }
+        try? JSONEncoder().encode(fresh).write(to: nextUpFile, options: .atomic)
+    }
+
+    var isEmpty: Bool { items.values.allSatisfy(\.isEmpty) }
+
+    func close() {
+        for observation in observations.values { observation.cancel() }
+    }
+}

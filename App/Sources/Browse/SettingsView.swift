@@ -1,0 +1,55 @@
+import SwiftUI
+import ZenCache
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Session.self) private var session
+    @Environment(\.theme) private var theme
+    @State private var confirmingSignOut = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 48) {
+            Grid(alignment: .leading, horizontalSpacing: 60, verticalSpacing: 28) {
+                row("Server", "\(session.account.serverName)  ·  \(session.account.baseURL.absoluteString)")
+                row("User", session.account.userName)
+                row("Library", syncDescription)
+            }
+            HStack(spacing: 24) {
+                Button("Sync Now") { session.refresh() }
+                    .disabled(isSyncing)
+                Button("Sign Out") { confirmingSignOut = true }
+            }
+            .buttonStyle(CompactButtonStyle())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.top, 40)
+        .confirmationDialog("Sign out of \(session.account.serverName)?", isPresented: $confirmingSignOut) {
+            Button("Sign Out", role: .destructive) { app.signOut() }
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(theme.secondaryText)
+            Text(value)
+        }
+        .font(.system(size: 29))
+    }
+
+    private var isSyncing: Bool {
+        if case .syncing = session.syncState { true } else { false }
+    }
+
+    private var syncDescription: String {
+        switch session.syncState {
+        case .syncing(let progress):
+            let place = progress.library.map { " \($0)" } ?? ""
+            return "Syncing\(place)… \(progress.itemsSynced) items so far"
+        case .failed(let error):
+            return "Last sync failed. \(Format.error(error))"
+        case .idle:
+            guard let date = session.lastSynced else { return "Not synced yet" }
+            return "Synced \(date.formatted(.relative(presentation: .named)))"
+        }
+    }
+}

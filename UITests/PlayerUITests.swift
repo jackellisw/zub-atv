@@ -8,8 +8,6 @@ import XCTest
 final class PlayerUITests: XCTestCase {
     private let app = XCUIApplication()
     private var server: PlayerTestServer!
-    private var remote: XCUIRemote { .shared }
-
     override func setUpWithError() throws {
         continueAfterFailure = false
         server = try XCTUnwrap(PlayerTestServer.current, "run through scripts/player-ui-test.sh, which passes scripts/test-server/.env")
@@ -179,15 +177,6 @@ final class PlayerUITests: XCTestCase {
     /// Keeps the run loop turning, which async test bodies cannot do themselves.
     private func hold(_ seconds: TimeInterval) {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-    }
-
-    private func waitUntil(_ condition: @autoclosure () -> Bool, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
-        return condition()
     }
 }
 
