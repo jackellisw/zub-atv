@@ -32,6 +32,8 @@ targets:
         product: JellyfinKit
       - package: ZenKit
         product: SeerrKit
+      - package: ZenKit
+        product: AddonKit
     info:
       path: App/Info.plist
       properties:
