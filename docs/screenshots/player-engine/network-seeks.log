@@ -1,0 +1,44 @@
+2026-12-07 23:25:03.510 Df [ZenPlayer:debug] engine created in 51 ms
+2026-12-07 23:25:03.741 Df [ZenPlayer:debug] debug play http://127.0.0.1:8765/Big/Big%20Remux.mkv
+2026-12-07 23:25:03.756 I  [ZenPlayer:mpv] mpv [cplayer] ● Video  --vid=1  (h264 1920x1080 23.976 fps)
+2026-12-07 23:25:03.756 I  [ZenPlayer:mpv] mpv [cplayer] ● Audio  --aid=1  (aac 1ch 48000 Hz)
+2026-12-07 23:25:03.784 E  [ZenPlayer:mpv] mpv [ffmpeg/video] h264: Failed setup for format videotoolbox_vld: hwaccel initialisation returned error.
+2026-12-07 23:25:03.784 E  [ZenPlayer:mpv] mpv [ffmpeg/video] h264: no frame!
+2026-12-07 23:25:03.785 Df [ZenPlayer:mpv] file loaded 44 ms after load
+2026-12-07 23:25:03.909 I  [ZenPlayer:mpv] mpv [cplayer] AO: [avfoundation] 48000Hz mono 1ch float
+2026-12-07 23:25:03.909 Df [ZenPlayer:mpv] video configured 168 ms after load
+2026-12-07 23:25:03.933 Df [ZenPlayer:mpv] video configured 191 ms after load
+2026-12-07 23:25:03.934 Df [ZenPlayer:mpv] first frame 193 ms after load
+2026-12-07 23:25:03.934 I  [ZenPlayer:mpv] mpv [cplayer] VO: [gpu-next] 1920x1080 yuv420p
+2026-12-07 23:25:04.800 Df [ZenPlayer:debug] stats state=playing t=0.88 cached=0.0-26.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=4.7MB/s buffer=23.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=-
+2026-12-07 23:25:05.836 Df [ZenPlayer:debug] stats state=playing t=1.92 cached=0.0-28.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=51.20Mb/s audio=aac abr=0.13Mb/s net=71.2MB/s buffer=23.4s color=bt.709/bt.1886 range=sdr startup=193ms seek=-
+2026-12-07 23:25:06.879 Df [ZenPlayer:debug] stats state=playing t=2.96 cached=0.0-28.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=51.20Mb/s audio=aac abr=0.13Mb/s net=68.7MB/s buffer=23.7s color=bt.709/bt.1886 range=sdr startup=193ms seek=-
+2026-12-07 23:25:06.999 Df [ZenPlayer:debug] debug seek to 100.000000
+2026-12-07 23:25:07.070 Df [ZenPlayer:mpv] seek done in 70 ms
+2026-12-07 23:25:07.942 Df [ZenPlayer:debug] stats state=playing t=98.97 cached=98.1-124.1 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=5.3MB/s buffer=23.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=70ms
+2026-12-07 23:25:08.943 Df [ZenPlayer:debug] stats state=playing t=99.97 cached=98.1-126.1 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.72Mb/s audio=aac abr=0.13Mb/s net=73.1MB/s buffer=23.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=70ms
+2026-12-07 23:25:09.984 Df [ZenPlayer:debug] stats state=playing t=101.02 cached=98.1-126.1 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.72Mb/s audio=aac abr=0.13Mb/s net=72.6MB/s buffer=23.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=70ms
+2026-12-07 23:25:10.199 Df [ZenPlayer:debug] debug seek to 20.000000
+2026-12-07 23:25:10.270 Df [ZenPlayer:mpv] seek done in 70 ms
+2026-12-07 23:25:10.999 Df [ZenPlayer:debug] stats state=playing t=18.77 cached=18.0-44.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=5.1MB/s buffer=23.4s color=bt.709/bt.1886 range=sdr startup=193ms seek=70ms
+2026-12-07 23:25:12.031 Df [ZenPlayer:debug] stats state=playing t=19.81 cached=18.0-46.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.78Mb/s audio=aac abr=0.13Mb/s net=71.2MB/s buffer=23.5s color=bt.709/bt.1886 range=sdr startup=193ms seek=70ms
+2026-12-07 23:25:13.097 Df [ZenPlayer:debug] stats state=playing t=20.85 cached=18.0-46.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.78Mb/s audio=aac abr=0.13Mb/s net=71.2MB/s buffer=23.5s color=bt.709/bt.1886 range=sdr startup=193ms seek=70ms
+2026-12-07 23:25:13.399 Df [ZenPlayer:debug] debug seek to 140.000000
+2026-12-07 23:25:13.464 Df [ZenPlayer:mpv] seek done in 64 ms
+2026-12-07 23:25:14.106 Df [ZenPlayer:debug] stats state=playing t=138.81 cached=138.2-150.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=5.1MB/s buffer=7.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=64ms
+2026-12-07 23:25:15.112 Df [ZenPlayer:debug] stats state=playing t=139.81 cached=138.2-150.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.86Mb/s audio=aac abr=0.13Mb/s net=22.3MB/s buffer=6.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=64ms
+2026-12-07 23:25:16.112 Df [ZenPlayer:debug] stats state=playing t=140.81 cached=138.2-150.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.86Mb/s audio=aac abr=0.13Mb/s net=19.9MB/s buffer=5.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=64ms
+2026-12-07 23:25:16.575 Df [ZenPlayer:debug] debug seek to 60.000000
+2026-12-07 23:25:16.649 Df [ZenPlayer:mpv] seek done in 74 ms
+2026-12-07 23:25:17.116 Df [ZenPlayer:debug] stats state=playing t=58.56 cached=58.1-84.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=0.0MB/s buffer=23.7s color=bt.709/bt.1886 range=sdr startup=193ms seek=74ms
+2026-12-07 23:25:18.117 Df [ZenPlayer:debug] stats state=playing t=59.56 cached=58.1-86.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.62Mb/s audio=aac abr=0.13Mb/s net=70.3MB/s buffer=23.7s color=bt.709/bt.1886 range=sdr startup=193ms seek=74ms
+2026-12-07 23:25:19.118 Df [ZenPlayer:debug] stats state=playing t=60.56 cached=58.1-86.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.62Mb/s audio=aac abr=0.13Mb/s net=72.9MB/s buffer=23.3s color=bt.709/bt.1886 range=sdr startup=193ms seek=74ms
+2026-12-07 23:25:19.799 Df [ZenPlayer:debug] debug seek to 120.000000
+2026-12-07 23:25:19.859 Df [ZenPlayer:mpv] seek done in 59 ms
+2026-12-07 23:25:20.122 Df [ZenPlayer:debug] stats state=playing t=118.41 cached=58.1-86.0 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.62Mb/s audio=aac abr=0.13Mb/s net=72.9MB/s buffer=23.3s color=bt.709/bt.1886 range=sdr startup=193ms seek=59ms
+2026-12-07 23:25:21.125 Df [ZenPlayer:debug] stats state=playing t=119.41 cached=118.1-144.1 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=5.0MB/s buffer=23.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=59ms
+2026-12-07 23:25:22.126 Df [ZenPlayer:debug] stats state=playing t=120.41 cached=118.1-146.1 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=- audio=aac abr=0.13Mb/s net=70.5MB/s buffer=23.6s color=bt.709/bt.1886 range=sdr startup=193ms seek=59ms
+2026-12-07 23:25:22.999 Df [ZenPlayer:debug] debug seek to 75.000000
+2026-12-07 23:25:23.062 Df [ZenPlayer:mpv] seek done in 63 ms
+2026-12-07 23:25:23.063 Df [ZenPlayer:debug] debug script done
+2026-12-07 23:25:23.064 Df [ZenPlayer:debug] stats state=playing t=74.12 cached=118.1-146.1 aid=1 sid=-1 1920x1080 h264 hwdec=no fps=23.976 drop=0/0 vbr=40.60Mb/s audio=aac abr=0.13Mb/s net=70.7MB/s buffer=23.7s color=bt.709/bt.1886 range=sdr startup=193ms seek=63ms

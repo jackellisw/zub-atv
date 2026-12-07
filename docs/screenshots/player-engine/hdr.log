@@ -1,0 +1,22 @@
+2026-12-07 23:28:19.865 Df [ZenPlayer:debug] engine created in 18 ms
+2026-12-07 23:28:19.917 Df [ZenPlayer:debug] debug play http://127.0.0.1:8765/Movies/HDR%20Demo%20%282021%29/HDR%20Demo%20%282021%29.mkv
+2026-12-07 23:28:19.930 I  [ZenPlayer:mpv] mpv [cplayer] ● Video  --vid=1               (hevc 3840x2160 24 fps)
+2026-12-07 23:28:19.930 I  [ZenPlayer:mpv] mpv [cplayer] ● Audio  --aid=1  --alang=eng  (eac3 6ch 48000 Hz)
+2026-12-07 23:28:19.930 I  [ZenPlayer:mpv] mpv [display-tags] File tags:
+2026-12-07 23:28:19.930 I  [ZenPlayer:mpv] mpv [display-tags]  Title: HDR Demo
+2026-12-07 23:28:19.936 Df [ZenPlayer:mpv] file loaded 18 ms after load
+2026-12-07 23:28:19.995 I  [ZenPlayer:mpv] mpv [vd] Using hardware decoding (videotoolbox).
+2026-12-07 23:28:20.051 I  [ZenPlayer:mpv] mpv [cplayer] AO: [avfoundation] 48000Hz 5.1(side) 6ch float
+2026-12-07 23:28:20.051 Df [ZenPlayer:mpv] video configured 134 ms after load
+2026-12-07 23:28:20.086 Df [ZenPlayer:mpv] video configured 169 ms after load
+2026-12-07 23:28:20.126 Df [ZenPlayer:mpv] first frame 208 ms after load
+2026-12-07 23:28:20.126 I  [ZenPlayer:mpv] mpv [cplayer] VO: [gpu-next] 3840x2160 videotoolbox[p010]
+2026-12-07 23:28:20.132 I  [ZenPlayer:display] Match Content is off, display mode left alone
+2026-12-07 23:28:20.133 I  [ZenPlayer:display] Match Content is off, display mode left alone
+2026-12-07 23:28:20.976 Df [ZenPlayer:debug] stats state=playing t=0.92 cached=0.0-60.0 aid=1 sid=-1 3840x2160 hevc hwdec=videotoolbox fps=24.000 drop=0/0 vbr=- audio=eac3 abr=0.38Mb/s net=1.8MB/s buffer=55.6s color=bt.2020/pq range=hdr10 startup=208ms seek=-
+2026-12-07 23:28:22.042 Df [ZenPlayer:debug] stats state=playing t=1.96 cached=0.0-60.0 aid=1 sid=-1 3840x2160 hevc hwdec=videotoolbox fps=24.000 drop=0/0 vbr=8.79Mb/s audio=eac3 abr=0.38Mb/s net=38.4MB/s buffer=54.7s color=bt.2020/pq range=hdr10 startup=208ms seek=-
+2026-12-07 23:28:23.052 Df [ZenPlayer:debug] stats state=playing t=3.00 cached=0.0-60.0 aid=1 sid=-1 3840x2160 hevc hwdec=videotoolbox fps=24.000 drop=0/0 vbr=8.79Mb/s audio=eac3 abr=0.38Mb/s net=0.0MB/s buffer=53.7s color=bt.2020/pq range=hdr10 startup=208ms seek=-
+2026-12-07 23:28:23.174 Df [ZenPlayer:debug] debug seek to 30.000000
+2026-12-07 23:28:23.288 Df [ZenPlayer:mpv] seek done in 114 ms
+2026-12-07 23:28:23.303 Df [ZenPlayer:debug] debug script done
+2026-12-07 23:28:23.303 Df [ZenPlayer:debug] stats state=playing t=30.00 cached=0.0-60.0 aid=1 sid=-1 3840x2160 hevc hwdec=videotoolbox fps=24.000 drop=0/0 vbr=8.79Mb/s audio=eac3 abr=0.38Mb/s net=0.0MB/s buffer=53.7s color=bt.2020/pq range=hdr10 startup=208ms seek=114ms
