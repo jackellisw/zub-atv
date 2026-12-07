@@ -9,9 +9,15 @@ let package = Package(
     platforms: [.tvOS("27.0"), .macOS("26.0")],
     products: [
         .library(name: "ZenCore", targets: ["ZenCore"]),
+        .library(name: "ZenCache", targets: ["ZenCache"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
     ],
     targets: [
         .target(name: "ZenCore"),
+        .target(name: "ZenCache", dependencies: ["ZenCore", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "ZenCoreTests", dependencies: ["ZenCore"]),
+        .testTarget(name: "ZenCacheTests", dependencies: ["ZenCache"]),
     ]
 )

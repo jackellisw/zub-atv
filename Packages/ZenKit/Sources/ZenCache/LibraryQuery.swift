@@ -1,0 +1,97 @@
+import Foundation
+import GRDB
+import ZenCore
+
+public enum LibrarySort: Sendable {
+    /// By sort name, A to Z.
+    case name
+    /// Newest first.
+    case dateAdded
+}
+
+/// A read the app makes against `LibraryStore`. One definition serves both
+/// `store.fetch(_:)` and `store.observe(_:)`.
+public struct LibraryQuery<Value: Sendable & Equatable>: Sendable {
+    let fetch: @Sendable (Database) throws -> Value
+}
+
+extension LibraryQuery where Value == [MediaItem] {
+    /// The library's movies, or its series for a shows library. `page` is a range of row offsets.
+    public static func items(in library: Library, sortedBy sort: LibrarySort, page: Range<Int>? = nil) -> Self {
+        let kind: ItemKind = library.kind == .movies ? .movie : .series
+        let order = switch sort {
+        case .name: "sort_name, id"
+        case .dateAdded: "date_added DESC, id"
+        }
+        let limit = page.map { "LIMIT \($0.count) OFFSET \($0.lowerBound)" } ?? ""
+        return items(
+            "WHERE library_id = ? AND kind = ? ORDER BY \(order) \(limit)",
+            [library.id.rawValue, kind.rawValue]
+        )
+    }
+
+    /// Movies and episodes, newest first.
+    public static func recentlyAdded(limit: Int) -> Self {
+        items("WHERE kind IN ('movie', 'episode') ORDER BY date_added DESC LIMIT ?", [limit])
+    }
+
+    /// Started but unfinished items, most recently played first.
+    public static func continueWatching(limit: Int) -> Self {
+        items("WHERE played = 0 AND position > 0 ORDER BY last_played DESC LIMIT ?", [limit])
+    }
+
+    public static func seasons(of series: ItemID) -> Self {
+        items(
+            "WHERE series_id = ? AND kind = 'season' ORDER BY season_number IS NULL, season_number, sort_name",
+            [series.rawValue]
+        )
+    }
+
+    public static func episodes(of season: ItemID) -> Self {
+        items(
+            "WHERE season_id = ? ORDER BY episode_number IS NULL, episode_number, sort_name",
+            [season.rawValue]
+        )
+    }
+
+    /// Movies, series and episodes whose name (or series name, for episodes)
+    /// has words starting with each word typed, best match first.
+    public static func search(_ text: String, limit: Int = 50) -> Self {
+        guard let pattern = FTS5Pattern(matchingAllPrefixesIn: text) else { return Self { _ in [] } }
+        return Self { db in
+            try decode(Data.fetchAll(db, sql: """
+                SELECT items.json FROM items_fts JOIN items ON items.rowid = items_fts.rowid
+                WHERE items_fts MATCH ? AND items.kind != 'season'
+                ORDER BY bm25(items_fts, 10.0, 1.0) LIMIT ?
+                """, arguments: [pattern, limit]))
+        }
+    }
+
+    private static func items(_ clause: String, _ arguments: StatementArguments) -> Self {
+        Self { db in try decode(Data.fetchAll(db, sql: "SELECT json FROM items \(clause)", arguments: arguments)) }
+    }
+}
+
+extension LibraryQuery where Value == MediaItem? {
+    public static func item(_ id: ItemID) -> Self {
+        Self { db in
+            try Data.fetchOne(db, sql: "SELECT json FROM items WHERE id = ?", arguments: [id.rawValue])
+                .map { try JSONDecoder().decode(MediaItem.self, from: $0) }
+        }
+    }
+}
+
+extension LibraryQuery where Value == Date? {
+    /// When the library last finished syncing, or nil if it never has.
+    public static func lastSynced(_ library: ItemID) -> Self {
+        Self { db in
+            try Double.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [LibraryStore.syncedKey(library)])
+                .map(Date.init(timeIntervalSince1970:))
+        }
+    }
+}
+
+private func decode(_ rows: [Data]) throws -> [MediaItem] {
+    let decoder = JSONDecoder()
+    return try rows.map { try decoder.decode(MediaItem.self, from: $0) }
+}

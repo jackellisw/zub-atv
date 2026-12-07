@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9543252536332F45B5259190 /* ZenCache in Frameworks */ = {isa = PBXBuildFile; productRef = D63AC48245464DBB7EC47F51 /* ZenCache */; };
 		AECDFEB74F58C1D26F95E6C3 /* ZenCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8772ACB645A894D88B7AFF1E /* ZenCore */; };
 		B653E5CA07057B601B01C4F7 /* ZenMediaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0449A1B69B60409A5D322EB8 /* ZenMediaApp.swift */; };
 /* End PBXBuildFile section */
@@ -24,6 +25,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AECDFEB74F58C1D26F95E6C3 /* ZenCore in Frameworks */,
+				9543252536332F45B5259190 /* ZenCache in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -105,6 +107,7 @@
 			name = ZenMedia;
 			packageProductDependencies = (
 				8772ACB645A894D88B7AFF1E /* ZenCore */,
+				D63AC48245464DBB7EC47F51 /* ZenCache */,
 			);
 			productName = ZenMedia;
 			productReference = 4585385EB9AFE8ACEF8C4308 /* ZenMedia.app */;
@@ -353,6 +356,10 @@
 		8772ACB645A894D88B7AFF1E /* ZenCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ZenCore;
+		};
+		D63AC48245464DBB7EC47F51 /* ZenCache */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ZenCache;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
