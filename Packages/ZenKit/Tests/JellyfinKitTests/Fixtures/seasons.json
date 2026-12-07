@@ -1,0 +1,96 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:53.1884108Z",
+   "Etag": "b4cf73a6ee155d406bfa934da79c1181",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {},
+   "IndexNumber": 1,
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Season 1",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "PrimaryImageAspectRatio": 0.6666666666666666,
+   "ProviderIds": {},
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "0001",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b001",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 33.33333333333333,
+    "UnplayedItemCount": 2
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:53.189578Z",
+   "Etag": "3f1f07f871fbb462491a7994c39f0815",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "d88a8fd6b62d2f8fed63b48e369d6465",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {},
+   "IndexNumber": 2,
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Season 2",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "PrimaryImageAspectRatio": 0.6666666666666666,
+   "ProviderIds": {},
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "0002",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "d88a8fd6b62d2f8fed63b48e369d6465",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 0,
+    "UnplayedItemCount": 2
+   }
+  }
+ ],
+ "StartIndex": 0,
+ "TotalRecordCount": 2
+}

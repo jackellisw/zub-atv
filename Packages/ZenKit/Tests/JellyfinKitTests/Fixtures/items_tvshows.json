@@ -1,0 +1,623 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:52.9886591Z",
+   "Etag": "dcf056614d89d9c18ac6904b728d87b2",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "6b3cc9cf1040ac092a4a951cb95d979b",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0fff10ca12f04628d9b74590919ad26a": "W}I=4RGr#BIjNpPlxuX8jbWTf6f+j]bHjvbHjvbHxuX8n+awW-XR"
+    },
+    "Primary": {
+     "3fcbf2bd9a0adb8039bb20c63608cb35": "d~KnuM,$tJ@BxbfgbFr^bHjZbHfjoyn~j?jIr^W.a{n,"
+    }
+   },
+   "ImageTags": {},
+   "IndexNumber": 1,
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Season 1",
+   "ParentBackdropImageTags": [
+    "0fff10ca12f04628d9b74590919ad26a"
+   ],
+   "ParentBackdropItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "PrimaryImageAspectRatio": 0.6666666666666666,
+   "ProviderIds": {},
+   "SeriesId": "16e9905e69a1da83d52f2d1ab365567c",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "0001",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "6b3cc9cf1040ac092a4a951cb95d979b",
+    "Key": "16e9905e-69a1-da83-d52f-2d1ab365567c001",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 50,
+    "UnplayedItemCount": 1
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:53.1884108Z",
+   "Etag": "b4cf73a6ee155d406bfa934da79c1181",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {},
+   "IndexNumber": 1,
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Season 1",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "PrimaryImageAspectRatio": 0.6666666666666666,
+   "ProviderIds": {},
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "0001",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b001",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 33.33333333333333,
+    "UnplayedItemCount": 2
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:53.189578Z",
+   "Etag": "3f1f07f871fbb462491a7994c39f0815",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "d88a8fd6b62d2f8fed63b48e369d6465",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {},
+   "IndexNumber": 2,
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Season 2",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "PrimaryImageAspectRatio": 0.6666666666666666,
+   "ProviderIds": {},
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "0002",
+   "Type": "Season",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "d88a8fd6b62d2f8fed63b48e369d6465",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 0,
+    "UnplayedItemCount": 2
+   }
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:34.2050606Z",
+   "Etag": "3d04c973d4d7b8d46136f3d48f6390ba",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "4bf887099241560a58406eccb2a1aad1",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0fff10ca12f04628d9b74590919ad26a": "W}I=4RGr#BIjNpPlxuX8jbWTf6f+j]bHjvbHjvbHxuX8n+awW-XR"
+    },
+    "Primary": {
+     "3fcbf2bd9a0adb8039bb20c63608cb35": "d~KnuM,$tJ@BxbfgbFr^bHjZbHfjoyn~j?jIr^W.a{n,",
+     "9a80e28be833962181f0a003b49d2bb1": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM"
+    }
+   },
+   "ImageTags": {
+    "Primary": "9a80e28be833962181f0a003b49d2bb1"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Beginning",
+   "Overview": "Other Show S1E1: Beginning.",
+   "ParentBackdropImageTags": [
+    "0fff10ca12f04628d9b74590919ad26a"
+   ],
+   "ParentBackdropItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "ParentPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "PremiereDate": "2023-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "6b3cc9cf1040ac092a4a951cb95d979b",
+   "SeasonName": "Season 1",
+   "SeriesId": "16e9905e69a1da83d52f2d1ab365567c",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0001 - Beginning",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "4bf887099241560a58406eccb2a1aad1",
+    "Key": "4bf88709-9241-560a-5840-6eccb2a1aad1",
+    "LastPlayedDate": "2026-12-07T22:49:36.5342987Z",
+    "PlayCount": 1,
+    "PlaybackPositionTicks": 0,
+    "Played": true
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:23.4736829Z",
+   "Etag": "a9d2de9aaaaf5ab8064433c6e1ec38d7",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "b80448d73dbd94ab43c20b278b42d9f1",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,",
+     "909b915b725f62a53870fa9d697e9537": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM"
+    }
+   },
+   "ImageTags": {
+    "Primary": "909b915b725f62a53870fa9d697e9537"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Pilot",
+   "Overview": "Test Show S1E1: Pilot.",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+   "SeasonName": "Season 1",
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0001 - Pilot",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "b80448d73dbd94ab43c20b278b42d9f1",
+    "Key": "b80448d7-3dbd-94ab-43c2-0b278b42d9f1",
+    "LastPlayedDate": "2026-12-07T22:49:36.5655062Z",
+    "PlayCount": 1,
+    "PlaybackPositionTicks": 0,
+    "Played": true
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:36.342708Z",
+   "Etag": "3be6e4c5cc8a23e623aa7618eeb37b37",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "fe4a1e50d8500a5596f189ed32a35dee",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0fff10ca12f04628d9b74590919ad26a": "W}I=4RGr#BIjNpPlxuX8jbWTf6f+j]bHjvbHjvbHxuX8n+awW-XR"
+    },
+    "Primary": {
+     "3fcbf2bd9a0adb8039bb20c63608cb35": "d~KnuM,$tJ@BxbfgbFr^bHjZbHfjoyn~j?jIr^W.a{n,",
+     "f1283b3f4c393a9eff9825cb6f35233f": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM"
+    }
+   },
+   "ImageTags": {
+    "Primary": "f1283b3f4c393a9eff9825cb6f35233f"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Continuation",
+   "Overview": "Other Show S1E2: Continuation.",
+   "ParentBackdropImageTags": [
+    "0fff10ca12f04628d9b74590919ad26a"
+   ],
+   "ParentBackdropItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "16e9905e69a1da83d52f2d1ab365567c",
+   "ParentPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "PremiereDate": "2023-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "6b3cc9cf1040ac092a4a951cb95d979b",
+   "SeasonName": "Season 1",
+   "SeriesId": "16e9905e69a1da83d52f2d1ab365567c",
+   "SeriesName": "Other Show",
+   "SeriesPrimaryImageTag": "3fcbf2bd9a0adb8039bb20c63608cb35",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0002 - Continuation",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "fe4a1e50d8500a5596f189ed32a35dee",
+    "Key": "16e9905e-69a1-da83-d52f-2d1ab365567c001002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:25.6150699Z",
+   "Etag": "ded72c9fa91abfe1e78f19116bbba131",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "2b14988ccd233c3515bc1be5835865e8",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "2222856610aa57b9bf32fa9fc463488a": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM",
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "2222856610aa57b9bf32fa9fc463488a"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Second Light",
+   "Overview": "Test Show S1E2: Second Light.",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "PremiereDate": "2022-01-02T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+   "SeasonName": "Season 1",
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0002 - Second Light",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "2b14988ccd233c3515bc1be5835865e8",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b001002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:27.760494Z",
+   "Etag": "17801c28ec60563f9c99155cac7fab2d",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "e985cdf8669b20ee4f9df4faa4060e1b",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "583c3becb6ffa4ea3a389d1141c107f9": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM",
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "583c3becb6ffa4ea3a389d1141c107f9"
+   },
+   "IndexNumber": 3,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Third Signal",
+   "Overview": "Test Show S1E3: Third Signal.",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentIndexNumber": 1,
+   "ParentPrimaryImageItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "PremiereDate": "2022-01-03T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "fcc582ccd99dadb2e4e90c5ebeb2cd3a",
+   "SeasonName": "Season 1",
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "001 - 0003 - Third Signal",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "e985cdf8669b20ee4f9df4faa4060e1b",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b001003",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:29.9161768Z",
+   "Etag": "ea5bb70cf7a15781f41862d3cf83426e",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "8e59c15c775a22f64962642ced07116a",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "5b8ff7c251f41b322bcd9b610aafd092": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM",
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "5b8ff7c251f41b322bcd9b610aafd092"
+   },
+   "IndexNumber": 1,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "New Season",
+   "Overview": "Test Show S2E1: New Season.",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentIndexNumber": 2,
+   "ParentPrimaryImageItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "PremiereDate": "2022-02-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "d88a8fd6b62d2f8fed63b48e369d6465",
+   "SeasonName": "Season 2",
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "002 - 0001 - New Season",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "8e59c15c775a22f64962642ced07116a",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b002001",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:40:32.0683978Z",
+   "Etag": "f5bfe2ee5b987a7b020b1079a26c2ca9",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "28782cb170bd7f033bc7050a29896805",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "24733aa58e6d203a6311f3349eecabb2": "WqKL5u[Qk~.*ng^Yx_WYS~sETCXLgEngVvRDRpovx[nfaIVaVyoM",
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "24733aa58e6d203a6311f3349eecabb2"
+   },
+   "IndexNumber": 2,
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Finale",
+   "Overview": "Test Show S2E2: Finale.",
+   "ParentBackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ParentBackdropItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentIndexNumber": 2,
+   "ParentPrimaryImageItemId": "20177d2251f862304347d089c24bfc0b",
+   "ParentPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "PremiereDate": "2022-02-02T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "RunTimeTicks": 1200370000,
+   "SeasonId": "d88a8fd6b62d2f8fed63b48e369d6465",
+   "SeasonName": "Season 2",
+   "SeriesId": "20177d2251f862304347d089c24bfc0b",
+   "SeriesName": "Test Show",
+   "SeriesPrimaryImageTag": "6930e6a50887f4b9d53afc93448b1e95",
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "002 - 0002 - Finale",
+   "Type": "Episode",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "28782cb170bd7f033bc7050a29896805",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b002002",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "AirDays": [],
+   "BackdropImageTags": [
+    "0fff10ca12f04628d9b74590919ad26a"
+   ],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:52.9669438Z",
+   "Etag": "87335ad48a907c0a4d668b7b48110ba6",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "16e9905e69a1da83d52f2d1ab365567c",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0fff10ca12f04628d9b74590919ad26a": "W}I=4RGr#BIjNpPlxuX8jbWTf6f+j]bHjvbHjvbHxuX8n+awW-XR"
+    },
+    "Primary": {
+     "3fcbf2bd9a0adb8039bb20c63608cb35": "d~KnuM,$tJ@BxbfgbFr^bHjZbHfjoyn~j?jIr^W.a{n,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "3fcbf2bd9a0adb8039bb20c63608cb35"
+   },
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Other Show",
+   "Overview": "Zen Media test fixture: Other Show.",
+   "PremiereDate": "2023-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2023,
+   "ProviderIds": {},
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "other show",
+   "Type": "Series",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "16e9905e69a1da83d52f2d1ab365567c",
+    "Key": "16e9905e-69a1-da83-d52f-2d1ab365567c",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 50,
+    "UnplayedItemCount": 1
+   }
+  },
+  {
+   "AirDays": [],
+   "BackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:52.967906Z",
+   "Etag": "6f34b528dcfc31c311a7f8d451b52848",
+   "GenreItems": [],
+   "Genres": [],
+   "Id": "20177d2251f862304347d089c24bfc0b",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "6930e6a50887f4b9d53afc93448b1e95"
+   },
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Test Show",
+   "Overview": "Zen Media test fixture: Test Show.",
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "test show",
+   "Type": "Series",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "20177d2251f862304347d089c24bfc0b",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 20,
+    "UnplayedItemCount": 4
+   }
+  }
+ ],
+ "StartIndex": 0,
+ "TotalRecordCount": 12
+}
