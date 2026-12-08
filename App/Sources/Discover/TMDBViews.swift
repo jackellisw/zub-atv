@@ -50,8 +50,16 @@ final class RemoteImageCache: Sendable {
         memory.object(forKey: "\(pixels) \(url.absoluteString)" as NSString)?.image
     }
 
+    /// TMDB's CDN marks images cacheable for a year. Kept on disk, so the hero banner's backdrop
+    /// is there at launch, and apart from the server's API traffic on the shared session.
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 0, diskCapacity: 256 << 20, directory: .cachesDirectory.appending(path: "TMDB"))
+        return URLSession(configuration: configuration)
+    }()
+
     func image(_ url: URL, pixels: Int) async -> CGImage? {
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
+        guard let (data, response) = try? await session.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let image = await Task.detached(operation: { Self.downsample(data, pixels: pixels) }).value
         else { return nil }
