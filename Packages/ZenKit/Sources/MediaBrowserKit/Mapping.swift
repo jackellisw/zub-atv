@@ -142,16 +142,18 @@ package extension MediaStreamDTO {
         )
     }
 
-    func audioTrack(defaultIndex: Int?) -> AudioTrack {
+    // Titles are the file's own. DisplayTitle is Jellyfin's summary of language, codec and
+    // channels, which the player already shows from the fields themselves.
+    func audioTrack(index: Int, defaultIndex: Int?) -> AudioTrack {
         AudioTrack(
-            index: Index, language: Language, title: Title ?? DisplayTitle, codec: Codec ?? "",
+            index: index, language: Language, title: Title, codec: Codec ?? "",
             channels: Channels, isDefault: defaultIndex.map { $0 == Index } ?? (IsDefault ?? false)
         )
     }
 
-    func subtitleTrack(defaultIndex: Int?, externalURL: URL?) -> SubtitleTrack {
+    func subtitleTrack(index: Int, defaultIndex: Int?, externalURL: URL?) -> SubtitleTrack {
         SubtitleTrack(
-            index: Index, language: Language, title: Title ?? DisplayTitle, codec: Codec ?? "",
+            index: index, language: Language, title: Title, codec: Codec ?? "",
             isDefault: defaultIndex.map { $0 == Index } ?? (IsDefault ?? false),
             isForced: IsForced ?? false, externalURL: externalURL
         )
@@ -206,6 +208,7 @@ package extension Connection {
         let streams = source.MediaStreams ?? []
         let runtime = (source.RunTimeTicks ?? item.RunTimeTicks).map(Wire.seconds)
         let chapters = item.Chapters ?? []
+        let index = Self.playerIndexes(streams)
         var query = ["static": "true", "mediaSourceId": source.Id]
         query["playSessionId"] = info.PlaySessionId
 
@@ -213,12 +216,16 @@ package extension Connection {
             url: keyedURL("/Videos/\(item.Id)/stream", query),
             origin: .server(item: ItemID(rawValue: item.Id), mediaSourceID: source.Id, playSessionID: info.PlaySessionId),
             title: title(item),
+            seriesID: item.kind == .episode ? item.SeriesId.map(ItemID.init(rawValue:)) : nil,
             container: source.Container,
             runtime: runtime,
             video: streams.first { $0.Type == "Video" }?.videoTrack,
-            audio: streams.filter { $0.Type == "Audio" }.map { $0.audioTrack(defaultIndex: source.DefaultAudioStreamIndex) },
+            audio: streams.filter { $0.Type == "Audio" }.map {
+                $0.audioTrack(index: index[$0.Index] ?? $0.Index, defaultIndex: source.DefaultAudioStreamIndex)
+            },
             subtitles: streams.filter { $0.Type == "Subtitle" }.map {
                 $0.subtitleTrack(
+                    index: index[$0.Index] ?? $0.Index,
                     defaultIndex: source.DefaultSubtitleStreamIndex,
                     externalURL: $0.IsExternal == true ? subtitleURL($0, item: item.Id, source: source.Id) : nil
                 )
@@ -229,6 +236,22 @@ package extension Connection {
             startPosition: item.UserData?.PlaybackPositionTicks.map(Wire.seconds) ?? 0,
             fileSize: source.Size
         )
+    }
+
+    /// Jellyfin numbers sidecar subtitles first and shifts the file's own streams up by as many,
+    /// but the player selects embedded streams by their index in the file. So each embedded
+    /// stream gets its file index back, and sidecars are numbered after the file's streams.
+    static func playerIndexes(_ streams: [MediaStreamDTO]) -> [Int: Int] {
+        let sidecars = streams.filter { $0.IsExternal == true }.map(\.Index).sorted()
+        var indexes: [Int: Int] = [:]
+        for stream in streams where stream.IsExternal != true {
+            indexes[stream.Index] = stream.Index - sidecars.count { $0 < stream.Index }
+        }
+        let next = (indexes.values.max() ?? -1) + 1
+        for (offset, sidecar) in sidecars.enumerated() {
+            indexes[sidecar] = next + offset
+        }
+        return indexes
     }
 
     private func title(_ item: ItemDTO) -> String {

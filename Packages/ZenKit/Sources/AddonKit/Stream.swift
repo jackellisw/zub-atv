@@ -46,6 +46,7 @@ public struct AddonStream: Hashable, Sendable {
             headers: requestHeaders,
             origin: .addon(addonID: addonID, contentID: content.stremioID),
             title: title,
+            seriesID: content.seriesID,
             container: ext?.isEmpty == false ? ext : nil,
             startPosition: startPosition,
             fileSize: videoSize

@@ -123,6 +123,9 @@ public struct PlaybackSource: Hashable, Codable, Sendable {
     public var headers: [String: String]
     public var origin: PlaybackOrigin
     public var title: String
+    /// The show an episode belongs to, so choices such as subtitles can be remembered per show.
+    /// Nil for movies.
+    public var seriesID: ItemID?
     public var container: String?
     public var runtime: TimeInterval?
     public var video: VideoTrack?
@@ -135,12 +138,13 @@ public struct PlaybackSource: Hashable, Codable, Sendable {
     public var fileSize: Int64?
 
     public init(
-        url: URL, headers: [String: String] = [:], origin: PlaybackOrigin, title: String, container: String? = nil,
+        url: URL, headers: [String: String] = [:], origin: PlaybackOrigin, title: String, seriesID: ItemID? = nil, container: String? = nil,
         runtime: TimeInterval? = nil, video: VideoTrack? = nil, audio: [AudioTrack] = [], subtitles: [SubtitleTrack] = [],
         chapters: [Chapter] = [], segments: [MediaSegment] = [], trickplay: TrickplayManifest? = nil,
         startPosition: TimeInterval = 0, fileSize: Int64? = nil
     ) {
-        self.url = url; self.headers = headers; self.origin = origin; self.title = title; self.container = container
+        self.url = url; self.headers = headers; self.origin = origin; self.title = title; self.seriesID = seriesID
+        self.container = container
         self.runtime = runtime; self.video = video; self.audio = audio; self.subtitles = subtitles; self.chapters = chapters
         self.segments = segments; self.trickplay = trickplay; self.startPosition = startPosition; self.fileSize = fileSize
     }

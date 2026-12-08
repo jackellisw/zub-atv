@@ -1,4 +1,5 @@
 import Foundation
+import ZenCore
 
 /// The Stremio content type an addon is asked for. Episodes are asked for as `series`.
 public enum ContentType: String, Codable, Sendable {
@@ -15,6 +16,12 @@ public enum ContentID: Hashable, Sendable {
         case .movie: .movie
         case .episode: .series
         }
+    }
+
+    /// The show's IMDb id for an episode, which keys per-show choices like remembered subtitles.
+    var seriesID: ItemID? {
+        guard case .episode(let imdb, _, _) = self else { return nil }
+        return ItemID(rawValue: imdb)
     }
 
     /// `tt0133093` for a movie, `tt0898266:9:17` for an episode (no zero padding).
