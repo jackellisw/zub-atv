@@ -128,14 +128,23 @@ public final class PlayerController {
         }
     }
 
+    /// Select on the transport bar's Subtitles or Audio button.
+    public func open(_ menu: TrackMenu, at now: ContinuousClock.Instant = .now) {
+        lastInput = now
+        controls.open(menu)
+    }
+
+    /// Plays `track` and closes the track menu.
     public func selectAudio(_ track: AudioTrack) {
+        controls.closeMenu()
         engine.selectAudio(track.index)
         preferences.update { $0.remember(audio: track, in: source) }
         log.notice("chose audio \(track.index) (\(track.language ?? "-", privacy: .public)) for \(self.memoryScope, privacy: .public)")
     }
 
-    /// Nil turns subtitles off.
+    /// Shows `track`, or nil for none, and closes the track menu.
     public func selectSubtitle(_ track: SubtitleTrack?) {
+        controls.closeMenu()
         engine.selectSubtitle(track?.index)
         preferences.update { $0.remember(subtitle: track, audio: selectedAudio, in: source) }
         log.notice("chose subtitle \(track.map { "\($0.index) (\($0.language ?? "-"))" } ?? "off", privacy: .public) for \(self.memoryScope, privacy: .public)")

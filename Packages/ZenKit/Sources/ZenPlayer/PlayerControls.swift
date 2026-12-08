@@ -10,7 +10,6 @@ public enum RemoteInput: Hashable, Sendable {
     case left, right, up, down
     /// A finger moved on the touch surface.
     case touched
-    case swipeDown
     /// A horizontal pan on the touch surface, as a fraction of its width since the pan began.
     case scrubBegan
     case scrubMoved(Double)
@@ -23,8 +22,14 @@ public enum ControlsMode: Hashable, Sendable {
     case transport
     /// Paused on the original frame while a preview follows `target`.
     case scrubbing(Scrub)
-    /// Audio and subtitle lists, and the stats toggle.
-    case panel
+    /// The transport bar with focus on its Subtitles, Audio and Stats buttons, or in the
+    /// track menu one of them opened. Arrows and select go to those through the focus engine.
+    case buttons(menu: TrackMenu?)
+}
+
+/// A list of tracks opened from the transport bar.
+public enum TrackMenu: Hashable, Sendable {
+    case subtitles, audio
 }
 
 public struct Scrub: Hashable, Sendable {
@@ -49,8 +54,9 @@ public enum PlayerCommand: Hashable, Sendable {
 
 /// Maps remote inputs to the controls' mode and to player commands, modelled on Apple's player:
 /// select shows the transport bar and then toggles pause, left and right skip 10 seconds while
-/// playing and step the scrub target while paused, a horizontal swipe scrubs, down opens the
-/// panel, and Menu backs out one layer at a time.
+/// playing and step the scrub target while paused, a horizontal swipe scrubs, down moves focus
+/// to the bar's buttons, and Menu backs out one layer at a time: a track menu, a scrub, the
+/// segment card, the bar, and only then the video.
 public struct PlayerControls: Hashable, Sendable {
     public struct Context: Hashable, Sendable {
         public var position: TimeInterval
@@ -72,16 +78,18 @@ public struct PlayerControls: Hashable, Sendable {
 
     public mutating func handle(_ input: RemoteInput, _ context: Context) -> [PlayerCommand] {
         switch mode {
-        case .panel:
+        case .buttons(let menu):
             switch input {
-            case .menu, .up:
-                mode = .hidden
-                return []
+            case .menu:
+                mode = menu == nil ? .hidden : .buttons(menu: nil)
+            case .up where menu == nil:
+                mode = .transport
             case .playPause:
                 return [context.paused ? .play : .pause]
             default:
-                return []
+                break
             }
+            return []
 
         case .scrubbing(var scrub):
             switch input {
@@ -98,7 +106,7 @@ public struct PlayerControls: Hashable, Sendable {
             case .menu:
                 mode = .transport
                 return scrub.resumeOnCancel ? [.play] : []
-            case .up, .down, .touched, .swipeDown:
+            case .up, .down, .touched:
                 break
             }
             mode = .scrubbing(scrub)
@@ -133,16 +141,31 @@ public struct PlayerControls: Hashable, Sendable {
             case .touched:
                 if mode == .hidden { mode = .transport }
                 return []
-            case .down, .swipeDown:
-                mode = .panel
+            case .down:
+                mode = .buttons(menu: nil)
                 return []
             case .up:
                 mode = .hidden
                 return []
             case .menu:
-                return context.cardShowing ? [.dismissCard] : [.exit]
+                if context.cardShowing { return [.dismissCard] }
+                if mode == .hidden { return [.exit] }
+                mode = .hidden
+                return []
             }
         }
+    }
+
+    /// Select on the Subtitles or Audio button.
+    public mutating func open(_ menu: TrackMenu) {
+        guard case .buttons = mode else { return }
+        mode = .buttons(menu: menu)
+    }
+
+    /// A track was chosen: back to the button that opened the menu.
+    public mutating func closeMenu() {
+        guard case .buttons = mode else { return }
+        mode = .buttons(menu: nil)
     }
 
     /// No input for a while during playback.

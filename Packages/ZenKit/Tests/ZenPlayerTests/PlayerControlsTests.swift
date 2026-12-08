@@ -71,17 +71,54 @@ private func context(at position: TimeInterval = 60, paused: Bool = false, card:
     #expect(controls.handle(.playPause, context(paused: true)) == [.seek(to: 170), .play])
 }
 
-@Test func downOpensThePanelAndMenuClosesItBeforeExiting() {
+@Test func downMovesFocusToTheBarButtonsAndUpMovesItBack() {
+    var controls = PlayerControls()
+    _ = controls.handle(.select, context())
+    _ = controls.handle(.down, context())
+    #expect(controls.mode == .buttons(menu: nil))
+    #expect(controls.handle(.select, context()) == [], "select belongs to the focused button")
+    #expect(controls.handle(.right, context()) == [], "arrows move between the buttons, they do not skip")
+    #expect(controls.handle(.playPause, context()) == [.pause])
+    _ = controls.handle(.up, context())
+    #expect(controls.mode == .transport)
+}
+
+@Test func aTrackMenuOpensFromTheButtonsAndClosesOnAChoice() {
+    var controls = PlayerControls()
+    controls.open(.subtitles)
+    #expect(controls.mode == .hidden, "only a focused button opens a menu")
+    _ = controls.handle(.down, context())
+    controls.open(.subtitles)
+    #expect(controls.mode == .buttons(menu: .subtitles))
+    #expect(controls.handle(.up, context()) == [], "up moves through the menu's rows")
+    #expect(controls.mode == .buttons(menu: .subtitles))
+    controls.closeMenu()
+    #expect(controls.mode == .buttons(menu: nil))
+}
+
+@Test func backClosesTheMenuThenHidesTheBarThenExits() {
     var controls = PlayerControls()
     _ = controls.handle(.down, context())
-    #expect(controls.mode == .panel)
-    #expect(controls.handle(.select, context()) == [], "select belongs to the panel's buttons")
+    controls.open(.audio)
+    #expect(controls.handle(.menu, context()) == [])
+    #expect(controls.mode == .buttons(menu: nil), "the bar stays, focus back on the button")
     #expect(controls.handle(.menu, context()) == [])
     #expect(controls.mode == .hidden)
     #expect(controls.handle(.menu, context()) == [.exit])
 
-    _ = controls.handle(.swipeDown, context())
-    #expect(controls.mode == .panel)
+    _ = controls.handle(.select, context())
+    #expect(controls.handle(.menu, context()) == [])
+    #expect(controls.mode == .hidden, "Back on the transport bar hides it")
+}
+
+@Test func backCancelsAScrubBeforeHidingTheBar() {
+    var controls = PlayerControls()
+    _ = controls.handle(.right, context(paused: true))
+    #expect(controls.handle(.menu, context(paused: true)) == [])
+    #expect(controls.mode == .transport)
+    #expect(controls.handle(.menu, context(paused: true)) == [])
+    #expect(controls.mode == .hidden)
+    #expect(controls.handle(.menu, context(paused: true)) == [.exit])
 }
 
 @Test func aSegmentCardTakesSelectAndMenu() {
@@ -91,9 +128,16 @@ private func context(at position: TimeInterval = 60, paused: Bool = false, card:
     #expect(controls.handle(.menu, context(card: false)) == [.exit])
 }
 
-@Test func idleHidesOnlyTheTransportBar() {
+@Test func idleHidesTheBarOnlyWhileNothingInItHasFocus() {
     var controls = PlayerControls()
     _ = controls.handle(.down, context())
     controls.idle()
-    #expect(controls.mode == .panel)
+    #expect(controls.mode == .buttons(menu: nil))
+    controls.open(.subtitles)
+    controls.idle()
+    #expect(controls.mode == .buttons(menu: .subtitles))
+    _ = controls.handle(.menu, context())
+    _ = controls.handle(.up, context())
+    controls.idle()
+    #expect(controls.mode == .hidden)
 }

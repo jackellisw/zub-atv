@@ -14,7 +14,7 @@ final class PlayerUITests: XCTestCase {
         app.launchEnvironment = server.launchEnvironment
     }
 
-    func testTransportScrubPanelStatsAndSkipIntro() async throws {
+    func testTransportScrubStatsAndSkipIntro() async throws {
         let movie = try await server.item(named: "Test Pattern")
         let server = server!
         addTeardownBlock { try await server.markUnplayed(movie.id) }
@@ -44,26 +44,36 @@ final class PlayerUITests: XCTestCase {
         shot("scrub-trickplay")
         remote.press(.select)
 
-        // Down opens the info panel with the audio and subtitle lists.
+        // Down moves focus to the bar's buttons, Subtitles first.
         remote.press(.down)
-        XCTAssert(element("player.panel").waitForExistence(timeout: 5), "no info panel")
-        XCTAssert(element("player.audio.2").exists && element("player.subtitle.4").exists, "track lists incomplete")
-        XCTAssert(waitUntil(self.element("player.audio.1").hasFocus, timeout: 3),
-                  "the panel opened without focus on its first row; focused: \(focusedDescription)")
+        XCTAssert(waitUntil(self.element("player.button.subtitles").hasFocus, timeout: 3),
+                  "down did not focus Subtitles; focused: \(focusedDescription)")
         settle()
-        shot("info-panel")
+        shot("bar-buttons")
 
-        // The stats toggle, then Menu closes the panel and leaves the overlay up.
-        focus(element("player.stats.toggle"))
+        // Stats toggles the overlay and keeps focus.
+        let stats = element("player.button.stats")
+        focus(stats)
         remote.press(.select)
-        remote.press(.menu)
-        XCTAssert(element("player.stats").waitForExistence(timeout: 5), "no stats overlay")
+        XCTAssert(element("player.stats").waitForExistence(timeout: 5), "Stats did not show the overlay")
+        XCTAssert(stats.hasFocus && stats.isSelected, "Stats should keep focus and show as on")
         hold(2.5)
-        shot("stats-overlay")
+        shot("stats")
+        remote.press(.select)
+        XCTAssert(waitUntil(!self.element("player.stats").exists, timeout: 5), "Stats did not hide the overlay")
 
-        // Menu leaves the player; the stopped report moves the server's resume point.
+        // Up gives focus back to the scrub bar; down returns to Subtitles.
+        remote.press(.up)
+        XCTAssert(waitUntil(!stats.hasFocus, timeout: 3), "up did not leave the buttons; focused: \(focusedDescription)")
+        XCTAssert(element("player.transport").exists, "up hid the bar")
+        remote.press(.down)
+        XCTAssert(waitUntil(self.element("player.button.subtitles").hasFocus, timeout: 3),
+                  "down did not focus Subtitles again; focused: \(focusedDescription)")
+
+        // Back hides the bar, then leaves; the stopped report moves the server's resume point.
         remote.press(.menu)
-        XCTAssert(element("debug.ended").waitForExistence(timeout: 10), "the player did not close")
+        XCTAssert(waitUntil(!self.element("player.transport").exists, timeout: 5), "Back did not hide the bar")
+        leavePlayer()
         let ended = element("debug.ended").label
         var position: TimeInterval = 0
         for _ in 0..<20 where position == 0 {
@@ -85,20 +95,32 @@ final class PlayerUITests: XCTestCase {
         app.launchArguments = ["-ZenPlayItem", "Second Light", "-ZenFakeSegments", "YES", "-ZenPlayStart", "86"]
         app.launch()
 
-        // Choose French subtitles on S1E2, once the file is open and its default subtitle shows.
+        // Choose French subtitles on S1E2 from the bar, once its default subtitle shows.
         let frenchSubtitles = NSPredicate(format: "identifier BEGINSWITH 'player.subtitle.' AND label CONTAINS 'French'")
         let shownSubtitle = NSPredicate(format: "identifier BEGINSWITH 'player.subtitle.' AND identifier != 'player.subtitle.off' AND selected == true")
+        let subtitles = element("player.button.subtitles")
+        let menu = element("player.menu.subtitles")
         hold(2)
+        remote.press(.select)
         remote.press(.down)
-        XCTAssert(element("player.panel").waitForExistence(timeout: 10), "no info panel")
-        XCTAssert(app.buttons.matching(shownSubtitle).firstMatch.waitForExistence(timeout: 15), "no subtitle showed")
+        XCTAssert(waitUntil(subtitles.hasFocus, timeout: 5), "down did not focus Subtitles; focused: \(focusedDescription)")
+        remote.press(.select)
+        XCTAssert(menu.waitForExistence(timeout: 5), "Subtitles did not open its menu")
+        let shown = app.buttons.matching(shownSubtitle).firstMatch
+        XCTAssert(shown.waitForExistence(timeout: 15), "no subtitle showed")
+        XCTAssert(waitUntil(shown.hasFocus, timeout: 3), "the menu opened without focus on the shown subtitle; focused: \(focusedDescription)")
+        settle()
+        shot("subtitles-menu")
         let french = app.buttons.matching(frenchSubtitles).firstMatch
-        XCTAssert(french.waitForExistence(timeout: 5), "no French subtitle row")
         focus(french)
+        remote.press(.select)
+        XCTAssert(waitUntil(!menu.exists, timeout: 5), "choosing French did not close the menu")
+        XCTAssert(waitUntil(subtitles.hasFocus, timeout: 3), "focus did not go back to Subtitles; focused: \(focusedDescription)")
         remote.press(.select)
         XCTAssert(waitUntil(french.isSelected, timeout: 5), "French did not become the shown subtitle")
         settle()
         shot("subtitle-chosen")
+        remote.press(.menu)
         remote.press(.menu)
 
         // The fake outro starts 20 s before the end: Next Episode counts down from there.
@@ -110,22 +132,20 @@ final class PlayerUITests: XCTestCase {
         // The countdown runs out and S1E3 starts with French subtitles, remembered for the show.
         XCTAssert(waitUntil(!upNext.exists, timeout: 20), "the countdown never finished")
         hold(3)
-        remote.press(.down)
-        let title = element("player.panel.title")
-        XCTAssert(title.waitForExistence(timeout: 5), "no info panel on the next episode")
+        remote.press(.select)
+        let title = element("player.title")
+        XCTAssert(title.waitForExistence(timeout: 5), "no transport bar on the next episode")
         XCTAssert(title.label.contains("Third Signal"), "expected S1E3, got \(title.label)")
-        let frenchAgain = app.buttons.matching(frenchSubtitles).firstMatch
-        XCTAssert(waitUntil(frenchAgain.isSelected, timeout: 10), "S1E3 did not start with French subtitles")
+        remote.press(.down)
+        XCTAssert(waitUntil(subtitles.hasFocus, timeout: 5), "down did not focus Subtitles; focused: \(focusedDescription)")
+        remote.press(.select)
+        XCTAssert(waitUntil(french.isSelected, timeout: 10), "S1E3 did not start with French subtitles")
         settle()
         shot("remembered-subtitle")
-        // Menu closes the panel, puts away Skip Intro if it shows, then leaves.
-        for _ in 0..<3 where !element("debug.ended").exists {
-            remote.press(.menu)
-        }
-        XCTAssert(element("debug.ended").waitForExistence(timeout: 10), "the player did not close")
+        leavePlayer()
     }
 
-    /// Back closes one layer at a time: Skip Intro, a scrub, the track panel. Only with
+    /// Back closes one layer at a time: Skip Intro, a scrub, a track menu, the bar. Only with
     /// nothing left to close does it leave the player.
     func testBackClosesOneLayerAtATime() async throws {
         let movie = try await server.item(named: "Test Pattern")
@@ -148,14 +168,85 @@ final class PlayerUITests: XCTestCase {
         XCTAssert(waitUntil(!self.element("player.scrubTime").exists, timeout: 5), "Back did not cancel the scrub")
         expectStillPlaying(ended, "Back on a scrub left the player")
 
+        // Back on the Audio menu closes it and leaves the bar up, with the video playing.
+        remote.press(.playPause)
         remote.press(.down)
-        XCTAssert(element("player.panel").waitForExistence(timeout: 5), "no info panel")
+        let audio = element("player.button.audio")
+        focus(audio)
+        remote.press(.select)
+        let menu = element("player.menu.audio")
+        XCTAssert(menu.waitForExistence(timeout: 5), "Audio did not open its menu")
+        XCTAssert(waitUntil(self.element("player.audio.1").hasFocus, timeout: 3),
+                  "the menu opened without focus on the playing track; focused: \(focusedDescription)")
+        settle()
+        shot("audio-menu")
         remote.press(.menu)
-        XCTAssert(waitUntil(!self.element("player.panel").exists, timeout: 5), "Back did not close the panel")
-        expectStillPlaying(ended, "Back on the panel left the player")
+        XCTAssert(waitUntil(!menu.exists, timeout: 5), "Back did not close the Audio menu")
+        XCTAssert(waitUntil(audio.hasFocus, timeout: 3), "focus did not go back to Audio; focused: \(focusedDescription)")
+        expectStillPlaying(ended, "Back on the Audio menu left the player")
+        expectTimeMoving()
 
-        for _ in 0..<3 where !ended.exists { remote.press(.menu) }
+        // Back with no menu open hides the bar and the video plays on.
+        remote.press(.menu)
+        XCTAssert(waitUntil(!self.element("player.transport").exists, timeout: 5), "Back did not hide the bar")
+        hold(2)
+        XCTAssertFalse(ended.exists, "Back on the bar left the player")
+
+        // Nothing left to close: Back leaves.
+        remote.press(.menu)
         XCTAssert(ended.waitForExistence(timeout: 10), "the player did not close")
+    }
+
+    /// Nine more subtitles and two more audio tracks than the file has, some with long titles:
+    /// the rows keep one left edge, width and height, and the list scrolls past seven.
+    func testLongTrackMenusLineUp() async throws {
+        let movie = try await server.item(named: "Test Pattern")
+        let server = server!
+        addTeardownBlock { try await server.markUnplayed(movie.id) }
+        app.launchArguments = ["-ZenPlayItem", "Test Pattern", "-ZenFakeTracks", "YES", "-ZenPlayStart", "30"]
+        app.launch()
+
+        hold(2)
+        remote.press(.select)
+        remote.press(.down)
+        XCTAssert(waitUntil(self.element("player.button.subtitles").hasFocus, timeout: 5), "down did not focus Subtitles")
+        remote.press(.select)
+        let menu = element("player.menu.subtitles")
+        XCTAssert(menu.waitForExistence(timeout: 5), "Subtitles did not open its menu")
+        settle()
+        shot("subtitles-menu-long")
+        expectRowsLineUp(in: menu, prefix: "player.subtitle.", count: 12)
+        focus(element("player.subtitle.208"))
+        settle()
+        shot("subtitles-menu-long-end")
+        expectRowsLineUp(in: menu, prefix: "player.subtitle.", count: 12)
+        remote.press(.menu)
+
+        focus(element("player.button.audio"))
+        remote.press(.select)
+        let audioMenu = element("player.menu.audio")
+        XCTAssert(audioMenu.waitForExistence(timeout: 5), "Audio did not open its menu")
+        settle()
+        shot("audio-menu-long")
+        expectRowsLineUp(in: audioMenu, prefix: "player.audio.", count: 4)
+        remote.press(.menu)
+        remote.press(.menu)
+        leavePlayer()
+    }
+
+    /// The rows inside `menu`'s frame are evenly spaced, and their content starts at one left
+    /// edge. A focused row reports its highlight's frame and the others their content's, so
+    /// the edge is read from rows without focus and the spacing from row centres.
+    private func expectRowsLineUp(in menu: XCUIElement, prefix: String, count: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).allElementsBoundByIndex
+        XCTAssertEqual(rows.count, count, "rows in the menu", file: file, line: line)
+        let visible = rows.filter { menu.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        XCTAssertGreaterThanOrEqual(visible.count, min(count, 7), "rows on screen", file: file, line: line)
+        let edges = Set(visible.filter { !$0.hasFocus }.map { $0.frame.minX.rounded() })
+        XCTAssertEqual(edges.count, 1, "row content starts at different edges: \(edges.sorted())", file: file, line: line)
+        let centres = visible.map { $0.frame.midY }.sorted()
+        let pitches = Set(zip(centres, centres.dropFirst()).map { ($1 - $0).rounded() })
+        XCTAssertEqual(pitches.count, 1, "rows are unevenly spaced: \(pitches.sorted())", file: file, line: line)
     }
 
     /// Two seconds on, the player is still up and Select shows its transport bar.
@@ -166,6 +257,23 @@ final class PlayerUITests: XCTestCase {
         XCTAssert(element("player.transport").waitForExistence(timeout: 5), message, file: file, line: line)
     }
 
+    /// The elapsed time on the bar moves on.
+    private func expectTimeMoving(file: StaticString = #filePath, line: UInt = #line) {
+        let elapsed = element("player.elapsed")
+        let before = elapsed.label
+        XCTAssert(waitUntil(elapsed.label != before, timeout: 4), "the video is not playing: elapsed stayed at \(before)", file: file, line: line)
+    }
+
+    /// Back until the player has closed, one press at a time.
+    private func leavePlayer(file: StaticString = #filePath, line: UInt = #line) {
+        let ended = element("debug.ended")
+        for _ in 0..<5 where !ended.exists {
+            remote.press(.menu)
+            _ = waitUntil(ended.exists, timeout: 2)
+        }
+        XCTAssert(ended.exists, "the player did not close", file: file, line: line)
+    }
+
     // MARK: Helpers
 
     private func element(_ identifier: String) -> XCUIElement {
@@ -174,7 +282,7 @@ final class PlayerUITests: XCTestCase {
 
     /// Presses arrows toward `target` until it has focus.
     private func focus(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        for _ in 0..<12 {
+        for _ in 0..<20 {
             if target.hasFocus { return }
             guard let from = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true"))
                 .allElementsBoundByIndex.last?.frame else { remote.press(.down); continue }
