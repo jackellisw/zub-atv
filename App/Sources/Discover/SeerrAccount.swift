@@ -1,13 +1,13 @@
 import Foundation
-import JellyfinKit
 import Observation
 import SeerrKit
 import ZenCore
 
 /// The Seerr sign-in, which Discover, Search's "Not in your library" and requests need.
-/// The session (address and cookie) lives in the Keychain under the Jellyfin account.
+/// The session (address and cookie) lives in the Keychain under the server account.
 /// Sign-in uses Seerr's Quick Connect with the code approved by the app's own Jellyfin
-/// session, so nothing is typed; the Jellyfin password is the fallback.
+/// session, so nothing is typed; the password is the fallback, and the only way on Emby,
+/// which Seerr's Quick Connect does not serve.
 @Observable @MainActor
 final class SeerrAccount {
     enum State {
@@ -34,12 +34,14 @@ final class SeerrAccount {
     var username: String
     var password = ""
 
-    private let jellyfin: JellyfinServer
+    /// Approves a Quick Connect code with the app's Jellyfin session. Nil on Emby: the code
+    /// then shows for the user to approve in another Jellyfin app.
+    private let approve: (@Sendable (String) async throws -> Void)?
     private let keychainName: String
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    init(account: Account, jellyfin: JellyfinServer) {
-        self.jellyfin = jellyfin
+    init(account: Account, approve: (@Sendable (String) async throws -> Void)?) {
+        self.approve = approve
         keychainName = "seerr.\(account.key.storageKey)"
         username = account.userName
         // Seerr usually runs on the same machine as Jellyfin, on its default port.
@@ -68,8 +70,7 @@ final class SeerrAccount {
 
     func signInWithQuickConnect() {
         guard let url = baseURL() else { return }
-        let jellyfin = jellyfin
-        let states = SeerrSignIn(baseURL: url).quickConnect { code in try await jellyfin.authorizeQuickConnect(code: code) }
+        let states = SeerrSignIn(baseURL: url).quickConnect(approve: approve)
         start(.quickConnect(code: nil)) {
             for try await state in states {
                 switch state {

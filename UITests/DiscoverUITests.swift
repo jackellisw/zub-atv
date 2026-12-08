@@ -74,9 +74,9 @@ final class DiscoverUITests: XCTestCase {
         settle()
         snapshot("title-movie")
         remote.press(.select)
-        expectPlayer(playing: "Big Buck Bunny")
+        expectPlayer(playing: "Big Buck Bunny", in: app)
         snapshot("addon-player")
-        leavePlayer(returningTo: play)
+        leavePlayer(returningTo: play, in: app)
         XCTAssert(waitUntil(play.label.hasPrefix("Resume")), "Play should offer to resume, got \(play.label)")
 
         select(app.buttons["title.sources"], in: app)
@@ -91,8 +91,8 @@ final class DiscoverUITests: XCTestCase {
         // Picking a source plays it; closing the player comes back to the list.
         let third = sources.buttons.element(boundBy: 2)
         select(third, in: app)
-        expectPlayer(playing: "Big Buck Bunny")
-        leavePlayer(returningTo: third)
+        expectPlayer(playing: "Big Buck Bunny", in: app)
+        leavePlayer(returningTo: third, in: app)
         remote.press(.menu)
         let sourcesButton = app.buttons["title.sources"]
         XCTAssert(waitUntil(sourcesButton.exists && sourcesButton.hasFocus), "Menu should go back from Sources to the title page")
@@ -153,7 +153,7 @@ final class DiscoverUITests: XCTestCase {
 
         // Selecting an episode plays it as tt0903747:1:2.
         remote.press(.select)
-        expectPlayer(playing: "S1 E2")
+        expectPlayer(playing: "S1 E2", in: app)
         snapshot("addon-episode-player")
         for _ in 0..<4 where app.descendants(matching: .any)["player.transport"].exists {
             remote.press(.menu)
@@ -216,27 +216,6 @@ final class DiscoverUITests: XCTestCase {
     }
 
     private var searched = ""
-
-    /// The player is up and playing `title`: Select shows its transport bar.
-    private func expectPlayer(playing title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let transport = app.descendants(matching: .any)["player.transport"]
-        for _ in 0..<8 {
-            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-            if transport.exists { break }
-            remote.press(.select)
-        }
-        XCTAssert(transport.waitForExistence(timeout: 5), "the player never showed its transport bar", file: file, line: line)
-        let shown = app.descendants(matching: .any)["player.title"].label
-        XCTAssert(shown.contains(title), "expected the player on \(title), got \(shown)", file: file, line: line)
-    }
-
-    private func leavePlayer(returningTo element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        for _ in 0..<4 where !(element.exists && element.hasFocus) {
-            remote.press(.menu)
-            _ = waitUntil(element.exists && element.hasFocus, timeout: 3)
-        }
-        XCTAssert(element.exists && element.hasFocus, "the player did not close back to \(element)", file: file, line: line)
-    }
 
     private func settle() {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))

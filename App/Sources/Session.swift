@@ -50,7 +50,11 @@ final class Session {
         artwork = ArtworkCache(directory: directory, server: server)
         addonProgress = AddonProgressStore(backing: UserDefaults.standard, key: Self.addonProgressKey)
         playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress)
-        seerr = SeerrAccount(account: account, jellyfin: server)
+        var approve: (@Sendable (String) async throws -> Void)?
+        if let jellyfin = server as? JellyfinServer {
+            approve = { code in try await jellyfin.authorizeQuickConnect(code: code) }
+        }
+        seerr = SeerrAccount(account: account, approve: approve)
         addons = AddonLibrary(account: account)
         discover = DiscoverModel(store: store)
         let libraries = (try? store.fetch(.libraries)) ?? []
