@@ -2,7 +2,6 @@ import Foundation
 import JellyfinKit
 import Observation
 import OSLog
-import Security
 import ZenCache
 import ZenCore
 import ZenLook
@@ -28,6 +27,8 @@ final class AppModel {
         if ProcessInfo.processInfo.arguments.contains("-reset") {
             accounts.clear()
             presets.reset()
+            Keychain.deleteAll()
+            for key in [Session.addonProgressKey, SeerrAccount.addressKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
         #endif
         if let account = accounts.load() { open(account) } else { phase = .setup(makeSetup()) }
@@ -105,54 +106,24 @@ struct AccountStore: Sendable {
     }
 
     func load() -> Account? {
-        guard var account = metadata(), let token = Keychain.token(for: account.key) else { return nil }
-        account.token = token
+        guard var account = metadata(), let token = Keychain.data(account.key.storageKey) else { return nil }
+        account.token = String(decoding: token, as: UTF8.self)
         return account
     }
 
     func save(_ account: Account) throws {
-        try Keychain.setToken(account.token, for: account.key)
+        try Keychain.set(Data(account.token.utf8), for: account.key.storageKey)
         var metadata = account
         metadata.token = ""
         UserDefaults.standard.set(try JSONEncoder().encode(metadata), forKey: Self.accountKey)
     }
 
     func clear() {
-        if let account = metadata() { Keychain.deleteToken(for: account.key) }
+        if let account = metadata() { Keychain.delete(account.key.storageKey) }
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
     }
 
     private func metadata() -> Account? {
         UserDefaults.standard.data(forKey: Self.accountKey).flatMap { try? JSONDecoder().decode(Account.self, from: $0) }
-    }
-}
-
-private enum Keychain {
-    struct Failure: Error { var status: OSStatus }
-
-    static func query(_ key: AccountKey) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "Zen Media", kSecAttrAccount: key.storageKey]
-    }
-
-    static func token(for key: AccountKey) -> String? {
-        var query = query(key)
-        query[kSecReturnData] = true
-        query[kSecMatchLimit] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    static func setToken(_ token: String, for key: AccountKey) throws {
-        deleteToken(for: key)
-        var query = query(key)
-        query[kSecValueData] = Data(token.utf8)
-        query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlock
-        let status = SecItemAdd(query as CFDictionary, nil)
-        guard status == errSecSuccess else { throw Failure(status: status) }
-    }
-
-    static func deleteToken(for key: AccountKey) {
-        SecItemDelete(query(key) as CFDictionary)
     }
 }

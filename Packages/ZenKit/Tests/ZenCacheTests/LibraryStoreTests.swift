@@ -114,3 +114,24 @@ private func ids(_ items: [MediaItem]) -> [ItemID] { items.map(\.id) }
     try await LibraryStore(directory: directory).upsert(sampleItems())
     #expect(try LibraryStore(directory: directory).fetch(.items(in: movies, sortedBy: .name)).count == 4)
 }
+
+@Test func byTMDBIndexesMoviesAndShowsSeparately() async throws {
+    var matrix = movie("m1", "The Matrix")
+    matrix.providerIDs = ["Tmdb": "603", "Imdb": "tt0133093"]
+    var lowercase = movie("m2", "Amélie")
+    lowercase.providerIDs = ["tmdb": "194"]
+    var show = series("s1", "Breaking Bad")
+    show.providerIDs = ["Tmdb": "1396"]
+    var sameNumber = series("s2", "A show numbered like The Matrix")
+    sameNumber.providerIDs = ["Tmdb": "603"]
+    var pilot = episode("e1", "Pilot", series: "s1", seriesName: "Breaking Bad", season: nil, seasonNumber: 1, number: 1)
+    pilot.providerIDs = ["Tmdb": "62085"]
+    let store = try await store(with: [matrix, lowercase, show, sameNumber, pilot, movie("m3", "No ids")])
+
+    #expect(try store.fetch(.byTMDB) == [
+        TMDBKey(kind: .movie, id: 603): "m1",
+        TMDBKey(kind: .movie, id: 194): "m2",
+        TMDBKey(kind: .series, id: 1396): "s1",
+        TMDBKey(kind: .series, id: 603): "s2",
+    ])
+}

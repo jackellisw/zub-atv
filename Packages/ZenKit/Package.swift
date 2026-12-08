@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "EmbyKit", targets: ["EmbyKit"]),
         .library(name: "SeerrKit", targets: ["SeerrKit"]),
         .library(name: "AddonKit", targets: ["AddonKit"]),
+        .library(name: "ZenDiscover", targets: ["ZenDiscover"]),
         .library(name: "ZenPlayer", targets: ["ZenPlayer"]),
         .library(name: "ZenLook", targets: ["ZenLook"]),
     ],
@@ -50,6 +51,10 @@ let package = Package(
         // The Stremio addon protocol: install links, stream lookup, local addon progress.
         .target(name: "AddonKit", dependencies: ["ZenCore"]),
         .testTarget(name: "AddonKitTests", dependencies: ["AddonKit"], resources: [.copy("Fixtures")]),
+        // Where Seerr's TMDB titles meet the library cache and the addons: the on-server rule,
+        // search merging, addon episode resume.
+        .target(name: "ZenDiscover", dependencies: ["ZenCache", "SeerrKit", "AddonKit"]),
+        .testTarget(name: "ZenDiscoverTests", dependencies: ["ZenDiscover"]),
         .testTarget(name: "ZenPlayerTests", dependencies: ["ZenPlayer"]),
         // Presets: the built-in customisation options and the small store that keeps them.
         .target(name: "ZenLook", dependencies: ["ZenCore"]),

@@ -164,6 +164,13 @@ extension Array where Element == InstalledAddon {
             append(addon)
         }
     }
+
+    /// Moves an addon up (negative `offset`) or down the list, which is the order Play and
+    /// Sources take streams in. Past either end it stops there.
+    public mutating func move(_ id: InstalledAddon.ID, by offset: Int) {
+        guard let index = firstIndex(where: { $0.id == id }) else { return }
+        insert(remove(at: index), at: Swift.min(Swift.max(index + offset, 0), count))
+    }
 }
 
 /// Why an addon link could not be installed. `errorDescription` is plain words for the TV.

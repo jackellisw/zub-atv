@@ -46,6 +46,7 @@ save("discover_trending", call("GET", "/discover/trending?page=1"))
 save("discover_tv", call("GET", "/discover/tv?page=1"))
 save("search_big_buck_bunny", call("GET", "/search?query=Big%20Buck%20Bunny&page=1"))
 save("quickconnect_initiate", call("POST", "/auth/jellyfin/quickconnect/initiate"))
+save("tv_season", call("GET", f"/tv/{SHOW}/season/1"))
 
 clear("movie", MOVIE)
 clear("tv", SHOW)

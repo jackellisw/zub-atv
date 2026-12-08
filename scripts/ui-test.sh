@@ -32,6 +32,16 @@ FILTER=("$@")
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
+
+# The fake Stremio addon DiscoverUITests installs, unless one already answers. Those tests
+# also need Seerr (scripts/test-server/seerr-up.sh) and skip without it.
+ADDON=http://127.0.0.1:7010/manifest.json
+if ! curl -fsS -o /dev/null "$ADDON" 2>/dev/null; then
+  python3 -I scripts/test-server/fake-addon.py >"$OUT/fake-addon.log" 2>&1 & addon=$!
+  trap 'kill $addon 2>/dev/null || true' EXIT
+  for _ in {1..50}; do curl -fsS -o /dev/null "$ADDON" 2>/dev/null && break; sleep 0.1; done
+fi
+
 xcodegen generate --quiet
 status=0
 xcodebuild -project ZenMedia.xcodeproj -scheme ZenMedia -destination "id=$UDID" \

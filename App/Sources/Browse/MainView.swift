@@ -1,13 +1,17 @@
+import SeerrKit
 import SwiftUI
 import ZenCore
 
-/// The signed-in app: a top tab bar with Home, one tab per library, and Settings.
+/// The signed-in app: a top tab bar with Home, Discover (once Seerr is signed in), one tab
+/// per library, Search, and Settings.
 struct MainView: View {
     let session: Session
 
     private enum Section: Hashable {
         case home
+        case discover
         case library(ItemID)
+        case search
         case settings
     }
 
@@ -21,12 +25,24 @@ struct MainView: View {
             } label: {
                 Text("Home")
             }
+            if session.seerr.client != nil {
+                Tab(value: Section.discover) {
+                    BrowseStack { DiscoverView() }
+                } label: {
+                    Text("Discover")
+                }
+            }
             ForEach(session.libraries) { library in
                 Tab(value: Section.library(library.id)) {
                     BrowseStack { LibraryGridView(library: library) }
                 } label: {
                     Text(library.name)
                 }
+            }
+            Tab(value: Section.search) {
+                BrowseStack { SearchView(session: session) }
+            } label: {
+                Text("Search")
             }
             Tab(value: Section.settings) {
                 SettingsView()
@@ -35,23 +51,31 @@ struct MainView: View {
             }
         }
         .environment(session)
+        .onChange(of: session.seerr.client == nil) { _, signedOut in
+            // The Seerr sign-in ended while Discover was open.
+            if signedOut, section == .discover { section = .home }
+        }
         .fullScreenCover(item: $playback.request) { request in
             PlaybackView(request: request, coordinator: session.playback)
         }
     }
 }
 
-/// A tab's navigation: items push their details page.
+/// A tab's navigation: items push their details page, TMDB titles their title page.
 private struct BrowseStack<Root: View>: View {
     @ViewBuilder var root: Root
     @Environment(Session.self) private var session
-    @State private var path: [MediaItem] = []
+    @State private var path = NavigationPath()
 
     var body: some View {
         NavigationStack(path: $path) {
-            root.navigationDestination(for: MediaItem.self) { item in
-                DetailsView(item: item, store: session.store)
-            }
+            root
+                .navigationDestination(for: MediaItem.self) { item in
+                    DetailsView(item: item, store: session.store)
+                }
+                .navigationDestination(for: DiscoverTitle.self) { title in
+                    TitleRoute(title: title)
+                }
         }
         .environment(\.showDetails, ShowDetailsAction { [$path] item in $path.wrappedValue.append(item) })
     }

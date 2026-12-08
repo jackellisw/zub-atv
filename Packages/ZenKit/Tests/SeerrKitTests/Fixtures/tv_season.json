@@ -1,0 +1,107 @@
+{
+ "airDate": "2008-01-20",
+ "episodes": [
+  {
+   "id": 62085,
+   "airDate": "2008-01-20",
+   "episodeNumber": 1,
+   "name": "Pilot",
+   "overview": "When an unassuming high school chemistry teacher discovers he has a rare form of lung cancer, he decides to team up with a former student and create a top of the line crystal meth in a used RV, to provide for his family once he is gone.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 8.507,
+   "voteCount": 588,
+   "stillPath": "https://image.tmdb.org/t/p/original//ydlY3iPfeOAvu8gVqrxPoMvzNCn.jpg"
+  },
+  {
+   "id": 62086,
+   "airDate": "2008-01-27",
+   "episodeNumber": 2,
+   "name": "Cat's in the Bag...",
+   "overview": "Walt and Jesse attempt to tie up loose ends. The desperate situation gets more complicated with the flip of a coin. Walt's wife, Skyler, becomes suspicious of Walt's strange behavior.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 8.267,
+   "voteCount": 313,
+   "stillPath": "https://image.tmdb.org/t/p/original//AbMoecO0ZZio0LcgeLxlzdyGs6X.jpg"
+  },
+  {
+   "id": 62087,
+   "airDate": "2008-02-10",
+   "episodeNumber": 3,
+   "name": "...And the Bag's in the River",
+   "overview": "Walter fights with Jesse over his drug use, causing him to leave Walter alone with their captive, Krazy-8. Meanwhile, Hank has a scared straight moment with Walter Jr. after his aunt discovers he has been smoking pot. Also, Skylar is upset when Walter stays away from home.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 8.425,
+   "voteCount": 286,
+   "stillPath": "https://image.tmdb.org/t/p/original//n8Dah3Tc1vlc4i7bQ9zYPWaFO0e.jpg"
+  },
+  {
+   "id": 62088,
+   "airDate": "2008-02-17",
+   "episodeNumber": 4,
+   "name": "Cancer Man",
+   "overview": "Walter finally tells his family that he has been stricken with cancer. Meanwhile, the DEA believes Albuquerque has a new, big time player to worry about. Meanwhile, a worthy recipient is the target of a depressed Walter's anger, and Jesse makes a surprise visit to his parents home.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 7.938,
+   "voteCount": 274,
+   "stillPath": "https://image.tmdb.org/t/p/original//ibisMf9E9XyOhxnowzeqit8VUB4.jpg"
+  },
+  {
+   "id": 62089,
+   "airDate": "2008-02-24",
+   "episodeNumber": 5,
+   "name": "Gray Matter",
+   "overview": "Walter and Skyler attend a former colleague's party. Jesse tries to free himself from the drugs, while Skyler organizes an intervention.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 8.145,
+   "voteCount": 269,
+   "stillPath": "https://image.tmdb.org/t/p/original//suivM07HVMrmWi5WEvd8fmQfQGt.jpg"
+  },
+  {
+   "id": 62090,
+   "airDate": "2008-03-02",
+   "episodeNumber": 6,
+   "name": "Crazy Handful of Nothin'",
+   "overview": "The side effects of chemo begin to plague Walt. Meanwhile, the DEA rounds up suspected dealers.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 8.9,
+   "voteCount": 269,
+   "stillPath": "https://image.tmdb.org/t/p/original//1eXnAXUOfsn7wx3HSgWGUDkK1O8.jpg"
+  },
+  {
+   "id": 62091,
+   "airDate": "2008-03-09",
+   "episodeNumber": 7,
+   "name": "A No Rough Stuff Type Deal",
+   "overview": "Walter accepts his new identity as a drug dealer after a PTA meeting. Elsewhere, Jesse decides to put his aunt's house on the market and Skyler is the recipient of a baby shower.",
+   "productionCode": "",
+   "seasonNumber": 1,
+   "showId": 1396,
+   "voteAverage": 8.361,
+   "voteCount": 262,
+   "stillPath": "https://image.tmdb.org/t/p/original//1dgFAsajUpUT7DLXgAxHb9GyXHH.jpg"
+  }
+ ],
+ "externalIds": {
+  "freebaseId": "/en/breaking_bad_season_1",
+  "freebaseMid": "/m/05yy27m",
+  "tvdbId": 30272,
+  "tvrageId": null
+ },
+ "id": 3572,
+ "name": "Season 1",
+ "overview": "High school chemistry teacher Walter White's life is suddenly transformed by a dire medical diagnosis. Street-savvy former student Jesse Pinkman \"teaches\" Walter a new trade.",
+ "seasonNumber": 1,
+ "posterPath": "/1BP4xYv9ZG4ZVHkL7ocOziBbSYH.jpg"
+}

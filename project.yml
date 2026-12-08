@@ -37,6 +37,8 @@ targets:
       - package: ZenKit
         product: AddonKit
       - package: ZenKit
+        product: ZenDiscover
+      - package: ZenKit
         product: ZenPlayer
       - package: ZenKit
         product: ZenLook

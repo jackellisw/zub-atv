@@ -41,6 +41,12 @@ public struct SeerrClient: Sendable {
         return result.details(as: mediaType)
     }
 
+    /// A show's episodes in one season, in order.
+    public func episodes(tmdbID: Int, season: Int) async throws -> [EpisodeInfo] {
+        let result: SeasonDetailsDTO = try await connection.get("/tv/\(tmdbID)/season/\(season)")
+        return result.episodes.map(\.episode)
+    }
+
     /// Requests a movie with Seerr's default server and quality profile. Returns `.approved`
     /// when the user may auto-approve, `.pending` otherwise.
     public func requestMovie(tmdbID: Int) async throws -> RequestStatus {

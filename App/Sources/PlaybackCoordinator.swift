@@ -8,52 +8,75 @@ import ZenPlayer
 /// The one way into playback: resolves the stream, then shows the player.
 @Observable @MainActor
 final class PlaybackCoordinator {
-    enum Request: Identifiable {
-        case resolving(MediaItem)
-        case playing(MediaItem, PlaybackSession)
-        case failed(MediaItem, String)
+    /// What is being played: a library item or an addon title. `name` labels the wait and any failure.
+    struct Title: Hashable, Sendable {
+        var id: String
+        var name: String
+    }
 
-        var item: MediaItem {
+    enum Request: Identifiable {
+        case resolving(Title)
+        case playing(Title, PlaybackSession)
+        case failed(Title, String)
+
+        var title: Title {
             switch self {
-            case .resolving(let item), .playing(let item, _), .failed(let item, _): item
+            case .resolving(let title), .playing(let title, _), .failed(let title, _): title
             }
         }
 
-        var id: ItemID { item.id }
+        var id: String { title.id }
     }
+
+    typealias NextUp = @Sendable (PlaybackSource) async -> PlaybackSource?
 
     var request: Request?
     /// Runs after a session ends, so the library picks up the new watched state.
     @ObservationIgnored var finished: () -> Void = {}
+    /// Counts saves to the addon progress store, which may land after the player has closed.
+    private(set) var addonProgressSaves = 0
 
     private let server: any MediaServer
     private let store: LibraryStore
     private let reporter: PlaybackRouter
     @ObservationIgnored private var resolving: Task<Void, Never>?
+    @ObservationIgnored private var saves: Task<Void, Never>?
 
     init(server: any MediaServer, store: LibraryStore, addonProgress: AddonProgressStore) {
         self.server = server
         self.store = store
-        reporter = PlaybackRouter(server: server, addonProgress: addonProgress)
+        let (saved, save) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        reporter = PlaybackRouter(server: server, addonProgress: addonProgress) { save.yield() }
+        saves = Task { [weak self] in
+            for await _ in saved { self?.addonProgressSaves += 1 }
+        }
     }
 
     /// Plays a movie or an episode, from its resume point unless `fromStart`.
     /// An episode moves on to the next one when it ends.
     func play(item: MediaItem, fromStart: Bool = false) {
-        resolving?.cancel()
-        request = .resolving(item)
         let server = server
-        let reporter = reporter
         let nextUp = item.kind == .episode ? nextEpisode() : nil
+        play(Title(id: item.id.rawValue, name: item.name)) {
+            var source = try await server.playbackSource(for: item.id)
+            if fromStart { source.startPosition = 0 }
+            return (source, nextUp)
+        }
+    }
+
+    /// Shows the wait while `resolve` finds the source, then the player, or the error in plain words.
+    func play(_ title: Title, resolve: @escaping @Sendable () async throws -> (PlaybackSource, NextUp?)) {
+        resolving?.cancel()
+        request = .resolving(title)
+        let reporter = reporter
         resolving = Task {
             do {
-                var source = try await server.playbackSource(for: item.id)
-                if fromStart { source.startPosition = 0 }
+                let (source, nextUp) = try await resolve()
                 try Task.checkCancellation()
-                request = .playing(item, PlaybackSession(source: source, reporter: reporter, nextUp: nextUp))
+                request = .playing(title, PlaybackSession(source: source, reporter: reporter, nextUp: nextUp))
             } catch is CancellationError {
             } catch {
-                request = .failed(item, Format.error(error))
+                request = .failed(title, Format.error(error))
             }
         }
     }
@@ -69,7 +92,7 @@ final class PlaybackCoordinator {
     }
 
     /// The episode after the one that just played, in broadcast order from the cache.
-    private func nextEpisode() -> @Sendable (PlaybackSource) async -> PlaybackSource? {
+    private func nextEpisode() -> NextUp {
         let store = store
         let server = server
         return { current in
@@ -93,15 +116,15 @@ struct PlaybackView: View {
         case .playing(_, let session):
             PlayerScreen(session: session) { end in coordinator.ended(end) }
                 .ignoresSafeArea()
-        case .resolving(let item):
+        case .resolving(let title):
             ZStack {
                 Color.black.ignoresSafeArea()
-                ProgressView("Opening \(item.name)…")
+                ProgressView("Opening \(title.name)…")
             }
             .onExitCommand { coordinator.stop() }
-        case .failed(let item, let message):
+        case .failed(let title, let message):
             VStack(alignment: .leading, spacing: 24) {
-                Text(item.name).font(.title2.bold())
+                Text(title.name).font(.title2.bold())
                 Text(message).foregroundStyle(theme.warning)
                 Button("Close") { coordinator.stop() }
                     .buttonStyle(CompactButtonStyle())

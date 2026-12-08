@@ -68,6 +68,25 @@ struct SeasonDTO: Decodable {
     var episodeCount: Int?
 }
 
+struct SeasonDetailsDTO: Decodable {
+    var episodes: [EpisodeDTO]
+}
+
+struct EpisodeDTO: Decodable {
+    var episodeNumber: Int
+    var name: String?
+    var overview: String?
+    /// Seerr sends a whole `original`-size URL here, unlike every other image field.
+    var stillPath: String?
+
+    var episode: EpisodeInfo {
+        EpisodeInfo(
+            number: episodeNumber, name: name ?? "Episode \(episodeNumber)", overview: overview ?? "",
+            still: stillPath.flatMap { URL(string: $0)?.lastPathComponent }.map { TMDBImage(path: "/" + $0) }
+        )
+    }
+}
+
 struct MediaInfoDTO: Decodable {
     var status: Int
     var seasons: [SeasonStatusDTO]?

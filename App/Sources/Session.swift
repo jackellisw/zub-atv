@@ -19,6 +19,14 @@ final class Session {
     let playback: PlaybackCoordinator
     let home: HomeModel
 
+    // Titles beyond the server: Seerr (Discover, requests) and Stremio addons.
+    static let addonProgressKey = "addonProgress"
+    /// The one store addon progress goes through: the player writes it, title pages read it.
+    let addonProgress: AddonProgressStore
+    let seerr: SeerrAccount
+    let addons: AddonLibrary
+    let discover: DiscoverModel
+
     private(set) var libraries: [Library]
     private(set) var syncState: SyncState = .idle
     private(set) var lastSynced: Date?
@@ -40,7 +48,15 @@ final class Session {
         self.store = store
         sync = LibrarySync(server: server, store: store)
         artwork = ArtworkCache(directory: directory, server: server)
-        playback = PlaybackCoordinator(server: server, store: store, addonProgress: AddonProgressStore(backing: UserDefaults.standard))
+        addonProgress = AddonProgressStore(backing: UserDefaults.standard, key: Self.addonProgressKey)
+        playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress)
+        var approve: (@Sendable (String) async throws -> Void)?
+        if let jellyfin = server as? JellyfinServer {
+            approve = { code in try await jellyfin.authorizeQuickConnect(code: code) }
+        }
+        seerr = SeerrAccount(account: account, approve: approve)
+        addons = AddonLibrary(account: account)
+        discover = DiscoverModel(store: store)
         let libraries = (try? store.fetch(.libraries)) ?? []
         self.libraries = libraries
         home = HomeModel(store: store, server: server, nextUpFile: directory.root.appending(path: "next-up.json"), libraries: libraries)
@@ -78,6 +94,8 @@ final class Session {
         for watcher in watchers { watcher.cancel() }
         refreshing?.cancel()
         home.close()
+        seerr.close()
+        discover.close()
     }
 
     private func watch() {
