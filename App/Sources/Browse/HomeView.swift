@@ -1,24 +1,37 @@
 import SwiftUI
 import ZenCache
 import ZenCore
+import ZenLook
 
 struct HomeView: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
+    @State private var focusedArtwork = FocusedArtwork()
 
     var body: some View {
         let home = session.home
+        let followsFocus = look.background == .focusedBackdrop
+        let rows = home.rows(in: look.home).filter { !(home.items[$0] ?? []).isEmpty }
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 44) {
-                ForEach(home.rows) { row in
-                    if let items = home.items[row], !items.isEmpty {
-                        HomeRowView(row: row, items: items)
-                    }
+                ForEach(rows) { row in
+                    HomeRowView(row: row, items: home.items[row] ?? [])
                 }
             }
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .background {
+            if followsFocus { FocusedBackdropView(artwork: focusedArtwork) }
+        }
+        .onChange(of: followsFocus, initial: true) {
+            // Until a card takes focus, the backdrop follows the first card on Home.
+            if followsFocus, focusedArtwork.ref == nil {
+                focusedArtwork.ref = rows.first.flatMap { home.items[$0]?.first?.backdropRef }
+            }
+        }
+        .environment(\.focusedArtwork, followsFocus ? focusedArtwork : nil)
         .overlay {
             if home.isEmpty { emptyState }
         }
@@ -53,6 +66,7 @@ private struct HomeRowView: View {
     let row: HomeRow
     let items: [MediaItem]
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -61,10 +75,16 @@ private struct HomeRowView: View {
                 .foregroundStyle(theme.secondaryText)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 44) {
-                    ForEach(items) { item in
-                        switch row.cardStyle {
-                        case .landscape: LandscapeCard(item: item)
-                        case .poster: PosterCard(item: item, width: 200)
+                    if row == .recentlyAdded {
+                        ForEach(RecentlyAdded.group(items, limit: 20)) { card in
+                            PosterCard(item: card.item, width: look.posterSize.homePosterWidth, newEpisodes: card.newEpisodes)
+                        }
+                    } else {
+                        ForEach(items) { item in
+                            switch row.cardStyle {
+                            case .landscape: LandscapeCard(item: item, width: look.posterSize.homeLandscapeWidth)
+                            case .poster: PosterCard(item: item, width: look.posterSize.homePosterWidth)
+                            }
                         }
                     }
                 }

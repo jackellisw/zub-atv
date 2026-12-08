@@ -5,6 +5,7 @@ import OSLog
 import Security
 import ZenCache
 import ZenCore
+import ZenLook
 
 /// Where the app is: reading the stored account, signing in, or browsing.
 @Observable @MainActor
@@ -16,13 +17,18 @@ final class AppModel {
     }
 
     private(set) var phase: Phase = .launching
+    /// Presets belong to the Apple TV, not the account, so they outlive sign-out.
+    let presets = PresetStore(defaults: .standard)
     private let accounts = AccountStore()
 
     /// Opens the stored account without touching the network, or shows setup.
     func start() {
         guard case .launching = phase else { return }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-reset") { accounts.clear() }
+        if ProcessInfo.processInfo.arguments.contains("-reset") {
+            accounts.clear()
+            presets.reset()
+        }
         #endif
         if let account = accounts.load() { open(account) } else { phase = .setup(makeSetup()) }
     }

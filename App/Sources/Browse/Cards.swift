@@ -1,6 +1,7 @@
 import SwiftUI
 import ZenCache
 import ZenCore
+import ZenLook
 
 /// Artwork decoded at the pixel size it is drawn at. A memory-cache hit draws in
 /// the same frame; a miss loads off the main thread and fills in when ready.
@@ -49,15 +50,21 @@ extension EnvironmentValues {
     @Entry var showDetails = ShowDetailsAction()
 }
 
-/// 2:3 poster with the title under it; opens the details page.
+/// 2:3 poster with the title under it, unless the look hides titles; opens the details page.
 struct PosterCard: View {
     let item: MediaItem
     var width: CGFloat = 240
+    /// How many of a show's new episodes the card stands for, in Recently Added.
+    /// Above one, the card is the show: captioned with the count, opening the show.
+    var newEpisodes = 1
+    @Environment(Session.self) private var session
+    @Environment(\.showDetails) private var showDetails
     @Environment(\.displayScale) private var scale
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     var body: some View {
-        NavigationLink(value: item) {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: 14) {
                 ArtworkView(ref: item.posterRef, pixelWidth: Int(width * scale))
                     .frame(width: width, height: width * 1.5)
@@ -65,21 +72,37 @@ struct PosterCard: View {
                     .overlay(alignment: .bottom) { ProgressBar(progress: item.progress).padding(12) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .hoverEffect(.highlight)
-                Text(caption)
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(theme.secondaryText)
+                if look.showsTitles {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundStyle(theme.secondaryText)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.system(size: 21))
+                                .foregroundStyle(theme.secondaryText.opacity(0.8))
+                        }
+                    }
                     .lineLimit(1)
                     .frame(width: width, alignment: .leading)
+                }
             }
+            .background { FocusReporter(ref: item.backdropRef) }
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(item.name)
+        .accessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
     }
 
     /// An episode wears its series' poster, so it is captioned with the series.
-    private var caption: String {
-        guard let episode = item.episode else { return item.name }
-        return [episode.seriesName, item.episodeLabel].compactMap { $0 }.joined(separator: " · ")
+    private var title: String { item.episode?.seriesName ?? item.name }
+
+    private var subtitle: String? {
+        newEpisodes > 1 ? "\(newEpisodes) new episodes" : item.episodeLabel
+    }
+
+    private func open() {
+        guard newEpisodes > 1, let series = item.episode?.seriesID else { return showDetails(item) }
+        if let show = try? session.store.fetch(.item(series)) { showDetails(show) }
     }
 }
 
@@ -111,6 +134,7 @@ struct LandscapeCard: View {
                 .lineLimit(1)
                 .frame(width: width, alignment: .leading)
             }
+            .background { FocusReporter(ref: item.backdropRef) }
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(item.name)
