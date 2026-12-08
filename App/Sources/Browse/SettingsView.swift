@@ -8,23 +8,28 @@ struct SettingsView: View {
     @State private var confirmingSignOut = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 48) {
-            Grid(alignment: .leading, horizontalSpacing: 60, verticalSpacing: 28) {
-                row("Server", "\(session.account.serverName)  ·  \(session.account.baseURL.absoluteString)")
-                row("User", session.account.userName)
-                row("Library", syncDescription)
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 48) {
+                Grid(alignment: .leading, horizontalSpacing: 60, verticalSpacing: 28) {
+                    row("Server", "\(session.account.serverName)  ·  \(session.account.baseURL.absoluteString)")
+                    row("User", session.account.userName)
+                    row("Library", syncDescription)
+                }
+                HStack(spacing: 24) {
+                    Button("Sync Now") { session.refresh() }
+                        .disabled(isSyncing)
+                    Button("Sign Out") { confirmingSignOut = true }
+                        .accessibilityIdentifier("settings.signOut")
+                }
+                .buttonStyle(CompactButtonStyle())
+                LookSection()
+                SeerrSettingsSection()
+                AddonSettingsSection()
             }
-            HStack(spacing: 24) {
-                Button("Sync Now") { session.refresh() }
-                    .disabled(isSyncing)
-                Button("Sign Out") { confirmingSignOut = true }
-                    .accessibilityIdentifier("settings.signOut")
-            }
-            .buttonStyle(CompactButtonStyle())
-            LookSection()
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.vertical, 40)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.top, 40)
+        .scrollClipDisabled()
         .confirmationDialog("Sign out of \(session.account.serverName)?", isPresented: $confirmingSignOut) {
             Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
         }

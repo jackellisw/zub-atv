@@ -8,6 +8,9 @@ import ZenPlayer
 struct PlaybackRouter: PlaybackReporter {
     let server: (any MediaServer)?
     let addonProgress: AddonProgressStore
+    /// Runs after addon progress is saved. The player reports on its own queue, after the
+    /// screen has closed, so this is how a title page knows to read its resume point again.
+    var saved: @Sendable () -> Void = {}
 
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin, duration: TimeInterval?) async throws {
         switch origin {
@@ -19,6 +22,7 @@ struct PlaybackRouter: PlaybackReporter {
             case .started: break
             case .progress(let position, _), .stopped(let position):
                 addonProgress.record(position: position, duration: duration ?? 0, for: content)
+                saved()
             }
         }
     }
@@ -30,6 +34,7 @@ struct PlaybackRouter: PlaybackReporter {
         case .addon(_, let contentID):
             guard let content = ContentID(stremioID: contentID) else { return }
             addonProgress.setWatched(true, for: content)
+            saved()
         }
     }
 }
