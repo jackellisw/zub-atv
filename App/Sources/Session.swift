@@ -18,6 +18,7 @@ final class Session {
     let artwork: ArtworkCache
     let playback: PlaybackCoordinator
     let home: HomeModel
+    let extras: DetailsExtras
 
     // Titles beyond the server: Seerr (Discover, requests) and Stremio addons.
     static let addonProgressKey = "addonProgress"
@@ -50,6 +51,7 @@ final class Session {
         artwork = ArtworkCache(directory: directory, server: server)
         addonProgress = AddonProgressStore(backing: UserDefaults.standard, key: Self.addonProgressKey)
         playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress)
+        extras = DetailsExtras(server: server)
         var approve: (@Sendable (String) async throws -> Void)?
         if let jellyfin = server as? JellyfinServer {
             approve = { code in try await jellyfin.authorizeQuickConnect(code: code) }

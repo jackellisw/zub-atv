@@ -6,7 +6,9 @@ import ZenLook
 /// A movie, show or episode, laid out like the Apple TV app: title, one line
 /// of facts, overview and a row of compact buttons, over the look's details
 /// variant (full-bleed backdrop, poster beside a blurred backdrop, or plain).
-/// A show adds its seasons and episodes below.
+/// A show adds its seasons and episodes below. More Like This and Cast & Crew come last,
+/// fetched as the page opens and kept for the session (`DetailsExtras`); the file's
+/// format badges join the facts line once they arrive.
 struct DetailsView: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
@@ -18,6 +20,10 @@ struct DetailsView: View {
     @State private var failure: String?
     /// The logo that has loaded; until then the title is text.
     @State private var shownLogo: ImageRef?
+    /// The first fetch of the page's extras has finished, so empty rows are really empty.
+    @State private var extrasSettled = false
+    /// Scrolled past the hero, so the backdrop dims under the rows.
+    @State private var scrolledDown = false
 
     init(item: MediaItem, store: LibraryStore) {
         _item = State(initialValue: item)
@@ -33,6 +39,13 @@ struct DetailsView: View {
         item.kind == .series ? episodes.nextToPlay : item
     }
 
+    /// Format badges describe the file Play starts: a show's next episode, else its first.
+    private var mediaID: ItemID? {
+        item.kind == .series ? (target ?? episodes.first)?.id : item.id
+    }
+
+    private var extrasKey: [ItemID?] { [item.id, mediaID] }
+
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 40) {
@@ -43,12 +56,20 @@ struct DetailsView: View {
                 if !seasons.isEmpty {
                     SeasonsSection(seasons: seasons, episodes: episodes, initial: target?.episode?.seasonID)
                 }
+                moreLikeThis
+                castAndCrew
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
-        .background { backdrop }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 300 } action: { _, down in scrolledDown = down }
+        .background {
+            backdrop.overlay {
+                theme.background.opacity(scrolledDown ? 0.75 : 0).ignoresSafeArea()
+            }
+            .animation(.easeOut(duration: 0.3), value: scrolledDown)
+        }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { ArtworkClock.shared?.detailsAppeared() }
         .task(id: item.id) {
@@ -61,6 +82,42 @@ struct DetailsView: View {
         .task(id: item.id) {
             guard item.kind == .series else { return }
             await follow(.episodes(ofSeries: item.id)) { if $0 != episodes { episodes = $0 } }
+        }
+        .task(id: extrasKey) {
+            let extras = session.extras
+            async let details: Void = extras.loadDetails(item: item.id, media: mediaID)
+            async let similar: Void = hasSimilar ? extras.loadSimilar(to: item.id) : ()
+            _ = await (details, similar)
+            extrasSettled = true
+        }
+    }
+
+    // MARK: Extras
+
+    /// Movies and shows have look-alikes; an episode's would be other shows' episodes.
+    private var hasSimilar: Bool { item.kind != .episode }
+
+    @ViewBuilder
+    private var moreLikeThis: some View {
+        let similar = session.extras.similar[item.id]
+        if hasSimilar, similar.map({ !$0.isEmpty }) ?? !extrasSettled {
+            Shelf(title: "More Like This", id: "details.similar", loading: similar == nil) {
+                ForEach(similar ?? []) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
+            } placeholder: {
+                PosterPlaceholder()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var castAndCrew: some View {
+        let people = session.extras.people[item.id]
+        if people.map({ !$0.isEmpty }) ?? !extrasSettled {
+            Shelf(title: "Cast & Crew", id: "details.cast", loading: people == nil) {
+                ForEach(people ?? [], id: \.self) { PersonCard(person: $0) }
+            } placeholder: {
+                PersonPlaceholder()
+            }
         }
     }
 
@@ -140,7 +197,8 @@ struct DetailsView: View {
             .accessibilityIdentifier("details.title")
     }
 
-    /// Year, the ratings Jellyfin has, runtime, then the official rating as a badge.
+    /// Year, the ratings Jellyfin has, runtime, then the official rating and the file's
+    /// format as badges. The badges arrive after the page opens, on the same line, so nothing moves.
     private var facts: some View {
         var parts: [String] = []
         if let year = item.year { parts.append(String(year)) }
@@ -154,11 +212,10 @@ struct DetailsView: View {
         return HStack(spacing: 18) {
             Text(parts.joined(separator: "  ·  "))
             if let official = item.officialRating {
-                Text(official)
-                    .font(.system(size: 20, weight: .bold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3)
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.secondaryText, lineWidth: 2))
+                FactBadge(text: official)
+            }
+            ForEach(mediaID.flatMap { session.extras.formats[$0] }?.badges ?? [], id: \.self) { badge in
+                FactBadge(text: badge).accessibilityIdentifier("details.badge.\(badge)")
             }
         }
         .font(.system(size: 26, weight: .medium))
