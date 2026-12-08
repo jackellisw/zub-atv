@@ -8,27 +8,42 @@ struct HomeView: View {
     @Environment(\.theme) private var theme
     @Environment(\.look) private var look
     @State private var focusedArtwork = FocusedArtwork()
+    /// The space above Home's first row at rest, where the tab bar sits.
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         let home = session.home
         let followsFocus = look.background == .focusedBackdrop
-        let rows = home.rows(in: look.home).filter { !(home.items[$0] ?? []).isEmpty }
-        ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: 44) {
-                ForEach(rows) { row in
-                    HomeRowView(row: row, items: home.items[row] ?? [])
+        // The banner hides itself while it has no titles.
+        let rows = home.rows(in: look.home).filter { $0 == .hero || !(home.items[$0] ?? []).isEmpty }
+        ScrollViewReader { scroller in
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 44) {
+                    ForEach(rows) { row in
+                        if row == .hero {
+                            // Leading Home, the banner reaches up under the tab bar, and taking focus
+                            // brings Home back to the top, where the tab bar shows again.
+                            let leads = row == rows.first
+                            HeroBanner(reach: leads ? topInset : 0) {
+                                if leads { withAnimation { scroller.scrollTo(row, anchor: .top) } }
+                            }
+                        } else {
+                            HomeRowView(row: row, items: home.items[row] ?? [])
+                        }
+                    }
                 }
+                .padding(.bottom, 60)
             }
-            .padding(.bottom, 60)
+            .scrollClipDisabled()
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
         }
-        .scrollClipDisabled()
         .background {
             if followsFocus { FocusedBackdropView(artwork: focusedArtwork) }
         }
         .onChange(of: followsFocus, initial: true) {
             // Until a card takes focus, the backdrop follows the first card on Home.
             if followsFocus, focusedArtwork.ref == nil {
-                focusedArtwork.ref = rows.first.flatMap { home.items[$0]?.first?.backdropRef }
+                focusedArtwork.ref = rows.lazy.compactMap { home.items[$0]?.first?.backdropRef }.first
             }
         }
         .environment(\.focusedArtwork, followsFocus ? focusedArtwork : nil)
@@ -75,17 +90,18 @@ private struct HomeRowView: View {
                 .foregroundStyle(theme.secondaryText)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 44) {
-                    if row == .recentlyAdded {
+                    switch row {
+                    case .recentlyAdded:
                         ForEach(RecentlyAdded.group(items, limit: 20)) { card in
                             PosterCard(item: card.item, width: look.posterSize.homePosterWidth, newEpisodes: card.newEpisodes)
                         }
-                    } else {
-                        ForEach(items) { item in
-                            switch row.cardStyle {
-                            case .landscape: LandscapeCard(item: item, width: look.posterSize.homeLandscapeWidth)
-                            case .poster: PosterCard(item: item, width: look.posterSize.homePosterWidth)
-                            }
-                        }
+                    case .continueWatching, .nextUp:
+                        ForEach(items) { LandscapeCard(item: $0, width: look.posterSize.homeLandscapeWidth) }
+                    case .library:
+                        ForEach(items) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
+                    case .hero:
+                        // HeroBanner draws the banner; it has no cards.
+                        EmptyView()
                     }
                 }
                 .padding(.vertical, 28)

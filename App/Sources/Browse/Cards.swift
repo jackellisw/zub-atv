@@ -1,3 +1,4 @@
+import SeerrKit
 import SwiftUI
 import ZenCache
 import ZenCore
@@ -45,10 +46,12 @@ struct ArtworkView: View {
     }
 }
 
-/// Opens an item's details page from anywhere inside a browse stack, such as a context menu.
+/// Opens an item's details page, or a TMDB title's page, from anywhere inside a browse
+/// stack, such as a context menu or the hero banner.
 struct ShowDetailsAction: Sendable {
-    var perform: @MainActor @Sendable (MediaItem) -> Void = { _ in }
+    var perform: @MainActor @Sendable (any Hashable & Sendable) -> Void = { _ in }
     @MainActor func callAsFunction(_ item: MediaItem) { perform(item) }
+    @MainActor func callAsFunction(_ title: DiscoverTitle) { perform(title) }
 }
 
 extension EnvironmentValues {

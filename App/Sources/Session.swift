@@ -19,6 +19,7 @@ final class Session {
     let playback: PlaybackCoordinator
     let home: HomeModel
     let extras: DetailsExtras
+    let hero: HeroModel
 
     // Titles beyond the server: Seerr (Discover, requests) and Stremio addons.
     static let addonProgressKey = "addonProgress"
@@ -62,13 +63,14 @@ final class Session {
         let libraries = (try? store.fetch(.libraries)) ?? []
         self.libraries = libraries
         home = HomeModel(store: store, server: server, nextUpFile: directory.root.appending(path: "next-up.json"), libraries: libraries)
+        hero = HeroModel(store: store, file: directory.root.appending(path: "hero.json"))
         lastSynced = latestSync()
         watch()
         // Watched state and resume points moved on the server; bring them into the cache.
         playback.finished = { [weak self] in self?.refresh() }
     }
 
-    /// Syncs the library and Next Up. Runs on launch, on return to the
+    /// Syncs the library and Next Up, then the hero banner. Runs on launch, on return to the
     /// foreground and from Settings; a call while one runs joins it.
     func refresh() {
         guard refreshing == nil else { return }
@@ -76,6 +78,8 @@ final class Session {
             async let library: Void? = try? sync.sync()
             async let nextUp: Void = home.refreshNextUp()
             _ = await (library, nextUp)
+            // After the sync, so a trending title the server just got opens the server's copy.
+            await hero.refresh(from: seerr)
             refreshing = nil
         }
     }
@@ -131,6 +135,8 @@ final class Session {
 
 /// One row on Home. Rows are data so presets can reorder and hide them.
 enum HomeRow: Hashable, Identifiable {
+    /// The banner of trending titles; its titles come from `HeroModel`, not the cache.
+    case hero
     case continueWatching
     case nextUp
     case recentlyAdded
@@ -139,12 +145,13 @@ enum HomeRow: Hashable, Identifiable {
     var id: Self { self }
 
     static func standard(for libraries: [Library]) -> [HomeRow] {
-        [.continueWatching, .nextUp, .recentlyAdded] + libraries.map(HomeRow.library)
+        [.hero, .continueWatching, .nextUp, .recentlyAdded] + libraries.map(HomeRow.library)
     }
 
     /// How a preset names this row.
     var lookID: HomeRowID {
         switch self {
+        case .hero: .hero
         case .continueWatching: .continueWatching
         case .nextUp: .nextUp
         case .recentlyAdded: .recentlyAdded
@@ -154,19 +161,11 @@ enum HomeRow: Hashable, Identifiable {
 
     var title: String {
         switch self {
+        case .hero: "Featured"
         case .continueWatching: "Continue Watching"
         case .nextUp: "Next Up"
         case .recentlyAdded: "Recently Added"
         case .library(let library): library.name
-        }
-    }
-
-    enum CardStyle { case landscape, poster }
-
-    var cardStyle: CardStyle {
-        switch self {
-        case .continueWatching, .nextUp: .landscape
-        case .recentlyAdded, .library: .poster
         }
     }
 
@@ -177,7 +176,7 @@ enum HomeRow: Hashable, Identifiable {
         case .continueWatching: .continueWatching(limit: 20)
         case .recentlyAdded: .recentlyAdded(limit: 100)
         case .library(let library): .items(in: library, sortedBy: .dateAdded, page: 0..<20)
-        case .nextUp: nil
+        case .nextUp, .hero: nil
         }
     }
 }

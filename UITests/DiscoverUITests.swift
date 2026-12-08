@@ -168,7 +168,7 @@ final class DiscoverUITests: XCTestCase {
     private func signInEverywhere() {
         app.launch()
         signInWithPassword(to: server, in: app)
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30), "Home never showed")
+        homeRow("Recently Added", in: app)
 
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)
         XCTAssertEqual(app.textFields["seerr.address"].value as? String, seerr.url, "the address should start as Jellyfin's host on Seerr's port")
@@ -259,7 +259,7 @@ struct SeerrTestServer {
         return (try XCTUnwrap(first["id"] as? Int), try XCTUnwrap(first["title"] as? String))
     }
 
-    private func signedIn() async throws -> URLSession {
+    func signedIn() async throws -> URLSession {
         let session = URLSession(configuration: .ephemeral)
         var signIn = URLRequest(url: URL(string: url + "/api/v1/auth/jellyfin")!)
         signIn.httpMethod = "POST"

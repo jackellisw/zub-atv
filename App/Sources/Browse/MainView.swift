@@ -55,6 +55,10 @@ struct MainView: View {
             // The Seerr sign-in ended while Discover was open.
             if signedOut, section == .discover { section = .home }
         }
+        .onChange(of: session.seerr.client?.session) {
+            // Signed in or out of Seerr: trending titles, or the library's newest.
+            Task { await session.hero.refresh(from: session.seerr) }
+        }
         .fullScreenCover(item: $playback.request) { request in
             PlaybackView(request: request, coordinator: session.playback)
         }
@@ -81,6 +85,6 @@ private struct BrowseStack<Root: View>: View {
                     PersonView(person: person)
                 }
         }
-        .environment(\.showDetails, ShowDetailsAction { [$path] item in $path.wrappedValue.append(item) })
+        .environment(\.showDetails, ShowDetailsAction { [$path] value in $path.wrappedValue.append(value) })
     }
 }
