@@ -13,9 +13,9 @@ public enum QuickConnectState: Hashable, Sendable {
 /// which starts once an account exists.
 public struct JellyfinSignIn: Sendable {
     let core: SignInCore
-    public var device: JellyfinDevice { core.device }
+    public var device: ClientDevice { core.device }
 
-    public init(device: JellyfinDevice, session: URLSession = .shared) {
+    public init(device: ClientDevice, session: URLSession = .shared) {
         core = SignInCore(dialect: .jellyfin, device: device, session: session)
     }
 
@@ -46,7 +46,7 @@ public struct JellyfinSignIn: Sendable {
                         try await Task.sleep(for: interval)
                         do {
                             request = try await connection.get("/QuickConnect/Connect", ["secret": request.Secret])
-                        } catch JellyfinError.http(status: 404) {
+                        } catch MediaBrowserError.http(status: 404) {
                             // Requests expire after ten minutes; start over with a fresh code.
                             request = try await Self.initiate(connection)
                             continuation.yield(.waiting(code: request.Code))
@@ -71,13 +71,10 @@ public struct JellyfinSignIn: Sendable {
     private static func initiate(_ connection: Connection) async throws -> QuickConnectResultDTO {
         do {
             return try await connection.post("/QuickConnect/Initiate")
-        } catch JellyfinError.unauthorized {
-            throw JellyfinError.quickConnectDisabled
+        } catch MediaBrowserError.unauthorized {
+            throw MediaBrowserError.quickConnectDisabled
         }
     }
-
-    /// The URLs a typed address could mean, most likely first.
-    static func candidates(for text: String) -> [URL] { SignInCore.candidates(for: text) }
 }
 
 struct QuickConnectResultDTO: Decodable {

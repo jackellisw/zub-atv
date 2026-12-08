@@ -7,7 +7,10 @@ public struct DiscoveredServer: Hashable, Sendable {
     public var id: ServerID
     public var name: String
     public var url: URL
-    public init(id: ServerID, name: String, url: URL) { self.id = id; self.name = name; self.url = url }
+    public var kind: ServerKind
+    public init(id: ServerID, name: String, url: URL, kind: ServerKind) {
+        self.id = id; self.name = name; self.url = url; self.kind = kind
+    }
 }
 
 /// What LAN discovery reports. The stream ends after `.timedOut` or `.unavailable`.
@@ -23,7 +26,7 @@ extension SignInCore {
     /// Broadcasts the dialect's discovery probe on UDP 7359 and reports each server once as it answers.
     package static func discover(_ dialect: Dialect, timeout: Duration) -> AsyncStream<DiscoveryEvent> {
         AsyncStream { continuation in
-            let probe = DiscoveryProbe(message: dialect.discoveryProbe, continuation: continuation)
+            let probe = DiscoveryProbe(dialect: dialect, continuation: continuation)
             let timer = Task {
                 try? await Task.sleep(for: timeout)
                 probe.finish(.timedOut)
@@ -33,6 +36,32 @@ extension SignInCore {
                 probe.finish(nil)
             }
             probe.start()
+        }
+    }
+}
+
+extension ServerFinder {
+    /// Sends both servers' probes at once and reports each server once, labelled with its
+    /// kind. Ends with `.timedOut` once both have, or `.unavailable` when neither could broadcast.
+    public static func discover(timeout: Duration = .seconds(2)) -> AsyncStream<DiscoveryEvent> {
+        AsyncStream { continuation in
+            let task = Task {
+                let ends = await withTaskGroup(of: DiscoveryEvent?.self) { group in
+                    for dialect in Dialect.allCases {
+                        group.addTask {
+                            var end: DiscoveryEvent?
+                            for await event in SignInCore.discover(dialect, timeout: timeout) {
+                                if case .found = event { continuation.yield(event) } else { end = event }
+                            }
+                            return end
+                        }
+                    }
+                    return await group.compactMap { $0 }.reduce(into: []) { $0.append($1) }
+                }
+                if let end = ends.first(where: { $0 == .timedOut }) ?? ends.first { continuation.yield(end) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }
@@ -47,12 +76,12 @@ private final class DiscoveryProbe: Sendable {
         var done = false
     }
 
-    private let message: String
+    private let dialect: Dialect
     private let continuation: AsyncStream<DiscoveryEvent>.Continuation
     private let state = Mutex(State())
 
-    init(message: String, continuation: AsyncStream<DiscoveryEvent>.Continuation) {
-        self.message = message; self.continuation = continuation
+    init(dialect: Dialect, continuation: AsyncStream<DiscoveryEvent>.Continuation) {
+        self.dialect = dialect; self.continuation = continuation
     }
 
     func start() {
@@ -63,7 +92,7 @@ private final class DiscoveryProbe: Sendable {
         address.sin_family = sa_family_t(AF_INET)
         address.sin_port = in_port_t(7359).bigEndian
         address.sin_addr.s_addr = INADDR_BROADCAST
-        let probe = Array(message.utf8)
+        let probe = Array(dialect.discoveryProbe.utf8)
         let sent = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
                 setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size)) == 0
@@ -98,7 +127,7 @@ private final class DiscoveryProbe: Sendable {
         guard let reply = try? Wire.decode(DiscoveryReplyDTO.self, from: data), let url = URL(string: reply.Address) else { return }
         let isNew = state.withLock { !$0.done && $0.seen.insert(reply.Id).inserted }
         if isNew {
-            continuation.yield(.found(DiscoveredServer(id: ServerID(rawValue: reply.Id), name: reply.Name ?? reply.Address, url: url)))
+            continuation.yield(.found(DiscoveredServer(id: ServerID(rawValue: reply.Id), name: reply.Name ?? reply.Address, url: url, kind: dialect.kind)))
         }
     }
 

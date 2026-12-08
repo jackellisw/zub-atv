@@ -8,7 +8,7 @@ import ZenPlayer
 // copy both streams. Dolby Vision fixtures come from `ZEN_DOLBY_VISION=1 ./make-media.sh` served by dv-up.sh.
 
 private let connection = Connection(
-    baseURL: URL(string: "http://tv.local:8096")!, device: JellyfinDevice(name: "Living Room", id: "device-1", appVersion: "1.0"),
+    dialect: .jellyfin, baseURL: URL(string: "http://tv.local:8096")!, device: ClientDevice(name: "Living Room", id: "device-1", appVersion: "1.0"),
     token: "tok", session: .shared
 )
 

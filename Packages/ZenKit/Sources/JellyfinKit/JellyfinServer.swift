@@ -2,25 +2,11 @@
 import Foundation
 import ZenCore
 
-public typealias JellyfinDevice = ClientDevice
-public typealias JellyfinError = MediaBrowserError
-
-extension MediaBrowserError {
-    /// Something answered at the address, but not a Jellyfin server.
-    public static func notJellyfin(_ url: URL) -> Self { .wrongServer(url) }
-}
-
-extension Connection {
-    init(baseURL: URL, device: ClientDevice, token: String?, session: URLSession) {
-        self.init(dialect: .jellyfin, baseURL: baseURL, device: device, token: token, session: session)
-    }
-}
-
 /// `MediaServer` over Jellyfin 12.x's HTTP API.
 public struct JellyfinServer: MediaServer {
     let core: ServerCore
 
-    public init(account: Account, device: JellyfinDevice, session: URLSession = .shared) {
+    public init(account: Account, device: ClientDevice, session: URLSession = .shared) {
         core = ServerCore(dialect: .jellyfin, account: account, device: device, session: session)
     }
 
@@ -37,6 +23,7 @@ public struct JellyfinServer: MediaServer {
     public func playbackSource(for item: ItemID) async throws -> PlaybackSource { try await core.playbackSource(for: item) }
     public func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws { try await core.report(event, for: origin) }
     public func setPlayed(_ played: Bool, item: ItemID) async throws { try await core.setPlayed(played, item: item) }
+    public func signOut() async throws { try await core.signOut() }
     public func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL { core.imageURL(ref, maxWidth: maxWidth) }
 
     /// Approves a Quick Connect code another client is showing (Seerr's, for one), as this user.

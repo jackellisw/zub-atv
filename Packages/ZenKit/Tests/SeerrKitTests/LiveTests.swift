@@ -67,7 +67,7 @@ struct LiveTests {
     }
 
     @Test func quickConnectApprovedByTheAppsJellyfinSession() async throws {
-        let jellyfinSignIn = JellyfinSignIn(device: JellyfinDevice(name: "SeerrKit tests", id: "zen-seerrkit-tests", appVersion: "0.1"))
+        let jellyfinSignIn = JellyfinSignIn(device: ClientDevice(name: "SeerrKit tests", id: "zen-seerrkit-tests", appVersion: "0.1"))
         let server = try await jellyfinSignIn.checkAddress(try #require(Live.env?["JELLYFIN_URL"]))
         let jellyfin = JellyfinServer(
             account: try await jellyfinSignIn.signIn(to: server, username: Live.user, password: Live.password),

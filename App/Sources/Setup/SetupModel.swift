@@ -1,9 +1,11 @@
+import EmbyKit
 import Foundation
 import JellyfinKit
 import Observation
 import ZenCore
 
-/// Finding a server and signing in to it. Quick Connect first; the password is the fallback.
+/// Finding a Jellyfin or Emby server and signing in to it. Jellyfin offers Quick Connect
+/// first with the password as the fallback; Emby only takes a password.
 @Observable @MainActor
 final class SetupModel {
     enum Screen: Equatable {
@@ -36,12 +38,12 @@ final class SetupModel {
     /// Why setup is showing, when it is not the first launch (an expired sign-in).
     let notice: String?
 
-    private let signIn: JellyfinSignIn
+    private let device: ClientDevice
     private let onSignedIn: (Account) -> Void
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    init(signIn: JellyfinSignIn, notice: String?, onSignedIn: @escaping (Account) -> Void) {
-        self.signIn = signIn
+    init(device: ClientDevice, notice: String?, onSignedIn: @escaping (Account) -> Void) {
+        self.device = device
         self.notice = notice
         self.onSignedIn = onSignedIn
     }
@@ -49,7 +51,7 @@ final class SetupModel {
     /// Lists servers as they answer. Runs for the life of the calling view's task.
     func discover() async {
         discovery = .searching
-        for await event in JellyfinSignIn.discover(timeout: .seconds(3)) {
+        for await event in ServerFinder.discover(timeout: .seconds(3)) {
             switch event {
             case .found(let server) where !servers.contains(server): servers.append(server)
             case .found: break
@@ -62,9 +64,13 @@ final class SetupModel {
     func connect(to address: String) {
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !address.isEmpty else { return }
-        run { [signIn] in
-            let server = try await signIn.checkAddress(address)
-            self.startQuickConnect(server)
+        run { [device] in
+            let server = try await ServerFinder.checkAddress(address, device: device)
+            if server.kind == .jellyfin {
+                self.startQuickConnect(server)
+            } else {
+                self.screen = .password(server)
+            }
         }
     }
 
@@ -76,7 +82,7 @@ final class SetupModel {
     }
 
     func useQuickConnect() {
-        guard case .password(let server) = screen else { return }
+        guard case .password(let server) = screen, server.kind == .jellyfin else { return }
         work?.cancel()
         startQuickConnect(server)
     }
@@ -90,13 +96,21 @@ final class SetupModel {
     func submitPassword() {
         guard case .password(let server) = screen, !username.isEmpty else { return }
         let (username, password) = (username, password)
-        run { [signIn] in
+        run { [device] in
             do {
-                let account = try await signIn.signIn(to: server, username: username, password: password)
+                let account = try await Self.signIn(to: server, username: username, password: password, device: device)
                 self.onSignedIn(account)
-            } catch JellyfinError.unauthorized {
+            } catch MediaBrowserError.unauthorized {
                 self.status = .failed("Wrong username or password.")
             }
+        }
+    }
+
+    private static func signIn(to server: ServerInfo, username: String, password: String, device: ClientDevice) async throws -> Account {
+        switch server.kind {
+        case .jellyfin: try await JellyfinSignIn(device: device).signIn(to: server, username: username, password: password)
+        case .emby: try await EmbySignIn(device: device).signIn(to: server, username: username, password: password)
+        case .plex: throw MediaBrowserError.wrongServer(server.url)
         }
     }
 
@@ -104,7 +118,7 @@ final class SetupModel {
     private func startQuickConnect(_ server: ServerInfo) {
         status = .idle
         screen = .quickConnect(server, code: nil)
-        let states = signIn.quickConnect(to: server)
+        let states = JellyfinSignIn(device: device).quickConnect(to: server)
         work = Task {
             do {
                 for try await state in states {
@@ -113,9 +127,9 @@ final class SetupModel {
                     case .authenticated(let account): onSignedIn(account)
                     }
                 }
-            } catch JellyfinError.quickConnectDisabled {
+            } catch MediaBrowserError.quickConnectDisabled {
                 screen = .password(server)
-                status = .failed(Format.error(JellyfinError.quickConnectDisabled))
+                status = .failed(Format.error(MediaBrowserError.quickConnectDisabled))
             } catch {
                 guard !Task.isCancelled else { return }
                 status = .failed(Format.error(error))

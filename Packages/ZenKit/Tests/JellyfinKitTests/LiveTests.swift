@@ -23,7 +23,7 @@ enum Live {
     static var password: String { env?["JELLYFIN_PASSWORD"] ?? "" }
 
     static func signIn(as deviceID: String) -> JellyfinSignIn {
-        JellyfinSignIn(device: JellyfinDevice(name: "JellyfinKit tests", id: deviceID, appVersion: "0.1"))
+        JellyfinSignIn(device: ClientDevice(name: "JellyfinKit tests", id: deviceID, appVersion: "0.1"))
     }
 
     /// One signed-in server shared by the read-only tests.
@@ -59,11 +59,20 @@ struct LiveTests {
         #expect(account.userName == Live.user)
         #expect(account.server == server.id)
         #expect(!account.token.isEmpty)
-        await #expect(throws: JellyfinError.unauthorized) {
+        await #expect(throws: MediaBrowserError.unauthorized) {
             try await signIn.signIn(to: server, username: Live.user, password: "wrong")
         }
-        let notJellyfin = try #require(URL(string: Live.address + "/web"))
-        await #expect(throws: JellyfinError.notJellyfin(notJellyfin)) { try await signIn.checkAddress(notJellyfin.absoluteString) }
+        let webApp = try #require(URL(string: Live.address + "/web"))
+        await #expect(throws: MediaBrowserError.wrongServer(webApp)) { try await signIn.checkAddress(webApp.absoluteString) }
+    }
+
+    @Test func signOutRevokesTheToken() async throws {
+        let signIn = Live.signIn(as: "zen-jellyfinkit-signout")
+        let account = try await signIn.signIn(to: signIn.checkAddress(Live.address), username: Live.user, password: Live.password)
+        let server = JellyfinServer(account: account, device: signIn.device)
+        _ = try await server.libraries()
+        try await server.signOut()
+        await #expect(throws: MediaBrowserError.unauthorized) { try await server.libraries() }
     }
 
     @Test func quickConnectCompletesOnceApproved() async throws {
@@ -126,7 +135,7 @@ struct LiveTests {
         #expect(episodes.allSatisfy { $0.episode?.seriesID == show.id })
 
         let movie = try await Live.item(named: "Plain MP4", in: .movies)
-        await #expect(throws: JellyfinError.noChildren(movie.id)) { try await server.children(of: movie.id) }
+        await #expect(throws: MediaBrowserError.noChildren(movie.id)) { try await server.children(of: movie.id) }
     }
 
     @Test func testPatternPlaysDirect() async throws {

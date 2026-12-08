@@ -2,6 +2,17 @@ import Foundation
 import JellyfinKit
 import ZenCore
 
+extension ServerKind {
+    /// The product's name, as setup labels a server.
+    var name: String {
+        switch self {
+        case .jellyfin: "Jellyfin"
+        case .emby: "Emby"
+        case .plex: "Plex"
+        }
+    }
+}
+
 /// How items read on screen: which artwork a card uses and how numbers are written.
 extension MediaItem {
     /// 2:3 artwork. Episodes show their series' poster.
@@ -53,17 +64,17 @@ enum Format {
     /// One sentence a person can act on, for errors from the network or the server.
     static func error(_ error: any Error) -> String {
         switch error {
-        case JellyfinError.invalidAddress:
+        case MediaBrowserError.invalidAddress:
             "That doesn't look like a server address. Try something like 192.168.1.20:8096."
-        case JellyfinError.wrongServer(let url):
-            "Something answered at \(url.host() ?? url.absoluteString), but it isn't a Jellyfin server."
-        case JellyfinError.unauthorized:
+        case MediaBrowserError.wrongServer(let url):
+            "Something answered at \(url.host() ?? url.absoluteString), but it isn't a Jellyfin or Emby server."
+        case MediaBrowserError.unauthorized:
             "The server didn't accept your sign-in."
-        case JellyfinError.quickConnectDisabled:
+        case MediaBrowserError.quickConnectDisabled:
             "Quick Connect is turned off on this server. Sign in with your password instead."
-        case JellyfinError.noDirectPlaySource:
+        case MediaBrowserError.noDirectPlaySource:
             "The server didn't offer this file for direct play."
-        case JellyfinError.http(let status):
+        case MediaBrowserError.http(let status):
             "The server answered with an error (HTTP \(status))."
         case let error as URLError:
             switch error.code {

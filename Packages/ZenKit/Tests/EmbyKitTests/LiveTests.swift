@@ -77,6 +77,24 @@ struct LiveTests {
         }
     }
 
+    /// Setup reads the kind off the typed address, so it can offer the right sign-in.
+    @Test(.enabled(if: Live.env(".env") != nil, "needs the Jellyfin test server too"))
+    func finderNamesEachServersKind() async throws {
+        let device = ClientDevice(name: "EmbyKit tests", id: "zen-embykit-finder", appVersion: "0.1")
+        let jellyfin = try #require(Live.env(".env")?["JELLYFIN_URL"])
+        #expect(try await ServerFinder.checkAddress(Live.address.replacingOccurrences(of: "http://", with: ""), device: device).kind == .emby)
+        #expect(try await ServerFinder.checkAddress(jellyfin, device: device).kind == .jellyfin)
+    }
+
+    @Test func signOutRevokesTheToken() async throws {
+        let signIn = Live.signIn(as: "zen-embykit-signout")
+        let account = try await signIn.signIn(to: signIn.checkAddress(Live.address), username: Live.user, password: Live.password)
+        let server = EmbyServer(account: account, device: signIn.device)
+        _ = try await server.libraries()
+        try await server.signOut()
+        await #expect(throws: MediaBrowserError.unauthorized) { try await server.libraries() }
+    }
+
     @Test func librariesAndItemCounts() async throws {
         #expect(try await Live.shared.value.libraries().map(\.kind).sorted { $0.rawValue < $1.rawValue } == [.movies, .shows])
         let movies = try await Live.allItems(.movies)

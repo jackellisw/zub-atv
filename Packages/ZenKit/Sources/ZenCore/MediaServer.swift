@@ -28,6 +28,9 @@ public protocol MediaServer: Sendable {
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws
     func setPlayed(_ played: Bool, item: ItemID) async throws
 
+    /// Ends this device's session on the server; the token stops working.
+    func signOut() async throws
+
     func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL
 }
 

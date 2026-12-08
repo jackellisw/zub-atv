@@ -131,6 +131,14 @@ package struct ServerCore: Sendable {
         try await connection.send(played ? "POST" : "DELETE", path(.played(item)))
     }
 
+    /// Revokes the token, which ends this device's session on the server. A short timeout,
+    /// because the app signs out locally either way.
+    package func signOut() async throws {
+        var connection = connection
+        connection.timeout = 5
+        try await connection.send("POST", "/Sessions/Logout")
+    }
+
     /// Image endpoints need no token, so the URL stays a stable cache key.
     package func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL {
         connection.url(
