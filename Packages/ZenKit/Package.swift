@@ -39,7 +39,7 @@ let package = Package(
         // for what differs. Its own types stay package-internal; the two kits are the public face.
         .target(name: "MediaBrowserKit", dependencies: ["ZenCore"]),
         .target(name: "JellyfinKit", dependencies: ["MediaBrowserKit"]),
-        .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "JellyfinKitTests", dependencies: ["JellyfinKit", "ZenCache"], resources: [.copy("Fixtures")]),
         .target(name: "EmbyKit", dependencies: ["MediaBrowserKit"]),
         .testTarget(name: "EmbyKitTests", dependencies: ["EmbyKit"], resources: [.copy("Fixtures")]),
         // TMDB discover, search and requests, all through Seerr. Talks to Jellyfin only

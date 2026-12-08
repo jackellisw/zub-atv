@@ -34,6 +34,24 @@ private func playback(_ slug: String) throws -> PlaybackSource {
     #expect(libraries.map(\.kind) == [.movies, .shows])
 }
 
+@Test func librariesDropCollectionsBooksAndMusic() throws {
+    let views: QueryResultDTO<ItemDTO> = try json("""
+    {"Items":[
+     {"Id":"m","Name":"Movies","Type":"CollectionFolder","CollectionType":"movies"},
+     {"Id":"t","Name":"TV Shows","Type":"CollectionFolder","CollectionType":"tvshows"},
+     {"Id":"c","Name":"Collections","Type":"CollectionFolder","CollectionType":"boxsets"},
+     {"Id":"b","Name":"Books","Type":"CollectionFolder","CollectionType":"books"},
+     {"Id":"a","Name":"Audiobooks","Type":"CollectionFolder","CollectionType":"books"},
+     {"Id":"u","Name":"Music","Type":"CollectionFolder","CollectionType":"music"},
+     {"Id":"p","Name":"Playlists","Type":"ManualPlaylistsFolder","CollectionType":"playlists"},
+     {"Id":"x","Name":"Mixed","Type":"CollectionFolder"}
+    ],"TotalRecordCount":8}
+    """)
+    let libraries = views.Items.compactMap(\.library)
+    #expect(libraries.map(\.id) == ["m", "t"])
+    #expect(libraries.map(\.kind) == [.movies, .shows])
+}
+
 @Test func moviesParseIntoRows() throws {
     let movies = try items("items_movies", library: "lib")
     #expect(movies.count == 3)
