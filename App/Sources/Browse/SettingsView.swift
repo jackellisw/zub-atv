@@ -20,6 +20,7 @@ struct SettingsView: View {
                 Button("Sign Out") { confirmingSignOut = true }
             }
             .buttonStyle(CompactButtonStyle())
+            LookSection()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.top, 40)
