@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "SeerrKit", targets: ["SeerrKit"]),
         .library(name: "AddonKit", targets: ["AddonKit"]),
         .library(name: "ZenPlayer", targets: ["ZenPlayer"]),
+        .library(name: "ZenLook", targets: ["ZenLook"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
@@ -50,5 +51,8 @@ let package = Package(
         .target(name: "AddonKit", dependencies: ["ZenCore"]),
         .testTarget(name: "AddonKitTests", dependencies: ["AddonKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "ZenPlayerTests", dependencies: ["ZenPlayer"]),
+        // Presets: the built-in customisation options and the small store that keeps them.
+        .target(name: "ZenLook", dependencies: ["ZenCore"]),
+        .testTarget(name: "ZenLookTests", dependencies: ["ZenLook"]),
     ]
 )
