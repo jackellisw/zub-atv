@@ -85,3 +85,28 @@ private func poster() -> ImageRef { ImageRef(item: ItemID(rawValue: UUID().uuidS
     #expect((small.width, large.width) == (100, 300))
     #expect(ImageStub.count(server.imageURL(ref, maxWidth: 300)) == 1)
 }
+
+/// Alpha of the pixel at (x, y), read back by drawing the image into a known RGBA layout.
+private func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8 {
+    var pixel = [UInt8](repeating: 0, count: 4)
+    let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
+    return pixel[3]
+}
+
+@Test func roundedCornersAreTransparentAndShareTheDownload() async throws {
+    let server = FakeServer()
+    let cache = ArtworkCache(directory: temporaryCache(), server: server, session: ImageStub.session)
+    let ref = poster()
+    let square = try await cache.image(ref, width: 200)
+    let rounded = try await cache.image(ref, width: 200, cornerRadius: 24)
+
+    #expect((rounded.width, rounded.height) == (200, 300))
+    #expect(alpha(rounded, x: 0, y: 0) == 0)
+    #expect(alpha(rounded, x: 199, y: 299) == 0)
+    #expect(alpha(rounded, x: 100, y: 150) == 255)
+    #expect(alpha(square, x: 0, y: 0) == 255)
+    #expect(cache.cachedImage(ref, width: 200, cornerRadius: 24) != nil)
+    #expect(ImageStub.count(server.imageURL(ref, maxWidth: 200)) == 1)
+}
