@@ -151,22 +151,13 @@ struct TitleView: View {
         Group {
             if let failure = model.failure {
                 Text(failure).foregroundStyle(theme.warning)
-            } else {
-                switch model.streams {
-                case .searching:
-                    HStack(spacing: 14) {
-                        ProgressView()
-                        Text("Finding streams…")
-                    }
-                case .found(let streams) where streams.isEmpty:
-                    Text("None of your addons has a stream for this.")
-                case .unavailable where model.details != nil && !model.hasAddons:
-                    Text("Add an addon in Settings to play titles your server doesn't have.")
-                case .unavailable where model.details != nil:
-                    Text("TMDB has no IMDb id for this, so addons can't look it up.")
-                default:
-                    EmptyView()
+            } else if model.streams == .searching {
+                HStack(spacing: 14) {
+                    ProgressView()
+                    Text("Finding streams…")
                 }
+            } else if let reason = model.unplayable?.errorDescription {
+                Text(reason)
             }
         }
         .font(.system(size: 24))

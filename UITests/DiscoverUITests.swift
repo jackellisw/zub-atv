@@ -30,6 +30,12 @@ final class DiscoverUITests: XCTestCase {
         XCTAssert(app.otherElements["discover.Popular Movies"].waitForExistence(timeout: 20), "Popular Movies never loaded")
         settle()
         snapshot("discover")
+        // A page holds 20 titles; walking past the 20th works only once the next page is in.
+        focus(app.otherElements["discover.Trending"].buttons.firstMatch, in: app)
+        for _ in 0..<19 { remote.press(.right) }
+        let twentieth = focused(in: app)?.label
+        for _ in 0..<3 { remote.press(.right) }
+        XCTAssert(waitUntil(self.focused(in: self.app)?.label != twentieth, timeout: 5), "Trending stopped at \(twentieth ?? "?"): no second page")
         select(app.otherElements["discover.Popular Movies"].buttons.firstMatch, in: app)
         XCTAssert(app.staticTexts["title.name"].waitForExistence(timeout: 15), "the title page did not open")
         XCTAssert(waitUntil(!self.app.staticTexts["Finding streams…"].exists), "the addon lookup never finished")

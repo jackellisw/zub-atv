@@ -45,7 +45,7 @@ final class TitleModel {
     var isShow: Bool { title.mediaType == .tv }
     var seasons: [SeasonInfo] { details?.seasons ?? [] }
     var availability: Availability { details?.summary.availability ?? title.availability }
-    var hasAddons: Bool { !addons.installed.isEmpty }
+    private var hasAddons: Bool { !addons.installed.isEmpty }
 
     var canRequest: Bool {
         guard details != nil else { return false }
@@ -86,16 +86,21 @@ final class TitleModel {
 
     // MARK: Playing
 
-    /// Plays `stream`, or the first stream the addons return.
+    /// Plays `stream`, or the first stream the addons return. Without one, the player's
+    /// failure screen says why.
     func play(_ stream: AddonStream? = nil) {
-        guard let content, let lookup else { return }
         let name = playerTitle(episode)
+        guard let content, let lookup else {
+            let reason = unplayable ?? .none
+            playback.play(.init(id: title.id, name: name)) { throw reason }
+            return
+        }
         let start = progress.resumePosition(for: content)
         let next = isShow ? nextEpisodes() : nil
         playback.play(.init(id: content.stremioID, name: name)) {
             var chosen = stream
             if chosen == nil { chosen = await lookup.value.first }
-            guard let chosen else { throw NoStream() }
+            guard let chosen else { throw NoStream.none }
             return (chosen.playbackSource(for: content, title: name, startPosition: start), next?(chosen.bingeGroup))
         }
     }
@@ -161,8 +166,26 @@ final class TitleModel {
         }
     }
 
-    struct NoStream: LocalizedError {
-        var errorDescription: String? { "None of your addons has a stream for this." }
+    /// Why there is no Play, once the details are in and the addons have answered.
+    var unplayable: NoStream? {
+        guard let details else { return nil }
+        switch streams {
+        case .found(let streams) where streams.isEmpty: return NoStream.none
+        case .unavailable: return details.imdbID == nil ? .noIMDbID : .noAddons
+        default: return nil
+        }
+    }
+
+    enum NoStream: LocalizedError {
+        case none, noAddons, noIMDbID
+
+        var errorDescription: String? {
+            switch self {
+            case .none: "None of your addons has a stream for this."
+            case .noAddons: "Add an addon in Settings to play titles your server doesn't have."
+            case .noIMDbID: "TMDB has no IMDb id for this, so addons can't look it up."
+            }
+        }
     }
 
     // MARK: Requesting

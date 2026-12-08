@@ -31,6 +31,9 @@ product brief is [PROJECT_BRIEF.md](PROJECT_BRIEF.md); build progress is in
 - `scripts/ui-test.sh` drives the app with the Siri Remote on its own
   simulator against the test server (sign-in, browsing, Play, the player) and
   exports the screenshots it takes. Minutes long, so `check.sh` leaves it out.
+- `scripts/discover-ui-test.sh` runs the Discover, Search, Seerr and addon UI tests
+  against the test Jellyfin, Seerr and a fake Stremio addon, and files their
+  screenshots in `docs/screenshots/discover/`.
 - `scripts/perf-ui.sh` measures grid scrolling and warm launch on the
   simulator against a second Jellyfin with 425 movies
   (`scripts/test-server/bulk-up.sh`). The numbers are indicative; the real
