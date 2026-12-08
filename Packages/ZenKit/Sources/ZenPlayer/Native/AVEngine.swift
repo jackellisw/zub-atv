@@ -245,11 +245,11 @@ public final class AVEngine: PlayerEngine {
     /// Switches to the variant that carries another audio track, at the current position.
     private func reopen(with variant: NativeSource.Variant) {
         guard let native = source?.native else { return }
-        let subtitle = selectedSubtitleIndex
+        let subtitle = pendingSubtitle ?? selectedSubtitleIndex.map(TrackChoice.stream)
         let position = currentTime
         closeItem()
         startPosition = position
-        pendingSubtitle = subtitle.map(TrackChoice.stream)
+        pendingSubtitle = subtitle
         loadStart = .now
         playback = EnginePlayback(phase: .opening, paused: playback.paused)
         log.notice("switching to the remux of audio \(variant.audioIndex ?? -1, privacy: .public) at \(position, privacy: .public) s")
