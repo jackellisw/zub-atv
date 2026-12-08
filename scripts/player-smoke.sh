@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Plays one test-server media file in the tvOS simulator through the -ZenPlayURL debug
-# entry, then saves the engine log and screenshots. Build the app first (scripts/check.sh).
+# entry, or one Jellyfin item through -ZenPlayItem, then saves the player log and
+# screenshots. Build the app first (scripts/check.sh).
 #
 #   scripts/player-smoke.sh <out-dir> <path under scripts/test-server/media> [launch args...]
+#   scripts/player-smoke.sh <out-dir> item:<movie or episode name> [launch args...]
+#
+# An item signs in to the test server with the credentials in scripts/test-server/.env,
+# passed to the app as SIMCTL_CHILD_ environment variables.
 #
 # <out-dir>/engine.log  the ZenPlayer log: load milestones, seek times, a stats line a second
 # <out-dir>/playing.png two seconds after the first frame
@@ -33,17 +38,25 @@ if [[ ${ZEN_COLD:-} == 1 ]]; then # drop libplacebo's shader cache to time a fir
   rm -rf "$(xcrun simctl get_app_container "$sim" "$bundle" data)/Library/Caches/mpv-shaders"
 fi
 
-python3 -I scripts/serve-media.py "$media" "$port" & server=$!
+server=
 xcrun simctl spawn "$sim" log stream --level info --style compact --predicate 'subsystem == "ZenPlayer"' >"$out/engine.log" 2>&1 & logger=$!
 trap 'kill $server $logger 2>/dev/null; xcrun simctl terminate "$sim" "$bundle" 2>/dev/null || true' EXIT
 
-url="http://127.0.0.1:$port/$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$file")"
-for _ in $(seq 1 50); do
-  kill -0 $server 2>/dev/null || { echo "player-smoke: media server exited (port $port busy?)" >&2; exit 1; }
-  [[ $(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$url") == 206 ]] && break
-  sleep 0.1
-done
-xcrun simctl launch "$sim" "$bundle" -ZenPlayURL "$url" "$@"
+if [[ $file == item:* ]]; then
+  while IFS='=' read -r key value; do
+    [[ $key == JELLYFIN_* ]] && export "SIMCTL_CHILD_$key=$value"
+  done <scripts/test-server/.env
+  xcrun simctl launch "$sim" "$bundle" -ZenPlayItem "${file#item:}" "$@"
+else
+  python3 -I scripts/serve-media.py "$media" "$port" & server=$!
+  url="http://127.0.0.1:$port/$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$file")"
+  for _ in $(seq 1 50); do
+    kill -0 $server 2>/dev/null || { echo "player-smoke: media server exited (port $port busy?)" >&2; exit 1; }
+    [[ $(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$url") == 206 ]] && break
+    sleep 0.1
+  done
+  xcrun simctl launch "$sim" "$bundle" -ZenPlayURL "$url" "$@"
+fi
 
 wait_for() { # pattern, count
   for _ in $(seq 1 300); do
@@ -58,7 +71,7 @@ wait_for() { # pattern, count
 wait_for "first frame"
 sleep 2
 xcrun simctl io "$sim" screenshot "$out/playing.png" >/dev/null
-for n in $(seq 1 "$seeks"); do
+for ((n = 1; n <= seeks; n++)); do
   wait_for "seek done" "$n"
   sleep 1.5
   xcrun simctl io "$sim" screenshot "$out/seek-$n.png" >/dev/null
