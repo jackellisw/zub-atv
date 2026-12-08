@@ -91,10 +91,11 @@ extension XCTestCase {
 
 /// A local Jellyfin from scripts/test-server. The run scripts pass its .env as
 /// TEST_RUNNER_ variables, which reach the test process without that prefix.
-struct TestServer {
+struct TestServer: Sendable {
     let url: String
     let user: String
     let password: String
+    let userID: String?
     let token: String?
 
     /// The main test server (scripts/test-server/up.sh).
@@ -106,20 +107,35 @@ struct TestServer {
         let env = ProcessInfo.processInfo.environment
         guard let url = env[prefix + "JELLYFIN_URL"], let user = env[prefix + "JELLYFIN_USER"],
               let password = env[prefix + "JELLYFIN_PASSWORD"] else { return nil }
-        return TestServer(url: url, user: user, password: password, token: env[prefix + "JELLYFIN_TOKEN"])
+        return TestServer(url: url, user: user, password: password, userID: env[prefix + "JELLYFIN_USER_ID"], token: env[prefix + "JELLYFIN_TOKEN"])
     }
 
     /// Approves a Quick Connect code as the signed-in admin, as the Jellyfin web app would.
     func authorizeQuickConnect(_ code: String) async throws {
+        _ = try await send("POST", "/QuickConnect/Authorize?code=\(code)")
+    }
+
+    /// Puts back the watched state a test changed by playing: unplayed, no resume point.
+    func markUnplayed(named names: [String]) async throws {
+        let userID = try XCTUnwrap(userID, "the server's .env has no JELLYFIN_USER_ID")
+        let data = try await send("GET", "/Items?userId=\(userID)&recursive=true&includeItemTypes=Movie,Episode")
+        let items = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["Items"] as? [[String: Any]] ?? []
+        for case let id as String in items.filter({ names.contains($0["Name"] as? String ?? "") }).map({ $0["Id"] }) {
+            _ = try await send("DELETE", "/UserPlayedItems/\(id)?userId=\(userID)")
+        }
+    }
+
+    private func send(_ method: String, _ path: String) async throws -> Data {
         let token = try XCTUnwrap(token, "the server's .env has no JELLYFIN_TOKEN")
-        var request = URLRequest(url: URL(string: "\(url)/QuickConnect/Authorize?code=\(code)")!)
-        request.httpMethod = "POST"
+        var request = URLRequest(url: URL(string: url + path)!)
+        request.httpMethod = method
         request.setValue(
             "MediaBrowser Client=\"Zen UI tests\", Device=\"tests\", DeviceId=\"zen-ui-tests\", Version=\"1\", Token=\"\(token)\"",
             forHTTPHeaderField: "Authorization"
         )
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else { throw URLError(.badServerResponse, userInfo: ["status": status]) }
+        return data
     }
 }

@@ -1,20 +1,21 @@
-import JellyfinKit
+import AddonKit
 import Observation
 import SwiftUI
+import ZenCache
 import ZenCore
+import ZenPlayer
 
-/// The one way into playback. For now it resolves the stream and shows what
-/// the player will be given; the player replaces `PlaybackPlaceholder`.
+/// The one way into playback: resolves the stream, then shows the player.
 @Observable @MainActor
 final class PlaybackCoordinator {
     enum Request: Identifiable {
         case resolving(MediaItem)
-        case ready(MediaItem, PlaybackSource)
+        case playing(MediaItem, PlaybackSession)
         case failed(MediaItem, String)
 
         var item: MediaItem {
             switch self {
-            case .resolving(let item), .ready(let item, _), .failed(let item, _): item
+            case .resolving(let item), .playing(let item, _), .failed(let item, _): item
             }
         }
 
@@ -22,25 +23,34 @@ final class PlaybackCoordinator {
     }
 
     var request: Request?
+    /// Runs after a session ends, so the library picks up the new watched state.
+    @ObservationIgnored var finished: () -> Void = {}
 
     private let server: any MediaServer
+    private let store: LibraryStore
+    private let reporter: PlaybackRouter
     @ObservationIgnored private var resolving: Task<Void, Never>?
 
-    init(server: any MediaServer) {
+    init(server: any MediaServer, store: LibraryStore, addonProgress: AddonProgressStore) {
         self.server = server
+        self.store = store
+        reporter = PlaybackRouter(server: server, addonProgress: addonProgress)
     }
 
     /// Plays a movie or an episode, from its resume point unless `fromStart`.
+    /// An episode moves on to the next one when it ends.
     func play(item: MediaItem, fromStart: Bool = false) {
         resolving?.cancel()
         request = .resolving(item)
         let server = server
+        let reporter = reporter
+        let nextUp = item.kind == .episode ? nextEpisode() : nil
         resolving = Task {
             do {
                 var source = try await server.playbackSource(for: item.id)
                 if fromStart { source.startPosition = 0 }
                 try Task.checkCancellation()
-                request = .ready(item, source)
+                request = .playing(item, PlaybackSession(source: source, reporter: reporter, nextUp: nextUp))
             } catch is CancellationError {
             } catch {
                 request = .failed(item, Format.error(error))
@@ -52,91 +62,56 @@ final class PlaybackCoordinator {
         resolving?.cancel()
         request = nil
     }
+
+    func ended(_ end: PlaybackEnd) {
+        request = nil
+        finished()
+    }
+
+    /// The episode after the one that just played, in broadcast order from the cache.
+    private func nextEpisode() -> @Sendable (PlaybackSource) async -> PlaybackSource? {
+        let store = store
+        let server = server
+        return { current in
+            guard case .server(let id, _, _) = current.origin, let series = current.seriesID,
+                  let episodes = try? store.fetch(.episodes(ofSeries: series)),
+                  let index = episodes.firstIndex(where: { $0.id == id }), index + 1 < episodes.count
+            else { return nil }
+            return try? await server.playbackSource(for: episodes[index + 1].id)
+        }
+    }
 }
 
-/// Stands in for the player: the resolved source's title, URL and tracks.
-struct PlaybackPlaceholder: View {
+/// What the full-screen cover shows: the player, or the moment before it.
+struct PlaybackView: View {
     let request: PlaybackCoordinator.Request
-    let close: () -> Void
+    let coordinator: PlaybackCoordinator
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            theme.background.ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 28) {
-                Text("Player placeholder")
-                    .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
-                switch request {
-                case .resolving(let item):
-                    Text(item.name).font(.title2.bold())
-                    ProgressView("Asking the server for the stream…")
-                case .failed(let item, let message):
-                    Text(item.name).font(.title2.bold())
-                    Text(message).foregroundStyle(theme.warning)
-                case .ready(_, let source):
-                    details(source)
-                }
-                Button("Close", action: close)
+        switch request {
+        case .playing(_, let session):
+            PlayerScreen(session: session) { end in coordinator.ended(end) }
+                .ignoresSafeArea()
+        case .resolving(let item):
+            ZStack {
+                Color.black.ignoresSafeArea()
+                ProgressView("Opening \(item.name)…")
+            }
+            .onExitCommand { coordinator.stop() }
+        case .failed(let item, let message):
+            VStack(alignment: .leading, spacing: 24) {
+                Text(item.name).font(.title2.bold())
+                Text(message).foregroundStyle(theme.warning)
+                Button("Close") { coordinator.stop() }
                     .buttonStyle(CompactButtonStyle())
-                    .accessibilityIdentifier("playback.close")
             }
             .padding(80)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("playback.placeholder")
-        .onExitCommand(perform: close)
-    }
-
-    @ViewBuilder
-    private func details(_ source: PlaybackSource) -> some View {
-        Text(source.title).font(.title2.bold()).accessibilityIdentifier("playback.title")
-        Text(redacted(source.url))
-            .font(.system(size: 22, design: .monospaced))
-            .foregroundStyle(theme.secondaryText)
-            .lineLimit(2)
-            .accessibilityIdentifier("playback.url")
-        Text(summary(source)).font(.callout)
-        HStack(alignment: .top, spacing: 80) {
-            trackList("Audio", source.audio.map { track in
-                [track.title ?? track.language, track.codec, track.channels.map { "\($0) ch" }, track.isDefault ? "default" : nil]
-            })
-            trackList("Subtitles", source.subtitles.map { track in
-                [track.title ?? track.language, track.codec, track.isForced ? "forced" : nil, track.externalURL == nil ? nil : "external"]
-            })
-        }
-    }
-
-    /// The stream URL carries the access token; keep it off the screen.
-    private func redacted(_ url: URL) -> String {
-        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url.absoluteString }
-        components.queryItems = components.queryItems?.map { item in
-            item.name.lowercased() == "apikey" ? URLQueryItem(name: item.name, value: "hidden") : item
-        }
-        return components.string ?? url.absoluteString
-    }
-
-    private func summary(_ source: PlaybackSource) -> String {
-        var parts: [String] = []
-        if let video = source.video {
-            parts.append("\(video.codec) \(video.width)×\(video.height)")
-            if video.range.isHDR { parts.append("\(video.range)") }
-            if let rate = video.frameRate { parts.append(String(format: "%.3f fps", rate)) }
-        }
-        if let container = source.container { parts.append(container) }
-        parts.append(source.startPosition > 0 ? "starts at \(Format.timestamp(source.startPosition))" : "starts at the beginning")
-        return parts.joined(separator: " · ")
-    }
-
-    private func trackList(_ title: String, _ rows: [[String?]]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline)
-            if rows.isEmpty { Text("None").foregroundStyle(theme.secondaryText) }
-            ForEach(rows.indices, id: \.self) { index in
-                Text(rows[index].compactMap { $0 }.joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(theme.secondaryText)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(theme.background.ignoresSafeArea())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("playback.failed")
+            .onExitCommand { coordinator.stop() }
         }
     }
 }

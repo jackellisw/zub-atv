@@ -6,7 +6,9 @@ import XCTest
 @MainActor
 final class PerfUITests: XCTestCase {
     func testSyncThenGridScroll() throws {
-        let server = try XCTUnwrap(TestServer.bulk, "run through scripts/perf-ui.sh, which passes scripts/test-server/bulk/.env")
+        guard let server = TestServer.bulk else {
+            throw XCTSkip("run through scripts/perf-ui.sh, which passes scripts/test-server/bulk/.env")
+        }
         let app = XCUIApplication()
         // Turns on the app's frame monitor, because XCTHitchMetric records nothing on the simulator.
         app.launchArguments = ["-frame-log"]

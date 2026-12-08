@@ -1,3 +1,4 @@
+import AddonKit
 import Foundation
 import JellyfinKit
 import Observation
@@ -33,12 +34,14 @@ final class Session {
         self.store = store
         sync = LibrarySync(server: server, store: store)
         artwork = ArtworkCache(directory: directory, server: server)
-        playback = PlaybackCoordinator(server: server)
+        playback = PlaybackCoordinator(server: server, store: store, addonProgress: AddonProgressStore(backing: UserDefaults.standard))
         let libraries = (try? store.fetch(.libraries)) ?? []
         self.libraries = libraries
         home = HomeModel(store: store, server: server, nextUpFile: directory.root.appending(path: "next-up.json"), libraries: libraries)
         lastSynced = latestSync()
         watch()
+        // Watched state and resume points moved on the server; bring them into the cache.
+        playback.finished = { [weak self] in self?.refresh() }
     }
 
     /// Syncs the library and Next Up. Runs on launch, on return to the

@@ -36,7 +36,7 @@ struct MainView: View {
         }
         .environment(session)
         .fullScreenCover(item: $playback.request) { request in
-            PlaybackPlaceholder(request: request) { session.playback.stop() }
+            PlaybackView(request: request, coordinator: session.playback)
         }
     }
 }
