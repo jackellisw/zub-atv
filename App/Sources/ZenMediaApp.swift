@@ -6,6 +6,10 @@ struct ZenMediaApp: App {
     /// Set when launched with -ZenPlayURL or -ZenPlayItem: the player alone, for checking it.
     private let debugPlayer = DebugPlayer()
 
+    init() {
+        LaunchClock.reach("main")
+    }
+
     var body: some Scene {
         WindowGroup {
             if let debugPlayer {

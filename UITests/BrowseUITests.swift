@@ -9,20 +9,13 @@ final class BrowseUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        server = try XCTUnwrap(TestServer.current, "run through scripts/ui-test.sh, which passes scripts/test-server/.env")
+        server = try XCTUnwrap(TestServer.main, "run through scripts/ui-test.sh, which passes scripts/test-server/.env")
         app.launchArguments = ["-reset"]
     }
 
     func testPasswordSignInThenBrowse() throws {
         app.launch()
-        enterAddress()
-        snapshot("setup")
-        connect()
-
-        select(app.buttons["setup.usePassword"], in: app)
-        type(server.user, into: app.textFields["signIn.username"], in: app)
-        type(server.password, into: app.secureTextFields["signIn.password"], in: app)
-        select(app.buttons["signIn.submit"], in: app)
+        signInWithPassword(to: server, in: app) { snapshot("setup") }
 
         // Home: rows from the cache and Next Up from the server.
         XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30), "Home never showed Recently Added")
@@ -68,10 +61,12 @@ final class BrowseUITests: XCTestCase {
 
     func testQuickConnectSignIn() async throws {
         app.launch()
-        enterAddress()
-        connect()
+        let address = app.textFields["setup.address"]
+        XCTAssert(address.waitForExistence(timeout: 10), "setup did not show")
+        type(server.url, into: address, in: app)
+        select(app.buttons["setup.connect"], in: app)
         let code = app.staticTexts["quickConnect.code"]
-        XCTAssert(code.waitForExistence(timeout: 10))
+        XCTAssert(code.waitForExistence(timeout: 15), "Quick Connect did not start")
         XCTAssertEqual(code.label.count, 6, "expected a six-digit code, got \(code.label)")
         snapshot("quick-connect")
 
@@ -81,17 +76,6 @@ final class BrowseUITests: XCTestCase {
     }
 
     // MARK: Steps
-
-    private func enterAddress() {
-        let address = app.textFields["setup.address"]
-        XCTAssert(address.waitForExistence(timeout: 10), "setup did not show")
-        type(server.url, into: address, in: app)
-    }
-
-    private func connect() {
-        select(app.buttons["setup.connect"], in: app)
-        XCTAssert(app.staticTexts["quickConnect.code"].waitForExistence(timeout: 15), "Quick Connect did not start")
-    }
 
     /// The placeholder the player will replace: the resolved stream's title and URL.
     private func expectPlaceholder(title: String?) {

@@ -23,7 +23,7 @@ struct HomeView: View {
             if home.isEmpty { emptyState }
         }
         .onChange(of: home.isEmpty, initial: true) { _, isEmpty in
-            if !isEmpty { LaunchClock.homeShowedContent() }
+            if !isEmpty { LaunchClock.reach("home-ready", afterCommit: true) }
         }
     }
 

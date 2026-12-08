@@ -56,6 +56,21 @@ extension XCTestCase {
         remote.press(.down)
     }
 
+    /// From the setup screen: types the address, starts Quick Connect, then signs in
+    /// with the password instead. `atSetup` runs once the address is typed.
+    func signInWithPassword(to server: TestServer, in app: XCUIApplication, atSetup: () -> Void = {}) {
+        let address = app.textFields["setup.address"]
+        XCTAssert(address.waitForExistence(timeout: 10), "setup did not show")
+        type(server.url, into: address, in: app)
+        atSetup()
+        select(app.buttons["setup.connect"], in: app)
+        XCTAssert(app.staticTexts["quickConnect.code"].waitForExistence(timeout: 15), "Quick Connect did not start")
+        select(app.buttons["setup.usePassword"], in: app)
+        type(server.user, into: app.textFields["signIn.username"], in: app)
+        type(server.password, into: app.secureTextFields["signIn.password"], in: app)
+        select(app.buttons["signIn.submit"], in: app)
+    }
+
     /// A full-screen screenshot kept in the result bundle; scripts/ui-test.sh exports it.
     func snapshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -74,23 +89,29 @@ extension XCTestCase {
     }
 }
 
-/// The local Jellyfin from scripts/test-server. scripts/ui-test.sh passes its .env
-/// as TEST_RUNNER_ variables, which reach the test process without the prefix.
+/// A local Jellyfin from scripts/test-server. The run scripts pass its .env as
+/// TEST_RUNNER_ variables, which reach the test process without that prefix.
 struct TestServer {
     let url: String
     let user: String
     let password: String
-    let token: String
+    let token: String?
 
-    static var current: TestServer? {
+    /// The main test server (scripts/test-server/up.sh).
+    static var main: TestServer? { load(prefix: "") }
+    /// The 425-movie server (scripts/test-server/bulk-up.sh).
+    static var bulk: TestServer? { load(prefix: "BULK_") }
+
+    private static func load(prefix: String) -> TestServer? {
         let env = ProcessInfo.processInfo.environment
-        guard let url = env["JELLYFIN_URL"], let user = env["JELLYFIN_USER"],
-              let password = env["JELLYFIN_PASSWORD"], let token = env["JELLYFIN_TOKEN"] else { return nil }
-        return TestServer(url: url, user: user, password: password, token: token)
+        guard let url = env[prefix + "JELLYFIN_URL"], let user = env[prefix + "JELLYFIN_USER"],
+              let password = env[prefix + "JELLYFIN_PASSWORD"] else { return nil }
+        return TestServer(url: url, user: user, password: password, token: env[prefix + "JELLYFIN_TOKEN"])
     }
 
     /// Approves a Quick Connect code as the signed-in admin, as the Jellyfin web app would.
     func authorizeQuickConnect(_ code: String) async throws {
+        let token = try XCTUnwrap(token, "the server's .env has no JELLYFIN_TOKEN")
         var request = URLRequest(url: URL(string: "\(url)/QuickConnect/Authorize?code=\(code)")!)
         request.httpMethod = "POST"
         request.setValue(

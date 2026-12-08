@@ -22,7 +22,9 @@ struct LibraryGridView: View {
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
                     Text(library.name).font(.title3.bold())
-                    Text("\(items.count)").foregroundStyle(theme.secondaryText)
+                    Text("\(items.count)")
+                        .foregroundStyle(theme.secondaryText)
+                        .accessibilityIdentifier("grid.count")
                     Spacer()
                     Picker("Sort", selection: $sort) {
                         Text("Name").tag(LibrarySort.name)
@@ -51,6 +53,12 @@ struct LibraryGridView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .onScrollPhaseChange { _, phase in
+            FrameMonitor.shared?.scrolling = phase != .idle
+        }
+        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in
+            FrameMonitor.shared?.scrolled(to: y)
+        }
         .task(id: sort) {
             let query = LibraryQuery.items(in: library, sortedBy: sort)
             items = (try? session.store.fetch(query)) ?? []
