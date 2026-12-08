@@ -92,6 +92,30 @@ package struct ServerCore: Sendable {
         }
     }
 
+    /// One `/Items` request for both rows, each with the media sources and people that
+    /// library rows leave out. Of the people's images, only the primary tag is wanted.
+    package func details(for item: ItemID, media: ItemID?) async throws -> ItemDetails {
+        let ids = [item.rawValue] + [media?.rawValue].compactMap { $0 }.filter { $0 != item.rawValue }
+        let result: QueryResultDTO<ItemDTO> = try await connection.get("/Items", scoped([
+            "ids": ids.joined(separator: ","), "fields": "People,MediaSources",
+            "enableImageTypes": "Primary", "imageTypeLimit": "1", "enableUserData": "false",
+        ]))
+        return result.details(item: item, media: media)
+    }
+
+    /// The server picks by shared genres, tags and people. Emby 4.10 holds back matches below
+    /// an internal score, so it can answer with nothing where Jellyfin finds a few.
+    package func similar(to item: ItemID) async throws -> [MediaItem] {
+        try await rows("/Items/\(item.rawValue)/Similar", ["limit": "16"])
+    }
+
+    package func titles(featuring person: ItemID) async throws -> [MediaItem] {
+        try await rows("/Items", [
+            "personIds": person.rawValue, "recursive": "true", "includeItemTypes": "Movie,Series",
+            "sortBy": "ProductionYear,SortName", "sortOrder": "Descending,Ascending",
+        ])
+    }
+
     package func playbackSource(for item: ItemID) async throws -> PlaybackSource {
         let id = item.rawValue
         async let details: ItemDTO = connection.get(path(.item(item)))

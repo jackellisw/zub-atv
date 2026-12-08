@@ -23,6 +23,16 @@ public protocol MediaServer: Sendable {
 
     func children(of item: ItemID) async throws -> [MediaItem]
 
+    /// The details page's extras, in one request: people from `item`, and the file format of
+    /// `media`, the item Play starts (a series' next episode; for anything else, the item).
+    func details(for item: ItemID, media: ItemID?) async throws -> ItemDetails
+
+    /// Movies or shows in the library like `item`, for More Like This.
+    func similar(to item: ItemID) async throws -> [MediaItem]
+
+    /// Movies and shows in the library that `person` appears in or made, newest first.
+    func titles(featuring person: ItemID) async throws -> [MediaItem]
+
     func playbackSource(for item: ItemID) async throws -> PlaybackSource
 
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws

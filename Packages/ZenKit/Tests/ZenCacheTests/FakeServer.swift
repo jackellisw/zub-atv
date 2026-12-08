@@ -99,6 +99,9 @@ final class FakeServer: MediaServer {
     func continueWatching() async throws -> [MediaItem] { throw FakeError() }
     func nextUp() async throws -> [MediaItem] { throw FakeError() }
     func children(of item: ItemID) async throws -> [MediaItem] { throw FakeError() }
+    func details(for item: ItemID, media: ItemID?) async throws -> ItemDetails { throw FakeError() }
+    func similar(to item: ItemID) async throws -> [MediaItem] { throw FakeError() }
+    func titles(featuring person: ItemID) async throws -> [MediaItem] { throw FakeError() }
     func playbackSource(for item: ItemID) async throws -> PlaybackSource { throw FakeError() }
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws { throw FakeError() }
     func setPlayed(_ played: Bool, item: ItemID) async throws { throw FakeError() }

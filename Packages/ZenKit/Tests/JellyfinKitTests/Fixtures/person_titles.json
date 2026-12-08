@@ -1,0 +1,161 @@
+{
+ "Items": [
+  {
+   "AirDays": [],
+   "BackdropImageTags": [
+    "740429910453e5184bdd7e949d51e445"
+   ],
+   "ChannelId": null,
+   "DateCreated": "2026-12-07T22:48:52.967906Z",
+   "Etag": "ecc2419560b6f0be38360f7f5e3fc649",
+   "GenreItems": [
+    {
+     "Id": "090eac6e9de4fe1fbc194e5b96691277",
+     "Name": "Drama"
+    }
+   ],
+   "Genres": [
+    "Drama"
+   ],
+   "Id": "20177d2251f862304347d089c24bfc0b",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "740429910453e5184bdd7e949d51e445": "W~Ihgs8ArdiYoEYNxuX7jbawj?bbj[bFj[bFj[bGxuSxjbf4fhba"
+    },
+    "Primary": {
+     "6930e6a50887f4b9d53afc93448b1e95": "d~KeJ:=9tJ@BxbfgbYr^j[bFfkj@oyoIj?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "6930e6a50887f4b9d53afc93448b1e95"
+   },
+   "IsFolder": true,
+   "LocationType": "FileSystem",
+   "MediaType": "Unknown",
+   "Name": "Test Show",
+   "Overview": "Zen Media test fixture: Test Show.",
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "test show",
+   "Type": "Series",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "20177d2251f862304347d089c24bfc0b",
+    "Key": "20177d22-51f8-6230-4347-d089c24bfc0b",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "PlayedPercentage": 20,
+    "UnplayedItemCount": 4
+   }
+  },
+  {
+   "BackdropImageTags": [
+    "0df530f1667b490415938ff5af35eeb1"
+   ],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:48:33.7497413Z",
+   "Etag": "4b0d09c084be2b733845ea132e55fefa",
+   "GenreItems": [
+    {
+     "Id": "818912eba0fc399e496b109d438effe9",
+     "Name": "Documentary"
+    }
+   ],
+   "Genres": [
+    "Documentary"
+   ],
+   "Id": "253464972b1e4d28042ddc471cb9e140",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0df530f1667b490415938ff5af35eeb1": "W#GvklG#N5.qMxttxuS^WYrsWVk9j[bFbHj=bHbGtSXMa$nQaxk7"
+    },
+    "Primary": {
+     "959bcfc44b54ae8cc4bca38649df2cec": "d~KxF;,$tJ@BxbfgbFr^bHjZbHfQoyn$j?e=r^W.a{n,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "959bcfc44b54ae8cc4bca38649df2cec"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "HDR Demo",
+   "Overview": "Zen Media test fixture: HDR Demo.",
+   "PremiereDate": "2021-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2021,
+   "ProviderIds": {},
+   "RunTimeTicks": 600050000,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "hdr demo",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "253464972b1e4d28042ddc471cb9e140",
+    "Key": "25346497-2b1e-4d28-042d-dc471cb9e140",
+    "LastPlayedDate": "2026-12-08T01:21:16.4470342Z",
+    "PlayCount": 2,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [
+    "fd4ab0cbdadab8aa8b2bbd59674bc6c5"
+   ],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:39:53.3542051Z",
+   "Etag": "e4a6ff149ecc54b42af0cc31ee107647",
+   "GenreItems": [
+    {
+     "Id": "818912eba0fc399e496b109d438effe9",
+     "Name": "Documentary"
+    }
+   ],
+   "Genres": [
+    "Documentary"
+   ],
+   "HasSubtitles": true,
+   "Id": "cec1200f21ca9a94edc56a72b86ee97d",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "fd4ab0cbdadab8aa8b2bbd59674bc6c5": "W^Hp6Jx$nO.#Q_-gxufza{rvWFocfkbFbHjsbHfitRoaj?nSe=oI"
+    },
+    "Primary": {
+     "0ca37c75f98d9659b6359680c8a949f8": "d~KeJ;=9tJ@BxbfgbEr^j[bFfkj@oyoIk9jIn,W.X5o3"
+    }
+   },
+   "ImageTags": {
+    "Primary": "0ca37c75f98d9659b6359680c8a949f8"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Test Pattern",
+   "Overview": "Zen Media test fixture: Test Pattern.",
+   "PremiereDate": "2020-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2020,
+   "ProviderIds": {},
+   "RunTimeTicks": 1800209999,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "test pattern",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "cec1200f21ca9a94edc56a72b86ee97d",
+    "Key": "cec1200f-21ca-9a94-edc5-6a72b86ee97d",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  }
+ ],
+ "StartIndex": 0,
+ "TotalRecordCount": 3
+}

@@ -76,3 +76,12 @@ for name, slug in (("Test%20Pattern", "test_pattern"), ("HDR%20Demo", "hdr_demo"
     item = call("GET", f"/Items?recursive=true&includeItemTypes=Movie&searchTerm={name}")["Items"][0]["Id"]
     save(f"item_{slug}", call("GET", f"/Users/{user}/Items/{item}"))
     save(f"playback_info_{slug}", call("POST", f"/Items/{item}/PlaybackInfo?userId={user}", PROFILE))
+
+# The details page's extras, as capture-fixtures.py records them from Jellyfin.
+DETAILS = f"fields=People,MediaSources&enableImageTypes=Primary&imageTypeLimit=1&enableUserData=false&userId={user}"
+pattern = call("GET", "/Items?recursive=true&includeItemTypes=Movie&searchTerm=Test%20Pattern")["Items"][0]["Id"]
+details = call("GET", f"/Items?ids={pattern}&{DETAILS}")
+save("details_test_pattern", details)
+person = details["Items"][0]["People"][0]["Id"]
+save("person_titles", call("GET", f"/Items?personIds={person}&recursive=true&includeItemTypes=Movie,Series"
+                                  f"&sortBy=ProductionYear,SortName&sortOrder=Descending,Ascending&fields={FULL_FIELDS}&{IMAGES}&userId={user}"))

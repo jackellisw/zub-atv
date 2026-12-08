@@ -53,8 +53,21 @@ package struct ItemDTO: Decodable {
     package var ParentThumbImageTag: String?
 
     package var Chapters: [ChapterDTO]?
+    /// Asked for only by the details page; heavy, so never in library rows.
+    package var People: [PersonDTO]?
+    package var MediaSources: [MediaSourceDTO]?
     /// Jellyfin only. Media source id, then thumbnail width, then the sheet layout.
     package var Trickplay: [String: [String: TrickplayInfoDTO]]?
+}
+
+package struct PersonDTO: Decodable {
+    package var Id: String
+    package var Name: String?
+    /// The character, for an actor. Jellyfin sends an empty string for crew; Emby leaves it out.
+    package var Role: String?
+    /// `Actor`, `GuestStar`, `Director`, `Writer`, `Producer`, `Composer` and others.
+    package var `Type`: String?
+    package var PrimaryImageTag: String?
 }
 
 package struct ChapterDTO: Decodable {
@@ -110,6 +123,11 @@ package struct MediaStreamDTO: Decodable {
     package var Language: String?
     package var Title: String?
     package var DisplayTitle: String?
+    /// For audio, the codec's variant as ffprobe names it: `Dolby TrueHD + Dolby Atmos`,
+    /// `DTS-HD MA`, `DTS-HD MA + DTS:X`, `LC`.
+    package var Profile: String?
+    /// Jellyfin only: `None`, `DolbyAtmos` or `DTSX`.
+    package var AudioSpatialFormat: String?
     package var IsDefault: Bool?
     package var IsForced: Bool?
     package var IsExternal: Bool?
@@ -133,14 +151,15 @@ package struct MediaStreamDTO: Decodable {
 
     package init(
         Index: Int, Type: String, Codec: String? = nil, Language: String? = nil, Title: String? = nil,
-        DisplayTitle: String? = nil, IsDefault: Bool? = nil, IsForced: Bool? = nil, IsExternal: Bool? = nil,
+        DisplayTitle: String? = nil, Profile: String? = nil, AudioSpatialFormat: String? = nil, IsDefault: Bool? = nil, IsForced: Bool? = nil, IsExternal: Bool? = nil,
         DeliveryUrl: String? = nil, IsExternalUrl: Bool? = nil, Channels: Int? = nil, Width: Int? = nil,
         Height: Int? = nil, RealFrameRate: Double? = nil, AverageFrameRate: Double? = nil, BitDepth: Int? = nil,
         BitRate: Int? = nil, VideoRangeType: String? = nil, ColorTransfer: String? = nil, DvProfile: Int? = nil,
         ExtendedVideoType: String? = nil, ExtendedVideoSubType: String? = nil
     ) {
         self.Index = Index; self.Type = Type; self.Codec = Codec; self.Language = Language; self.Title = Title
-        self.DisplayTitle = DisplayTitle; self.IsDefault = IsDefault; self.IsForced = IsForced; self.IsExternal = IsExternal
+        self.DisplayTitle = DisplayTitle; self.Profile = Profile; self.AudioSpatialFormat = AudioSpatialFormat
+        self.IsDefault = IsDefault; self.IsForced = IsForced; self.IsExternal = IsExternal
         self.DeliveryUrl = DeliveryUrl; self.IsExternalUrl = IsExternalUrl; self.Channels = Channels; self.Width = Width
         self.Height = Height; self.RealFrameRate = RealFrameRate; self.AverageFrameRate = AverageFrameRate
         self.BitDepth = BitDepth; self.BitRate = BitRate; self.VideoRangeType = VideoRangeType
