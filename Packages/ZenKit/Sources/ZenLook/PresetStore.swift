@@ -78,14 +78,6 @@ public final class PresetStore {
         return preset.id
     }
 
-    /// A saved copy of `id`, named "<name> Copy", made active so it can be edited.
-    @discardableResult
-    public func copy(_ id: PresetID) -> PresetID? {
-        guard let source = preset(id) else { return nil }
-        apply(id)
-        return saveAsNew(named: "\(source.name) Copy")
-    }
-
     public func rename(_ id: PresetID, to name: String) {
         guard let index = custom.firstIndex(where: { $0.id == id }) else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

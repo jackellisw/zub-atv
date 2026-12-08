@@ -72,13 +72,15 @@ private func scratch() -> UserDefaults {
     #expect(presets.look.details == .minimal)
 }
 
-@MainActor @Test func copyRenameAndDelete() throws {
+@MainActor @Test func copyRenameAndDelete() {
     let presets = store()
-    let copy = try #require(presets.copy(Preset.cinema.id))
+    presets.apply(Preset.cinema.id)
+    let copy = presets.saveAsNew(named: "Cinema Copy")
     #expect(presets.activeID == copy)
     #expect(presets.look.name == "Cinema Copy")
     #expect(presets.look.details == Preset.cinema.details)
-    #expect(presets.copy(Preset.cinema.id).flatMap(presets.preset)?.name == "Cinema Copy 2")
+    presets.apply(Preset.cinema.id)
+    #expect(presets.preset(presets.saveAsNew(named: "cinema copy"))?.name == "cinema copy 2")
 
     presets.rename(copy, to: "Zen")
     #expect(presets.preset(copy)?.name == "Zen 2", "names stay unique")

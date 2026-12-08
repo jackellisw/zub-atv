@@ -18,7 +18,7 @@ public struct Preset: Identifiable, Hashable, Sendable {
     public var showsTitles = true
     public var details = DetailsStyle.backdrop
     public var accent = Accent.magenta
-    public var background = BackgroundStyle.solid
+    public var background = BackgroundMode.solid
 
     public init(id: PresetID, name: String) {
         self.id = id
@@ -163,7 +163,7 @@ public enum Accent: String, Codable, Sendable, CaseIterable {
     case magenta, blue, teal, green, amber, orange, red, white
 }
 
-public enum BackgroundStyle: String, Codable, Sendable, CaseIterable {
+public enum BackgroundMode: String, Codable, Sendable, CaseIterable {
     case solid
     case accentGradient
     /// Home shows the focused item's backdrop, blurred. Other screens stay solid.
