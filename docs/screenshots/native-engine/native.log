@@ -1,0 +1,61 @@
+## Plain MP4, -ZenEngine native
+01:16:22.771 [ZenPlayer:debug] debug play item Plain MP4 (1c9b80ac2a103ae191895af3b948db6d) from 0.000000 s
+01:16:22.771 [ZenPlayer:debug] engine created in 0 ms
+01:16:22.779 [ZenPlayer:player] tracks for Plain MP4: audio 1 (source) subtitle off (source)
+01:16:22.794 [ZenPlayer:engine] Plain MP4 plays through native (forced, file) from 0.000000 s
+01:16:23.010 [ZenPlayer:native] ready to play 216 ms after load
+01:16:23.027 [ZenPlayer:display] Match Content is off, display mode left alone
+01:16:23.028 [ZenPlayer:native] first frame 234 ms after load
+01:16:23.028 [ZenPlayer:native] decoding h264 sdr with aac
+01:16:23.045 [ZenPlayer:player] reported started 0.0 s for server item 1c9b80ac2a103ae191895af3b948db6d
+01:16:26.096 [ZenPlayer:debug] debug seek to 40.000000
+01:16:26.185 [ZenPlayer:native] seek done in 88 ms
+01:16:26.206 [ZenPlayer:debug] debug script done
+01:16:27.965 [ZenPlayer:debug] stats state=playing t=41.70 cached=0.0-60.0 aid=1 sid=-1 engine=native 1920x1080 h264 hwdec=avfoundation fps=24.113 drop=4/0 vbr=2.78Mb/s audio=aac abr=- net=0.0MB/s buffer=19.4s color=- range=sdr startup=234ms seek=88ms
+
+## HDR Demo, -ZenEngine native
+01:15:42.960 [ZenPlayer:debug] debug play item HDR Demo (253464972b1e4d28042ddc471cb9e140) from 0.000000 s
+01:15:42.960 [ZenPlayer:debug] engine created in 0 ms
+01:15:42.982 [ZenPlayer:player] tracks for HDR Demo: audio 1 (source) subtitle off (source)
+01:15:42.994 [ZenPlayer:engine] HDR Demo plays through native (forced, HLS remux) from 0.000000 s
+01:15:43.362 [ZenPlayer:native] ready to play 369 ms after load
+01:15:43.366 [ZenPlayer:display] Match Content is off, display mode left alone
+01:15:43.366 [ZenPlayer:native] first frame 373 ms after load
+01:15:43.373 [ZenPlayer:native] decoding hevc hdr10 with eac3
+01:15:43.506 [ZenPlayer:player] reported started 0.0 s for server item 253464972b1e4d28042ddc471cb9e140
+01:15:46.395 [ZenPlayer:debug] debug seek to 30.000000
+01:15:46.566 [ZenPlayer:native] seek done in 170 ms
+01:15:46.567 [ZenPlayer:debug] debug script done
+01:15:49.130 [ZenPlayer:debug] stats state=playing t=32.50 cached=0.0-60.0 aid=1 sid=-1 engine=native 3840x2160 hevc hwdec=avfoundation fps=24.307 drop=0/0 vbr=10.25Mb/s audio=eac3 abr=- net=0.0MB/s buffer=28.5s color=bt.2020/pq range=hdr10 startup=373ms seek=170ms
+
+## Dolby Vision Demo (8.1, zen-jellyfin-dv), -ZenEngine native
+01:16:30.541 [ZenPlayer:debug] debug play item Dolby Vision Demo (2186bf2134296e97aa9b472a8dc2417b) from 0.000000 s
+01:16:30.541 [ZenPlayer:debug] engine created in 0 ms
+01:16:30.553 [ZenPlayer:player] tracks for Dolby Vision Demo: audio 1 (source) subtitle off (source)
+01:16:30.570 [ZenPlayer:engine] Dolby Vision Demo plays through native (forced, HLS remux) from 0.000000 s
+01:16:30.897 [ZenPlayer:native] ready to play 326 ms after load
+01:16:30.902 [ZenPlayer:display] Match Content is off, display mode left alone
+01:16:30.903 [ZenPlayer:native] first frame 332 ms after load
+01:16:30.916 [ZenPlayer:native] decoding hevc dolbyVision(profile: 8, compatibleWith: Optional(ZenCore.DynamicRange.Fallback.hdr10)) with eac3
+01:16:30.939 [ZenPlayer:debug] debug script done
+01:16:31.124 [ZenPlayer:player] reported started 0.0 s for server item 2186bf2134296e97aa9b472a8dc2417b
+01:16:33.655 [ZenPlayer:debug] stats state=playing t=2.60 cached=0.0-30.0 aid=1 sid=-1 engine=native 3840x2160 hevc hwdec=avfoundation fps=25.152 drop=0/0 vbr=10.31Mb/s audio=eac3 abr=- net=0.0MB/s buffer=28.4s color=bt.2020/pq range=dolbyVision(profile: 8, compatibleWith: Optional(ZenCore.DynamicRange.Fallback.hdr10)) startup=332ms seek=-
+
+## Dolby Vision P5 Demo (zen-jellyfin-dv), -ZenEngine native
+01:17:24.912 [ZenPlayer:debug] debug play item Dolby Vision P5 Demo (ea4707e0b492d6de7e8fade3e5a682c0) from 0.000000 s
+01:17:24.912 [ZenPlayer:debug] engine created in 0 ms
+01:17:24.924 [ZenPlayer:player] tracks for Dolby Vision P5 Demo: audio 1 (source) subtitle off (source)
+01:17:24.936 [ZenPlayer:engine] Dolby Vision P5 Demo plays through native (forced, HLS remux) from 0.000000 s
+01:17:25.170 [ZenPlayer:native] native playback failed: Cannot Decode; AVFoundationErrorDomain -11833; CoreMediaErrorDomain -12906
+01:17:25.245 [ZenPlayer:engine] native engine gave up on Dolby Vision P5 Demo: Cannot Decode; AVFoundationErrorDomain -11833; CoreMediaErrorDomain -12906; mpv takes over at 0.000000 s
+01:17:25.255 [ZenPlayer:engine] Dolby Vision P5 Demo plays through mpv (fallback: Cannot Decode; AVFoundationErrorDomain -11833; CoreMediaErrorDomain -12906) from 0.000000 s
+01:17:26.117 [ZenPlayer:mpv] file loaded 862 ms after load
+01:17:26.166 [ZenPlayer:mpv] video configured 911 ms after load
+01:17:26.696 [ZenPlayer:mpv] video configured 1441 ms after load
+01:17:26.696 [ZenPlayer:mpv] first frame 1441 ms after load
+01:17:26.698 [ZenPlayer:debug] debug script done
+01:17:26.701 [ZenPlayer:display] Match Content is off, display mode left alone
+01:17:26.701 [ZenPlayer:display] Match Content is off, display mode left alone
+01:17:26.726 [ZenPlayer:player] reported started 0.0 s for server item ea4707e0b492d6de7e8fade3e5a682c0
+01:17:29.029 [ZenPlayer:debug] stats state=playing t=2.33 cached=0.0-30.0 aid=1 sid=-1 engine=mpv 3840x2160 hevc hwdec=videotoolbox fps=24.000 drop=0/0 vbr=2.17Mb/s audio=eac3 abr=0.38Mb/s net=3.0MB/s buffer=24.2s color=bt.2020/pq range=dolbyVision(profile: 5, compatibleWith: nil) startup=1441ms seek=-
+

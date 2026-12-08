@@ -6,7 +6,8 @@
 #   scripts/player-smoke.sh <out-dir> <path under scripts/test-server/media> [launch args...]
 #   scripts/player-smoke.sh <out-dir> item:<movie or episode name> [launch args...]
 #
-# An item signs in to the test server with the credentials in scripts/test-server/.env,
+# An item signs in to the test server with the credentials in scripts/test-server/.env (ZEN_ENV
+# names another, such as scripts/test-server/dv-state/.env for the Dolby Vision server),
 # passed to the app as SIMCTL_CHILD_ environment variables.
 #
 # <out-dir>/engine.log  the ZenPlayer log: load milestones, seek times, a stats line a second
@@ -45,7 +46,7 @@ trap 'kill $server $logger 2>/dev/null; xcrun simctl terminate "$sim" "$bundle" 
 if [[ $file == item:* ]]; then
   while IFS='=' read -r key value; do
     [[ $key == JELLYFIN_* ]] && export "SIMCTL_CHILD_$key=$value"
-  done <scripts/test-server/.env
+  done <"${ZEN_ENV:-scripts/test-server/.env}"
   xcrun simctl launch "$sim" "$bundle" -ZenPlayItem "${file#item:}" "$@"
 else
   python3 -I scripts/serve-media.py "$media" "$port" & server=$!

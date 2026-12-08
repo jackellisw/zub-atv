@@ -25,6 +25,13 @@ enum CopyOnlyMaster {
         return out.joined(separator: "\n")
     }
 
+    /// The media playlist of the first variant in a trimmed master.
+    static func firstVariant(_ trimmed: String) -> URL? {
+        let lines = trimmed.components(separatedBy: "\n")
+        guard let info = lines.firstIndex(where: { $0.hasPrefix("#EXT-X-STREAM-INF") }), info + 1 < lines.count else { return nil }
+        return URL(string: lines[info + 1])
+    }
+
     private static func absolute(_ uri: String, base: URL) -> String {
         guard !uri.isEmpty, let url = URL(string: uri, relativeTo: base) else { return uri }
         return url.absoluteString

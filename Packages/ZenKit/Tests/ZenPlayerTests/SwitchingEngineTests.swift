@@ -141,6 +141,7 @@ private final class Harness {
     let h = Harness()
     await h.play(dolbyVision, audio: 1, subtitle: 3)
     h.native?.state = .failed(.playbackFailed("HTTP 500"))
+    #expect(h.engine.state == .loading, "the screen never sees a failure mpv is about to replace")
     await h.settle { $0.mpv != nil }
     #expect(h.mpv?.loads.map(\.url.absoluteString) == ["http://server/file.mkv"])
     #expect(h.mpv?.loads.first?.start == 15, "from the start position")

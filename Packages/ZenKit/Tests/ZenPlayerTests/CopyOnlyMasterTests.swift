@@ -27,6 +27,13 @@ private let base = URL(string: "http://tv.local:8096/Videos/ea47/master.m3u8?Med
     #expect(lines.contains("http://tv.local:8096/Videos/ea47/main.m3u8?MediaSourceId=ea47&ApiKey=k&VideoCodec=hevc&AudioCodec=copy&AllowVideoStreamCopy=true"))
 }
 
+@Test func theFirstVariantIsTheCopy() {
+    let trimmed = CopyOnlyMaster.trim(profile5Master, base: base)
+    #expect(CopyOnlyMaster.firstVariant(trimmed)?.absoluteString
+        == "http://tv.local:8096/Videos/ea47/main.m3u8?MediaSourceId=ea47&ApiKey=k&VideoCodec=hevc&AudioCodec=copy&AllowVideoStreamCopy=true")
+    #expect(CopyOnlyMaster.firstVariant("#EXTM3U\n") == nil)
+}
+
 @Test func renditionURIsBecomeAbsolute() {
     let trimmed = CopyOnlyMaster.trim(profile5Master, base: base)
     #expect(trimmed.contains(#"URI="http://tv.local:8096/Videos/ea47/ea47/Subtitles/2/subtitles.m3u8?SegmentLength=30&ApiKey=k""#))

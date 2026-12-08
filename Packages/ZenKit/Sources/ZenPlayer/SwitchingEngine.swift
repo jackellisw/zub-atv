@@ -60,7 +60,12 @@ public final class SwitchingEngine: PlayerEngine {
 
     // MARK: PlayerEngine
 
-    public var state: PlayerState { choosing ? .loading : active?.engine.state ?? .idle }
+    public var state: PlayerState {
+        guard !choosing, let active else { return choosing ? .loading : .idle }
+        // A native failure is never the end: mpv takes the source over on the watchdog's next look.
+        if active.kind == .native, case .failed = active.engine.state { return .loading }
+        return active.engine.state
+    }
     public var currentTime: TimeInterval { choosing ? source?.startPosition ?? 0 : active?.engine.currentTime ?? 0 }
     public var duration: TimeInterval? { choosing ? source?.runtime : active?.engine.duration ?? source?.runtime }
     public var bufferedRange: ClosedRange<TimeInterval>? { choosing ? nil : active?.engine.bufferedRange }
@@ -239,5 +244,21 @@ public final class SwitchingEngine: PlayerEngine {
         }
     }
 }
+
+#if os(tvOS)
+import AVFoundation
+
+extension SwitchingEngine {
+    /// AVPlayer for the Dolby Vision it can show, mpv for everything else. `forced` is a debug flag.
+    public convenience init(forced: EngineKind? = nil) {
+        self.init(forced: forced, hdrEligible: { AVPlayer.eligibleForHDRPlayback }) { kind in
+            switch kind {
+            case .mpv: MPVEngine()
+            case .native: AVEngine(forced: forced == .native)
+            }
+        }
+    }
+}
+#endif
 
 private let log = Logger(subsystem: "ZenPlayer", category: "engine")

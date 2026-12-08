@@ -7,12 +7,12 @@ import ZenPlayer
 /// viewer exits or the last source ends, with where playback stopped.
 struct PlayerScreen: UIViewControllerRepresentable {
     /// Runs once, in `makeUIViewController`: SwiftUI rebuilds this struct on every parent
-    /// update, and each engine is a whole mpv instance.
+    /// update, and each engine holds a whole mpv instance or AVPlayer.
     private let makeController: @MainActor () -> PlayerController
     private let onDismiss: (PlaybackEnd) -> Void
 
     init(session: PlaybackSession, onDismiss: @escaping (PlaybackEnd) -> Void) {
-        makeController = { PlayerController(session: session, engine: MPVEngine(), preferences: TrackPreferencesStore()) }
+        makeController = { PlayerController(session: session, engine: SwitchingEngine(), preferences: TrackPreferencesStore()) }
         self.onDismiss = onDismiss
     }
 

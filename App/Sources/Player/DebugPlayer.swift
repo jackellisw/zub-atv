@@ -13,10 +13,13 @@ import ZenPlayer
 ///                                     Progress is reported to it and an episode moves on to the next.
 ///     -ZenPlayStart <seconds>         start position, instead of the server's resume point
 ///     -ZenFakeSegments YES            an intro at 5–20 s and an outro over the last 20 s, on every source
+///     -ZenShowStats YES               the stats overlay from the start
 ///     -ZenPlaySubtitle <index>        subtitle stream index to show, instead of the remembered choice
 ///     -ZenPlayExternalSubtitle <url>  a sidecar subtitle for -ZenPlayURL, listed as stream index 100
 ///     -ZenPlayAudio <index|off>       audio stream index to play
 ///     -ZenPlaySeeks <s,s,...>         absolute seeks, each 3 s after the previous one lands
+///     -ZenEngine <native|mpv>         play through this engine whatever the engine rule picks. Native
+///                                     needs a server item or a -ZenPlayURL MP4 or MOV, played as the file.
 @MainActor
 final class DebugPlayer {
     private enum Target {
@@ -28,6 +31,7 @@ final class DebugPlayer {
     private let defaults: UserDefaults
     private let environment: [String: String]
     private let fakeSegments: Bool
+    private let engine: EngineKind?
 
     init?(arguments defaults: UserDefaults = .standard, environment: [String: String] = ProcessInfo.processInfo.environment) {
         if let url = defaults.string(forKey: "ZenPlayURL").flatMap(URL.init(string:)) {
@@ -40,14 +44,17 @@ final class DebugPlayer {
         self.defaults = defaults
         self.environment = environment
         fakeSegments = defaults.bool(forKey: "ZenFakeSegments")
+        engine = defaults.string(forKey: "ZenEngine").flatMap(EngineKind.init(rawValue:))
     }
 
     func makeController() async throws -> PlayerController {
         let session = try await session()
         let created = ContinuousClock.now
-        let engine = MPVEngine()
+        let engine = SwitchingEngine(forced: engine)
         log.notice("engine created in \(created.duration(to: .now) / .milliseconds(1), format: .fixed(precision: 0), privacy: .public) ms")
-        return PlayerController(session: session, engine: engine, preferences: TrackPreferencesStore())
+        let controller = PlayerController(session: session, engine: engine, preferences: TrackPreferencesStore())
+        if defaults.bool(forKey: "ZenShowStats") { controller.toggleStats() }
+        return controller
     }
 
     private func session() async throws -> PlaybackSession {
@@ -58,9 +65,11 @@ final class DebugPlayer {
             let sidecar = defaults.string(forKey: "ZenPlayExternalSubtitle").flatMap(URL.init(string:)).map {
                 SubtitleTrack(index: 100, title: "Sidecar", codec: $0.pathExtension, externalURL: $0)
             }
+            let file = ["mp4", "m4v", "mov", "m3u8"].contains(url.pathExtension.lowercased())
             let source = PlaybackSource(
                 url: url, origin: .addon(addonID: "debug", contentID: url.absoluteString), title: url.lastPathComponent,
-                subtitles: sidecar.map { [$0] } ?? [], startPosition: start ?? 0
+                subtitles: sidecar.map { [$0] } ?? [], startPosition: start ?? 0,
+                native: file ? NativeSource(delivery: .file, variants: [.init(audioIndex: nil, url: url)]) : nil
             )
             return PlaybackSession(source: fake(source), reporter: PlaybackRouter(server: nil, addonProgress: progress))
         case .item(let name):
