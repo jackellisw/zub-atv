@@ -110,3 +110,78 @@ final class FrameMonitor: NSObject {
         }
     }
 }
+
+/// Times how long a person waits for artwork, for scripts/perf-artwork.sh. Off unless the
+/// app is launched with `-artwork-log`. Logs, once a grid stops scrolling, how long after
+/// the last scroll every visible cell showed its image, and, for a details page, how long
+/// after it appeared its backdrop and logo showed.
+@MainActor
+final class ArtworkClock: NSObject {
+    static let shared: ArtworkClock? = CommandLine.arguments.contains("-artwork-log") ? ArtworkClock() : nil
+
+    private static let log = Logger(subsystem: "io.github.jackellisw.zenmedia", category: "artwork")
+    private var lastScroll: CFTimeInterval = 0
+    private var lastImage: CFTimeInterval = 0
+    private var settle: DispatchWorkItem?
+    private var scrolling = false
+    private var poll: CADisplayLink?
+    private var missing: () -> Int = { 0 }
+    private var missingAtStop = 0
+    private var detailsOpened: CFTimeInterval = 0
+
+    /// A grid scrolled; `missing` counts its visible cells still without their image.
+    func scrolled(missing: @escaping () -> Int) {
+        if poll != nil { report(complete: false) }
+        if !scrolling { Self.log.notice("grid-scroll-began") }
+        scrolling = true
+        lastScroll = CACurrentMediaTime()
+        self.missing = missing
+        settle?.cancel()
+        let stopped = DispatchWorkItem { [weak self] in self?.stopped() }
+        settle = stopped
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: stopped)
+    }
+
+    private func stopped() {
+        scrolling = false
+        missingAtStop = missing()
+        Self.log.notice("grid-scroll-stopped missing \(self.missingAtStop, privacy: .public)")
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        poll = link
+        tick()
+    }
+
+    @objc private func tick() {
+        if missing() == 0 { report(complete: true) }
+    }
+
+    /// A grid cell drew an image that had to load.
+    func cellShowedImage() {
+        lastImage = CACurrentMediaTime()
+    }
+
+    /// Complete: from the last scroll to the last image, zero when every image was there first.
+    private func report(complete: Bool) {
+        poll?.invalidate()
+        poll = nil
+        let end = complete ? lastImage : CACurrentMediaTime()
+        let ms = max(0, end - lastScroll) * 1000
+        Self.log.notice("""
+            grid-artwork \(complete ? "complete" : "abandoned", privacy: .public) \
+            \(ms, format: .fixed(precision: 0), privacy: .public) ms after scroll \
+            missing-at-stop \(self.missingAtStop, privacy: .public) missing \(self.missing(), privacy: .public)
+            """)
+    }
+
+    func detailsAppeared() {
+        detailsOpened = CACurrentMediaTime()
+        Self.log.notice("details-opened")
+    }
+
+    /// The details page's `role` image ("backdrop", "logo") is on screen.
+    func detailsShown(_ role: String) {
+        let ms = (CACurrentMediaTime() - detailsOpened) * 1000
+        Self.log.notice("details-artwork \(role, privacy: .public) \(ms, format: .fixed(precision: 0), privacy: .public) ms after open")
+    }
+}

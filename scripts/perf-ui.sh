@@ -39,7 +39,7 @@ xcrun simctl uninstall "$UDID" "$BUNDLE"
 START=$(date "+%Y-%m-%d %H:%M:%S")
 status=0
 xcodebuild "${BUILD[@]}" -resultBundlePath "$OUT/result.xcresult" test-without-building \
-  -only-testing:ZenMediaUITests/PerfUITests >"$OUT/xcodebuild.log" 2>&1 || status=$?
+  -only-testing:ZenMediaUITests/PerfUITests/testSyncThenGridScroll >"$OUT/xcodebuild.log" 2>&1 || status=$?
 grep -E "^Test Case|error:" "$OUT/xcodebuild.log" || true
 
 LAUNCH_START=$(date "+%Y-%m-%d %H:%M:%S")

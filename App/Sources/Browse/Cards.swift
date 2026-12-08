@@ -10,6 +10,10 @@ struct ArtworkView: View {
     /// Pixels wide to decode at.
     let pixelWidth: Int
     var contentMode = ContentMode.fill
+    /// What VoiceOver reads for the image; without one, the image is decorative.
+    var label: String?
+    /// Runs once the image is on screen.
+    var shown: () -> Void = {}
 
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
@@ -24,7 +28,7 @@ struct ArtworkView: View {
         let image = loaded?.ref == ref ? loaded?.image : ref.flatMap { session.artwork.cachedImage($0, width: pixelWidth) }
         ZStack {
             if let image {
-                Image(decorative: image, scale: 1)
+                (label.map { Image(image, scale: 1, label: Text($0)) } ?? Image(decorative: image, scale: 1))
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
             } else if contentMode == .fill {
@@ -32,10 +36,11 @@ struct ArtworkView: View {
             }
         }
         .task(id: ref) {
-            guard let ref, session.artwork.cachedImage(ref, width: pixelWidth) == nil,
-                  let image = try? await session.artwork.image(ref, width: pixelWidth)
-            else { return }
+            guard let ref else { return }
+            if session.artwork.cachedImage(ref, width: pixelWidth) != nil { return shown() }
+            guard let image = try? await session.artwork.image(ref, width: pixelWidth) else { return }
             loaded = Loaded(ref: ref, image: image)
+            shown()
         }
     }
 }
