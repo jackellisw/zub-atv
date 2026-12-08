@@ -190,6 +190,28 @@ func videoRangeTypeMapsToDynamicRange(type: String, profile: Int?, transfer: Str
     #expect(!track.isDefault)
 }
 
+@Test func embeddedStreamsKeepTheirFileIndexWhenSidecarsArePresent() throws {
+    // Jellyfin 12.4 for an episode with two sidecar SRTs: the sidecars take 0 and 1 and the
+    // file's video and audio (0 and 1 in the file) are listed as 2 and 3.
+    let info: PlaybackInfoResponseDTO = try json("""
+    {"MediaSources":[{"Id":"src","DefaultAudioStreamIndex":3,"DefaultSubtitleStreamIndex":0,"MediaStreams":[
+      {"Index":0,"Type":"Subtitle","Codec":"subrip","Language":"eng","IsExternal":true,"DisplayTitle":"English - SUBRIP - External"},
+      {"Index":1,"Type":"Subtitle","Codec":"subrip","Language":"fra","IsExternal":true,"DisplayTitle":"French - SUBRIP - External"},
+      {"Index":2,"Type":"Video","Codec":"h264","IsExternal":false},
+      {"Index":3,"Type":"Audio","Codec":"aac","Language":"eng","Channels":2,"IsExternal":false,"DisplayTitle":"English - AAC - Stereo"}]}],
+     "PlaySessionId":"ps"}
+    """)
+    let source = try connection.playbackSource(item: try json(#"{"Id":"item","Name":"E","Type":"Episode"}"#), info: info, segments: [])
+    #expect(source.audio.map(\.index) == [1], "mpv selects the file's audio stream 1")
+    #expect(source.audio.map(\.isDefault) == [true])
+    #expect(source.audio.map(\.title) == [nil], "no title of its own")
+    #expect(source.subtitles.map(\.index) == [2, 3], "sidecars come after the file's streams")
+    #expect(source.subtitles.map(\.isDefault) == [true, false])
+    #expect(source.subtitles.map { $0.externalURL?.path() } == [
+        "/Videos/item/src/Subtitles/0/0/Stream.srt", "/Videos/item/src/Subtitles/1/0/Stream.srt",
+    ], "the server's own numbering in its subtitle URLs")
+}
+
 @Test func noMediaSourceIsAnError() throws {
     let info = PlaybackInfoResponseDTO(MediaSources: [], PlaySessionId: nil, ErrorCode: "NoCompatibleStream")
     #expect(throws: JellyfinError.noDirectPlaySource("NoCompatibleStream")) {
