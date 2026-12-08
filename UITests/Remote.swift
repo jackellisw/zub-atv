@@ -71,6 +71,30 @@ extension XCTestCase {
         select(app.buttons["signIn.submit"], in: app)
     }
 
+    /// The player is up and playing `title`: Select shows its transport bar.
+    func expectPlayer(playing title: String?, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let transport = app.descendants(matching: .any)["player.transport"]
+        for _ in 0..<6 {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            if transport.exists { break }
+            remote.press(.select)
+        }
+        XCTAssert(transport.waitForExistence(timeout: 5), "the player never showed its transport bar", file: file, line: line)
+        if let title {
+            let shown = app.descendants(matching: .any)["player.title"].label
+            XCTAssert(shown.contains(title), "expected the player on \(title), got \(shown)", file: file, line: line)
+        }
+    }
+
+    /// Menu until the player has closed and the details page has focus again.
+    func leavePlayer(returningTo play: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<4 where !play.hasFocus {
+            remote.press(.menu)
+            _ = waitUntil(play.hasFocus, timeout: 3)
+        }
+        XCTAssert(play.hasFocus, "the player did not close back to the details page", file: file, line: line)
+    }
+
     /// A full-screen screenshot kept in the result bundle; scripts/ui-test.sh exports it.
     func snapshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -89,9 +113,11 @@ extension XCTestCase {
     }
 }
 
-/// A local Jellyfin from scripts/test-server. The run scripts pass its .env as
-/// TEST_RUNNER_ variables, which reach the test process without that prefix.
+/// A local Jellyfin or Emby from scripts/test-server. The run scripts pass its .env files
+/// as TEST_RUNNER_ variables, which reach the test process without that prefix.
 struct TestServer: Sendable {
+    enum Kind { case jellyfin, emby }
+    let kind: Kind
     let url: String
     let user: String
     let password: String
@@ -99,15 +125,16 @@ struct TestServer: Sendable {
     let token: String?
 
     /// The main test server (scripts/test-server/up.sh).
-    static var main: TestServer? { load(prefix: "") }
+    static var main: TestServer? { load(.jellyfin, prefix: "JELLYFIN_") }
     /// The 425-movie server (scripts/test-server/bulk-up.sh).
-    static var bulk: TestServer? { load(prefix: "BULK_") }
+    static var bulk: TestServer? { load(.jellyfin, prefix: "BULK_JELLYFIN_") }
+    /// The Emby server (scripts/test-server/emby-up.sh).
+    static var emby: TestServer? { load(.emby, prefix: "EMBY_") }
 
-    private static func load(prefix: String) -> TestServer? {
+    private static func load(_ kind: Kind, prefix: String) -> TestServer? {
         let env = ProcessInfo.processInfo.environment
-        guard let url = env[prefix + "JELLYFIN_URL"], let user = env[prefix + "JELLYFIN_USER"],
-              let password = env[prefix + "JELLYFIN_PASSWORD"] else { return nil }
-        return TestServer(url: url, user: user, password: password, userID: env[prefix + "JELLYFIN_USER_ID"], token: env[prefix + "JELLYFIN_TOKEN"])
+        guard let url = env[prefix + "URL"], let user = env[prefix + "USER"], let password = env[prefix + "PASSWORD"] else { return nil }
+        return TestServer(kind: kind, url: url, user: user, password: password, userID: env[prefix + "USER_ID"], token: env[prefix + "TOKEN"])
     }
 
     /// Approves a Quick Connect code as the signed-in admin, as the Jellyfin web app would.
@@ -117,16 +144,25 @@ struct TestServer: Sendable {
 
     /// Puts back the watched state a test changed by playing: unplayed, no resume point.
     func markUnplayed(named names: [String]) async throws {
-        let userID = try XCTUnwrap(userID, "the server's .env has no JELLYFIN_USER_ID")
+        let userID = try XCTUnwrap(userID, "the server's .env has no user id")
         let data = try await send("GET", "/Items?userId=\(userID)&recursive=true&includeItemTypes=Movie,Episode")
         let items = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["Items"] as? [[String: Any]] ?? []
         for case let id as String in items.filter({ names.contains($0["Name"] as? String ?? "") }).map({ $0["Id"] }) {
-            _ = try await send("DELETE", "/UserPlayedItems/\(id)?userId=\(userID)")
+            let path = switch kind {
+            case .jellyfin: "/UserPlayedItems/\(id)?userId=\(userID)"
+            case .emby: "/Users/\(userID)/PlayedItems/\(id)"
+            }
+            _ = try await send("DELETE", path)
         }
     }
 
+    /// The sessions the server lists now, as its `/Sessions` JSON.
+    func sessions() async throws -> [[String: Any]] {
+        try JSONSerialization.jsonObject(with: await send("GET", "/Sessions")) as? [[String: Any]] ?? []
+    }
+
     private func send(_ method: String, _ path: String) async throws -> Data {
-        let token = try XCTUnwrap(token, "the server's .env has no JELLYFIN_TOKEN")
+        let token = try XCTUnwrap(token, "the server's .env has no token")
         var request = URLRequest(url: URL(string: url + path)!)
         request.httpMethod = method
         request.setValue(

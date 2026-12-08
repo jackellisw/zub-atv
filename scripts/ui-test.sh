@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the UI tests on their own tvOS simulator against the local Jellyfin test
-# server, then exports the screenshots they take to build/ui-tests/screenshots/.
+# server (and Emby, when .env.emby exists), then exports the screenshots they take
+# to build/ui-tests/screenshots/.
 #   scripts/ui-test.sh                                  # every UI test; PerfUITests skips (see scripts/perf-ui.sh)
 #   scripts/ui-test.sh -only-testing:ZenMediaUITests/BrowseUITests/testQuickConnectSignIn
 # Slow (minutes), so check.sh does not run it.
@@ -13,9 +14,12 @@ OUT=build/ui-tests
 [[ -f "$ENV_FILE" ]] || { echo "no $ENV_FILE; run scripts/test-server/up.sh" >&2; exit 1; }
 
 # xcodebuild hands TEST_RUNNER_<name> to the test process as <name>.
-while IFS='=' read -r key value; do
-  [[ -n "$key" ]] && export "TEST_RUNNER_$key=$value"
-done <"$ENV_FILE"
+for file in "$ENV_FILE" scripts/test-server/.env.emby; do
+  [[ -f "$file" ]] || continue
+  while IFS='=' read -r key value; do
+    [[ -n "$key" ]] && export "TEST_RUNNER_$key=$value"
+  done <"$file"
+done
 
 UDID=$(xcrun simctl list devices available -j |
   python3 -c "import json,sys; print(next((d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name']=='$SIM_NAME'), ''))")

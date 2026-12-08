@@ -39,9 +39,9 @@ final class BrowseUITests: XCTestCase {
         let server = server!
         addTeardownBlock { try await server.markUnplayed(named: ["Test Pattern", "Second Light"]) }
         remote.press(.select)
-        expectPlayer(playing: "Test Pattern")
+        expectPlayer(playing: "Test Pattern", in: app)
         snapshot("player")
-        leavePlayer(returningTo: play)
+        leavePlayer(returningTo: play, in: app)
         remote.press(.menu)
 
         // A show's details page: Play picks the next episode to watch.
@@ -57,8 +57,8 @@ final class BrowseUITests: XCTestCase {
         // The server is seeded with S1 E1 watched, so Play starts S1 E2.
         let next = play.label.contains("S1 E2") ? "Second Light" : nil
         select(play, in: app)
-        expectPlayer(playing: next)
-        leavePlayer(returningTo: play)
+        expectPlayer(playing: next, in: app)
+        leavePlayer(returningTo: play, in: app)
     }
 
     func testQuickConnectSignIn() async throws {
@@ -78,30 +78,6 @@ final class BrowseUITests: XCTestCase {
     }
 
     // MARK: Steps
-
-    /// The player is up and playing `title`: Select shows its transport bar.
-    private func expectPlayer(playing title: String?, file: StaticString = #filePath, line: UInt = #line) {
-        let transport = app.descendants(matching: .any)["player.transport"]
-        for _ in 0..<6 {
-            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-            if transport.exists { break }
-            remote.press(.select)
-        }
-        XCTAssert(transport.waitForExistence(timeout: 5), "the player never showed its transport bar", file: file, line: line)
-        if let title {
-            let shown = app.descendants(matching: .any)["player.title"].label
-            XCTAssert(shown.contains(title), "expected the player on \(title), got \(shown)", file: file, line: line)
-        }
-    }
-
-    /// Menu until the player has closed and the details page has focus again.
-    private func leavePlayer(returningTo play: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        for _ in 0..<4 where !play.hasFocus {
-            remote.press(.menu)
-            _ = waitUntil(play.hasFocus, timeout: 3)
-        }
-        XCTAssert(play.hasFocus, "the player did not close back to the details page", file: file, line: line)
-    }
 
     /// Lets artwork fade in and focus animations end before a screenshot.
     private func settle() {
