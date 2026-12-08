@@ -46,7 +46,7 @@ private func decode(_ json: String) throws -> Preset {
     let data = try JSONEncoder().encode(preset)
     let decoded = try JSONDecoder().decode(Preset.self, from: data)
     #expect(decoded == preset)
-    #expect(String(decoding: data, as: UTF8.self).contains(#""v":1"#))
+    #expect(String(decoding: data, as: UTF8.self).contains(#""v":2"#))
 }
 
 @Test func presetWithoutAnIDDoesNotDecode() {
@@ -85,26 +85,26 @@ private let standard: [HomeRowID] = HomeRowID.fixed + [.library("movies"), .libr
 
 @Test func hiddenRowsDropOutAndPlacedRowsLead() {
     let layout = HomeLayout(order: [.library("shows"), .nextUp], hidden: [.continueWatching])
-    #expect(layout.visible(standard) == [.library("shows"), .nextUp, .recentlyAdded, .library("movies")])
+    #expect(layout.visible(standard) == [.library("shows"), .nextUp, .hero, .recentlyAdded, .library("movies")])
 }
 
 @Test func rowsThatAreNotAvailableAreSkippedAndNewOnesFollow() {
-    let layout = HomeLayout(order: [.library("gone"), .library("movies"), .recentlyAdded, .continueWatching, .nextUp])
+    let layout = HomeLayout(order: [.library("gone"), .library("movies"), .hero, .recentlyAdded, .continueWatching, .nextUp])
     let available = HomeRowID.fixed + [.library("movies"), .library("new")]
-    #expect(layout.visible(available) == [.library("movies"), .recentlyAdded, .continueWatching, .nextUp, .library("new")])
+    #expect(layout.visible(available) == [.library("movies"), .hero, .recentlyAdded, .continueWatching, .nextUp, .library("new")])
 }
 
 @Test func movingARowToTheTop() {
     var layout = HomeLayout()
     for _ in 0..<10 { layout.move(.library("movies"), by: -1, among: standard) }
-    #expect(layout.visible(standard) == [.library("movies"), .continueWatching, .nextUp, .recentlyAdded, .library("shows")])
+    #expect(layout.visible(standard) == [.library("movies"), .hero, .continueWatching, .nextUp, .recentlyAdded, .library("shows")])
     layout.move(.library("movies"), by: 1, among: standard)
-    #expect(layout.visible(standard).prefix(2) == [.continueWatching, .library("movies")])
+    #expect(layout.visible(standard).prefix(2) == [.hero, .library("movies")])
 }
 
 @Test func movingKeepsAnUnavailableRowsPlace() {
     var layout = HomeLayout(order: [.library("offline")])
-    layout.move(.nextUp, by: -1, among: standard)
+    layout.move(.nextUp, by: -2, among: standard)
     #expect(layout.order.last == .library("offline"))
     #expect(layout.visible(standard + [.library("offline")]).first == .nextUp)
 }
@@ -116,6 +116,30 @@ private let standard: [HomeRowID] = HomeRowID.fixed + [.library("movies"), .libr
     #expect(layout.ordered(standard).contains(.nextUp), "a hidden row keeps its place for the editor")
     layout.setHidden(.nextUp, false)
     #expect(layout.visible(standard) == standard)
+}
+
+@Test func aNewLayoutLeadsWithTheHero() {
+    #expect(HomeLayout().visible(standard).first == .hero)
+}
+
+@Test func aPresetSavedBeforeTheHeroGetsItFirst() throws {
+    let preset = try decode(#"{"v": 1, "id": "p1", "name": "Old", "home": {"order": ["library:movies", "nextUp"], "hidden": ["nextUp"]}}"#)
+    #expect(preset.home.visible(standard) == [.hero, .library("movies"), .continueWatching, .recentlyAdded, .library("shows")])
+    // Written before presets carried a version at all.
+    let unversioned = try decode(#"{"id": "p2", "home": {"order": ["recentlyAdded"]}}"#)
+    #expect(unversioned.home.visible(standard).prefix(2) == [.hero, .recentlyAdded])
+}
+
+@Test func aPresetThatPlacedTheHeroKeepsItWhereItWas() throws {
+    var preset = Preset(id: "p1", name: "Mine")
+    preset.home.move(.hero, by: 2, among: standard)
+    preset.home.setHidden(.hero, true)
+    let decoded = try JSONDecoder().decode(Preset.self, from: JSONEncoder().encode(preset))
+    #expect(decoded.home.ordered(standard).prefix(3) == [.continueWatching, .nextUp, .hero])
+    #expect(!decoded.home.visible(standard).contains(.hero))
+    // A newer preset that left the banner unplaced is not touched.
+    let newer = try decode(#"{"v": 2, "id": "p2", "home": {"order": ["nextUp"]}}"#)
+    #expect(newer.home.order == [.nextUp])
 }
 
 @Test func rowIDsReadBackFromTheirRawValues() {

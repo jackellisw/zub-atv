@@ -8,7 +8,8 @@ public struct PresetID: StringID { public let rawValue: String; public init(rawV
 /// still opens: a missing or unrecognised field takes its default.
 public struct Preset: Identifiable, Hashable, Sendable {
     /// Written with every preset. Bump it when a field changes meaning, not when one is added.
-    public static let version = 1
+    /// 2: Home gained the hero banner, which leads Home in presets saved before it.
+    public static let version = 2
 
     public var id: PresetID
     public var name: String
@@ -52,16 +53,19 @@ extension Preset {
 
 /// One row on Home, as a preset names it. Stored as a string such as `nextUp` or `library:<id>`.
 public enum HomeRowID: Hashable, Sendable, RawRepresentable {
+    /// The banner of trending titles across the top.
+    case hero
     case continueWatching
     case nextUp
     case recentlyAdded
     case library(ItemID)
 
     /// The fixed rows ahead of the libraries, in the order a new preset shows them.
-    public static let fixed: [HomeRowID] = [.continueWatching, .nextUp, .recentlyAdded]
+    public static let fixed: [HomeRowID] = [.hero, .continueWatching, .nextUp, .recentlyAdded]
 
     public init?(rawValue: String) {
         switch rawValue {
+        case "hero": self = .hero
         case "continueWatching": self = .continueWatching
         case "nextUp": self = .nextUp
         case "recentlyAdded": self = .recentlyAdded
@@ -73,6 +77,7 @@ public enum HomeRowID: Hashable, Sendable, RawRepresentable {
 
     public var rawValue: String {
         switch self {
+        case .hero: "hero"
         case .continueWatching: "continueWatching"
         case .nextUp: "nextUp"
         case .recentlyAdded: "recentlyAdded"
@@ -182,6 +187,10 @@ extension Preset: Codable {
         id = try c.decode(PresetID.self, forKey: .id)
         name = c.lenient(.name) ?? "Untitled"
         home = c.lenient(.home) ?? HomeLayout()
+        // Rows a preset has not placed follow the placed ones, which would put the banner last.
+        if (c.lenient(.version) ?? 1) < 2, !home.order.isEmpty, !home.order.contains(.hero) {
+            home.order.insert(.hero, at: 0)
+        }
         grids = c.lenient(.grids) ?? GridStyles()
         posterSize = c.lenient(.posterSize) ?? .medium
         showsTitles = c.lenient(.showsTitles) ?? true

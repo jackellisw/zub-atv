@@ -50,7 +50,7 @@ private func scratch() -> UserDefaults {
     let relaunched = store(defaults)
     #expect(relaunched.activeID == id)
     #expect(relaunched.look.name == "Mine")
-    #expect(relaunched.look.home.visible(HomeRowID.fixed + [.library("movies")]) == [.library("movies"), .continueWatching, .recentlyAdded])
+    #expect(relaunched.look.home.visible(HomeRowID.fixed + [.library("movies")]) == [.library("movies"), .hero, .continueWatching, .recentlyAdded])
     #expect(relaunched.edits == nil)
 }
 
