@@ -27,4 +27,11 @@ product brief is [PROJECT_BRIEF.md](PROJECT_BRIEF.md); build progress is in
   checks. See its README.
 - `scripts/player-smoke.sh` plays one test file in the tvOS simulator through
   the app's `-ZenPlayURL` debug entry and saves the player log and screenshots.
-  The launch arguments are listed in `App/Sources/DebugPlayer.swift`.
+  The launch arguments are listed in `App/Sources/Player/DebugPlayer.swift`.
+- `scripts/ui-test.sh` drives the app with the Siri Remote on its own
+  simulator against the test server (sign-in, browsing, Play, the player) and
+  exports the screenshots it takes. Minutes long, so `check.sh` leaves it out.
+- `scripts/perf-ui.sh` measures grid scrolling and warm launch on the
+  simulator against a second Jellyfin with 425 movies
+  (`scripts/test-server/bulk-up.sh`). The numbers are indicative; the real
+  Apple TV is the judge.

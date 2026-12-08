@@ -102,10 +102,16 @@ public final class LibraryStore: Sendable {
         }
     }
 
-    /// Forgets items and sync records of libraries the server no longer has.
-    func removeLibraries(notIn libraries: [ItemID]) async throws {
-        let json = String(decoding: try JSONEncoder().encode(libraries.map(\.rawValue)), as: UTF8.self)
+    /// Stores the server's library list in its order, and forgets items and sync
+    /// records of libraries the server no longer has.
+    func setLibraries(_ libraries: [Library]) async throws {
+        let list = try JSONEncoder().encode(libraries)
+        let json = String(decoding: try JSONEncoder().encode(libraries.map(\.id.rawValue)), as: UTF8.self)
         try await pool.write { db in
+            try db.execute(
+                sql: "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                arguments: [Self.librariesKey, list]
+            )
             try db.execute(
                 sql: "DELETE FROM items WHERE library_id NOT IN (SELECT value FROM json_each(?))",
                 arguments: [json]
@@ -118,6 +124,7 @@ public final class LibraryStore: Sendable {
     }
 
     static func syncedKey(_ library: ItemID) -> String { "synced.\(library.rawValue)" }
+    static let librariesKey = "libraries"
 
     private static func upsert(_ items: [MediaItem], _ db: Database) throws {
         let statement = try db.cachedStatement(sql: """

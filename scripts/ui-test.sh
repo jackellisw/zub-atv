@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the UI tests on their own tvOS simulator against the local Jellyfin test
 # server, then exports the screenshots they take to build/ui-tests/screenshots/.
-#   scripts/ui-test.sh                                  # every UI test
+#   scripts/ui-test.sh                                  # every UI test; PerfUITests skips (see scripts/perf-ui.sh)
 #   scripts/ui-test.sh -only-testing:ZenMediaUITests/BrowseUITests/testQuickConnectSignIn
 # Slow (minutes), so check.sh does not run it.
 set -euo pipefail

@@ -9,13 +9,16 @@ public enum ArtworkError: Error {
     case undecodable
 }
 
-/// Posters and backdrops, decoded to the size a cell draws them at.
+/// Posters and backdrops, decoded to the size and shape a cell draws them at.
 /// Memory first, then `<Caches>/ZenMedia/<storageKey>/artwork/`, then the server.
 public actor ArtworkCache {
     private struct Key: Hashable {
         var ref: ImageRef
         var width: Int
-        var name: String { "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)/\(width)" }
+        var cornerRadius: Int
+        /// The server's bytes for this width, shared by every corner radius.
+        var fileName: String { "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)/\(width)" }
+        var name: String { cornerRadius > 0 ? "\(fileName)/r\(cornerRadius)" : fileName }
     }
 
     private final class Entry: Sendable {
@@ -39,21 +42,23 @@ public actor ArtworkCache {
     }
 
     /// The image if it is already decoded in memory. Never waits.
-    public nonisolated func cachedImage(_ ref: ImageRef, width: Int) -> CGImage? {
-        memory.object(forKey: Key(ref: ref, width: width).name as NSString)?.image
+    public nonisolated func cachedImage(_ ref: ImageRef, width: Int, cornerRadius: Int = 0) -> CGImage? {
+        memory.object(forKey: Key(ref: ref, width: width, cornerRadius: cornerRadius).name as NSString)?.image
     }
 
-    /// The image `width` pixels wide. Concurrent calls for the same image share one load.
-    public func image(_ ref: ImageRef, width: Int) async throws -> CGImage {
-        let key = Key(ref: ref, width: width)
+    /// The image `width` pixels wide, with its corners cut to `cornerRadius` pixels when that
+    /// is above zero. tvOS's focus effect lifts the whole view, so rounded posters need
+    /// rounded pixels rather than a clipping view. Concurrent calls for the same image share one load.
+    public func image(_ ref: ImageRef, width: Int, cornerRadius: Int = 0) async throws -> CGImage {
+        let key = Key(ref: ref, width: width, cornerRadius: cornerRadius)
         if let hit = memory.object(forKey: key.name as NSString) { return hit.image }
         if let pending = loading[key] { return try await pending.value }
 
-        let file = directory.appending(path: SHA256.hash(data: Data(key.name.utf8)).map { String(format: "%02x", $0) }.joined())
+        let file = directory.appending(path: SHA256.hash(data: Data(key.fileName.utf8)).map { String(format: "%02x", $0) }.joined())
         let url = server.imageURL(ref, maxWidth: width)
         let session = session
         let load = Task.detached(priority: .userInitiated) {
-            try await Self.load(url: url, file: file, width: width, session: session)
+            try await Self.load(url: url, file: file, width: width, cornerRadius: cornerRadius, session: session)
         }
         loading[key] = load
         defer { loading[key] = nil }
@@ -63,23 +68,43 @@ public actor ArtworkCache {
     }
 
     /// Starts loading images a grid is about to show. Failures are left for the visible load to report.
-    public nonisolated func prefetch(_ refs: [ImageRef], width: Int) {
-        for ref in refs where cachedImage(ref, width: width) == nil {
-            Task { _ = try? await image(ref, width: width) }
+    public nonisolated func prefetch(_ refs: [ImageRef], width: Int, cornerRadius: Int = 0) {
+        for ref in refs where cachedImage(ref, width: width, cornerRadius: cornerRadius) == nil {
+            Task { _ = try? await image(ref, width: width, cornerRadius: cornerRadius) }
         }
     }
 
-    private static func load(url: URL, file: URL, width: Int, session: URLSession) async throws -> CGImage {
+    private static func load(url: URL, file: URL, width: Int, cornerRadius: Int, session: URLSession) async throws -> CGImage {
         if let data = try? Data(contentsOf: file) {
-            if let image = downsample(data, width: width) { return image }
+            if let image = decode(data, width: width, cornerRadius: cornerRadius) { return image }
             try? FileManager.default.removeItem(at: file)
         }
         let (data, response) = try await session.data(from: url)
         let status = (response as? HTTPURLResponse)?.statusCode
         guard let status, (200..<300).contains(status) else { throw ArtworkError.badResponse(status: status) }
-        guard let image = downsample(data, width: width) else { throw ArtworkError.undecodable }
+        guard let image = decode(data, width: width, cornerRadius: cornerRadius) else { throw ArtworkError.undecodable }
         try? data.write(to: file, options: .atomic)
         return image
+    }
+
+    private static func decode(_ data: Data, width: Int, cornerRadius: Int) -> CGImage? {
+        guard let image = downsample(data, width: width) else { return nil }
+        return cornerRadius > 0 ? rounded(image, radius: cornerRadius) : image
+    }
+
+    /// Redraws `image` with transparent rounded corners.
+    private static func rounded(_ image: CGImage, radius: Int) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+              )
+        else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        context.addPath(CGPath(roundedRect: rect, cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil))
+        context.clip()
+        context.draw(image, in: rect)
+        return context.makeImage()
     }
 
     /// Decodes straight to `width` pixels wide, so a full-size image never sits in memory.

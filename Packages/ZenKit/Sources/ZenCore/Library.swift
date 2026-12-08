@@ -170,3 +170,25 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         return nil
     }
 }
+
+extension Array where Element == MediaItem {
+    /// What Play on a series starts, given its episodes in broadcast order. The
+    /// episode watched most recently, if unfinished; else the first unwatched one
+    /// after it; else the one right after it (a rewatch); else the first unwatched
+    /// one; else the first. Specials (season 0) are skipped unless there is nothing else.
+    public var nextToPlay: MediaItem? {
+        let episodes = filter { $0.episode?.season != 0 }
+        guard !episodes.isEmpty else { return first }
+        let touched = episodes.indices.filter { episodes[$0].userData.played || episodes[$0].userData.isInProgress }
+        let anchor = touched.max {
+            (episodes[$0].userData.lastPlayed ?? .distantPast, $0) < (episodes[$1].userData.lastPlayed ?? .distantPast, $1)
+        }
+        guard let anchor else { return episodes.first }
+        if episodes[anchor].userData.isInProgress { return episodes[anchor] }
+        let after = episodes[(anchor + 1)...]
+        return after.first { !$0.userData.played }
+            ?? after.first
+            ?? episodes.first { !$0.userData.played }
+            ?? episodes.first
+    }
+}
