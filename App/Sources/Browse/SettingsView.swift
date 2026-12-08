@@ -18,6 +18,7 @@ struct SettingsView: View {
                 Button("Sync Now") { session.refresh() }
                     .disabled(isSyncing)
                 Button("Sign Out") { confirmingSignOut = true }
+                    .accessibilityIdentifier("settings.signOut")
             }
             .buttonStyle(CompactButtonStyle())
             LookSection()
@@ -25,7 +26,7 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.top, 40)
         .confirmationDialog("Sign out of \(session.account.serverName)?", isPresented: $confirmingSignOut) {
-            Button("Sign Out", role: .destructive) { app.signOut() }
+            Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
         }
     }
 

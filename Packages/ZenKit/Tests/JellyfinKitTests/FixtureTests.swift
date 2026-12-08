@@ -14,8 +14,8 @@ private func json<T: Decodable>(_ text: String, as type: T.Type = T.self) throws
     try Wire.decode(T.self, from: Data(text.utf8))
 }
 
-private let device = JellyfinDevice(name: "Living Room", id: "device-1", appVersion: "1.0")
-private let connection = Connection(baseURL: URL(string: "http://tv.local:8096")!, device: device, token: "tok", session: .shared)
+private let device = ClientDevice(name: "Living Room", id: "device-1", appVersion: "1.0")
+private let connection = Connection(dialect: .jellyfin, baseURL: URL(string: "http://tv.local:8096")!, device: device, token: "tok", session: .shared)
 
 private func items(_ name: String, library: ItemID? = nil) throws -> [MediaItem] {
     try fixture(name, as: QueryResultDTO<ItemDTO>.self).Items.compactMap { $0.mediaItem(library: library) }
@@ -214,7 +214,7 @@ func videoRangeTypeMapsToDynamicRange(type: String, profile: Int?, transfer: Str
 
 @Test func noMediaSourceIsAnError() throws {
     let info = PlaybackInfoResponseDTO(MediaSources: [], PlaySessionId: nil, ErrorCode: "NoCompatibleStream")
-    #expect(throws: JellyfinError.noDirectPlaySource("NoCompatibleStream")) {
+    #expect(throws: MediaBrowserError.noDirectPlaySource("NoCompatibleStream")) {
         try connection.playbackSource(item: try json(#"{"Id":"i","Type":"Movie"}"#), info: info, segments: [])
     }
 }
@@ -257,7 +257,7 @@ func videoRangeTypeMapsToDynamicRange(type: String, profile: Int?, transfer: Str
     ("", []),
 ])
 func typedAddressesBecomeCandidateURLs(text: String, expected: [String]) {
-    #expect(JellyfinSignIn.candidates(for: text).map(\.absoluteString) == expected)
+    #expect(SignInCore.candidates(for: text).map(\.absoluteString) == expected)
 }
 
 @Test func imageURLsCarryTagAndWidthButNoToken() {
@@ -284,7 +284,7 @@ func typedAddressesBecomeCandidateURLs(text: String, expected: [String]) {
     let start = ContinuousClock.now
     var events: [DiscoveryEvent] = []
     for await event in JellyfinSignIn.discover(timeout: .seconds(1)) { events.append(event) }
-    let fake = DiscoveredServer(id: "fake-server", name: "Fake", url: URL(string: "http://192.0.2.1:8096")!)
+    let fake = DiscoveredServer(id: "fake-server", name: "Fake", url: URL(string: "http://192.0.2.1:8096")!, kind: .jellyfin)
     #expect(events.filter { $0 == .found(fake) }.count == 1)
     #expect(events.last == .timedOut)
     #expect(ContinuousClock.now - start < .seconds(3))

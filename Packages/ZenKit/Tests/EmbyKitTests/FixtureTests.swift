@@ -181,7 +181,17 @@ func extendedVideoTypeMapsToDynamicRange(type: String, subtype: String?, expecte
     defer { responder.stop() }
     var events: [DiscoveryEvent] = []
     for await event in EmbySignIn.discover(timeout: .seconds(1)) { events.append(event) }
-    let fake = DiscoveredServer(id: "fake-emby", name: "Fake Emby", url: URL(string: "http://192.0.2.2:8096")!)
+    let fake = DiscoveredServer(id: "fake-emby", name: "Fake Emby", url: URL(string: "http://192.0.2.2:8096")!, kind: .emby)
+    #expect(events.filter { $0 == .found(fake) }.count == 1)
+    #expect(events.last == .timedOut)
+}
+
+@Test func findingServersLabelsEachWithItsKind() async throws {
+    let responder = try FakeDiscoveryResponder()
+    defer { responder.stop() }
+    var events: [DiscoveryEvent] = []
+    for await event in ServerFinder.discover(timeout: .seconds(1)) { events.append(event) }
+    let fake = DiscoveredServer(id: "fake-emby", name: "Fake Emby", url: URL(string: "http://192.0.2.2:8096")!, kind: .emby)
     #expect(events.filter { $0 == .found(fake) }.count == 1)
     #expect(events.last == .timedOut)
 }

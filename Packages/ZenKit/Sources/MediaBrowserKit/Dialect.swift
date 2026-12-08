@@ -5,8 +5,19 @@ import ZenCore
 ///
 /// Differences that need no switch live in the data instead: only Jellyfin sends `Trickplay`
 /// and `VideoRangeType`, only Emby sends `ExtendedVideoType` and chapter `MarkerType`s.
-package enum Dialect: Sendable {
+package enum Dialect: Sendable, CaseIterable {
     case jellyfin, emby
+
+    /// Which server sent `/System/Info/Public`, by its `ProductName`. Jellyfin sends
+    /// `"Jellyfin Server"`; Emby sends no product name at all.
+    init?(product name: String?) {
+        switch name {
+        case nil: self = .emby
+        case let name? where name.contains("Jellyfin"): self = .jellyfin
+        case let name? where name.contains("Emby"): self = .emby
+        default: return nil
+        }
+    }
 
     package var kind: ServerKind {
         switch self {
@@ -19,15 +30,6 @@ package enum Dialect: Sendable {
         switch self {
         case .jellyfin: "who is JellyfinServer?"
         case .emby: "who is EmbyServer?"
-        }
-    }
-
-    /// Whether `/System/Info/Public` came from this kind of server. Jellyfin sends
-    /// `ProductName: "Jellyfin Server"`; Emby sends no product name at all.
-    func isProduct(_ name: String?) -> Bool {
-        switch self {
-        case .jellyfin: name?.contains("Jellyfin") == true
-        case .emby: name.map { $0.contains("Emby") } ?? true
         }
     }
 

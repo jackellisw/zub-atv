@@ -102,6 +102,7 @@ final class FakeServer: MediaServer {
     func playbackSource(for item: ItemID) async throws -> PlaybackSource { throw FakeError() }
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws { throw FakeError() }
     func setPlayed(_ played: Bool, item: ItemID) async throws { throw FakeError() }
+    func signOut() async throws {}
 }
 
 let movies = Library(id: "lib-movies", name: "Movies", kind: .movies)

@@ -1,4 +1,5 @@
 import AddonKit
+import EmbyKit
 import Foundation
 import JellyfinKit
 import Observation
@@ -11,7 +12,7 @@ import ZenLook
 @Observable @MainActor
 final class Session {
     let account: Account
-    let server: JellyfinServer
+    let server: any MediaServer
     let store: LibraryStore
     let sync: LibrarySync
     let artwork: ArtworkCache
@@ -26,9 +27,13 @@ final class Session {
     @ObservationIgnored private var watchers: [Task<Void, Never>] = []
     @ObservationIgnored private var refreshing: Task<Void, Never>?
 
-    init(account: Account, device: JellyfinDevice) throws {
+    init(account: Account, device: ClientDevice) throws {
         let directory = CacheDirectory(account: account.key)
-        let server = JellyfinServer(account: account, device: device)
+        let server: any MediaServer = switch account.kind {
+        case .jellyfin: JellyfinServer(account: account, device: device)
+        case .emby: EmbyServer(account: account, device: device)
+        case .plex: throw MediaBrowserError.wrongServer(account.baseURL)
+        }
         let store = try LibraryStore(directory: directory)
         self.account = account
         self.server = server
@@ -96,7 +101,7 @@ final class Session {
     private func syncChanged(_ state: SyncState) {
         if case .syncing = syncState, case .idle = state { lastSynced = latestSync() }
         syncState = state
-        if case .failed(let error) = state, (error as? JellyfinError) == .unauthorized { onUnauthorized() }
+        if case .failed(let error) = state, (error as? MediaBrowserError) == .unauthorized { onUnauthorized() }
     }
 
     private func latestSync() -> Date? {
@@ -166,11 +171,11 @@ final class HomeModel {
     private(set) var items: [HomeRow: [MediaItem]] = [:]
 
     private let store: LibraryStore
-    private let server: JellyfinServer
+    private let server: any MediaServer
     private let nextUpFile: URL
     @ObservationIgnored private var observations: [HomeRow: Task<Void, Never>] = [:]
 
-    init(store: LibraryStore, server: JellyfinServer, nextUpFile: URL, libraries: [Library]) {
+    init(store: LibraryStore, server: any MediaServer, nextUpFile: URL, libraries: [Library]) {
         self.store = store
         self.server = server
         self.nextUpFile = nextUpFile

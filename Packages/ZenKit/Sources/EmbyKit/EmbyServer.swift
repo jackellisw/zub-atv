@@ -24,6 +24,7 @@ public struct EmbyServer: MediaServer {
     public func playbackSource(for item: ItemID) async throws -> PlaybackSource { try await core.playbackSource(for: item) }
     public func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws { try await core.report(event, for: origin) }
     public func setPlayed(_ played: Bool, item: ItemID) async throws { try await core.setPlayed(played, item: item) }
+    public func signOut() async throws { try await core.signOut() }
     public func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL { core.imageURL(ref, maxWidth: maxWidth) }
 }
 

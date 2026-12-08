@@ -1,5 +1,6 @@
 import JellyfinKit
 import SwiftUI
+import ZenCore
 
 struct SetupView: View {
     @Bindable var model: SetupModel
@@ -29,11 +30,11 @@ struct SetupView: View {
 
     private var findServer: some View {
         VStack(alignment: .leading, spacing: 36) {
-            heading("Connect to Jellyfin", "Pick your server, or type its address.")
+            heading("Connect to Your Server", "Pick your Jellyfin or Emby server, or type its address.")
             VStack(alignment: .leading, spacing: 20) {
                 ForEach(model.servers, id: \.id) { server in
                     Button { model.connect(to: server.url.absoluteString) } label: {
-                        Label("\(server.name)  \(Text(server.url.absoluteString).foregroundStyle(.secondary))", systemImage: "server.rack")
+                        Label("\(server.name)  \(Text("\(server.kind.name)  \(server.url.absoluteString)").foregroundStyle(.secondary))", systemImage: "server.rack")
                     }
                     .accessibilityIdentifier("setup.server")
                 }
@@ -125,7 +126,9 @@ struct SetupView: View {
                 Button("Sign In") { model.submitPassword() }
                     .disabled(model.username.isEmpty)
                     .accessibilityIdentifier("signIn.submit")
-                Button("Use Quick Connect") { model.useQuickConnect() }
+                if server.kind == .jellyfin {
+                    Button("Use Quick Connect") { model.useQuickConnect() }
+                }
                 Button("Choose Another Server") { model.back() }
             }
             .buttonStyle(CompactButtonStyle())

@@ -115,7 +115,7 @@ final class DebugPlayer {
     private func signIn() async throws -> JellyfinServer {
         guard let address = environment["JELLYFIN_URL"], let user = environment["JELLYFIN_USER"],
               let password = environment["JELLYFIN_PASSWORD"] else { throw DebugError.noCredentials }
-        let signIn = JellyfinSignIn(device: JellyfinDevice(name: "Zen Media debug", id: "zen-debug-player", appVersion: "0.1"))
+        let signIn = JellyfinSignIn(device: ClientDevice(name: "Zen Media debug", id: "zen-debug-player", appVersion: "0.1"))
         let account = try await signIn.signIn(to: signIn.checkAddress(address), username: user, password: password)
         return JellyfinServer(account: account, device: signIn.device)
     }

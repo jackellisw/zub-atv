@@ -49,7 +49,7 @@ targets:
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [arm64]
         UIUserInterfaceStyle: Automatic
-        NSLocalNetworkUsageDescription: Zen Media looks for your Jellyfin server on the home network.
+        NSLocalNetworkUsageDescription: Zen Media looks for your Jellyfin or Emby server on the home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true

@@ -7,12 +7,51 @@ public struct ServerInfo: Hashable, Codable, Sendable {
     public var name: String
     public var version: String?
     public var url: URL
-    public init(id: ServerID, name: String, version: String?, url: URL) {
-        self.id = id; self.name = name; self.version = version; self.url = url
+    public var kind: ServerKind
+    public init(id: ServerID, name: String, version: String?, url: URL, kind: ServerKind) {
+        self.id = id; self.name = name; self.version = version; self.url = url; self.kind = kind
     }
 }
 
-/// Finding a server and getting an `Account` from it, the same way on both servers.
+/// Finding a server before knowing whether it runs Jellyfin or Emby.
+public enum ServerFinder {
+    /// Checks a hand-typed address and reports which server answered it in `ServerInfo.kind`.
+    public static func checkAddress(_ text: String, device: ClientDevice, session: URLSession = .shared) async throws -> ServerInfo {
+        try await find(text, accepting: Dialect.allCases, device: device, session: session)
+    }
+
+    /// Tries each URL the text could mean, most likely first, and keeps the first server of an accepted kind.
+    static func find(_ text: String, accepting dialects: [Dialect], device: ClientDevice, session: URLSession) async throws -> ServerInfo {
+        let candidates = SignInCore.candidates(for: text)
+        guard !candidates.isEmpty else { throw MediaBrowserError.invalidAddress(text) }
+        var firstError: Error?
+        for url in candidates {
+            do { return try await serverInfo(at: url, accepting: dialects, device: device, session: session) } catch {
+                firstError = firstError ?? error
+            }
+        }
+        throw firstError!
+    }
+
+    static func serverInfo(at url: URL, accepting dialects: [Dialect], device: ClientDevice, session: URLSession) async throws -> ServerInfo {
+        // The public route reads no token, so either dialect asks the same way.
+        var connection = Connection(dialect: dialects[0], baseURL: url, device: device, token: nil, session: session)
+        connection.timeout = 5
+        let data: Data
+        do { data = try await connection.send("GET", "/System/Info/Public") } catch MediaBrowserError.http {
+            throw MediaBrowserError.wrongServer(url)
+        }
+        guard let info = try? Wire.decode(PublicSystemInfoDTO.self, from: data),
+              let dialect = Dialect(product: info.ProductName), dialects.contains(dialect)
+        else { throw MediaBrowserError.wrongServer(url) }
+        return ServerInfo(
+            id: ServerID(rawValue: info.Id), name: info.ServerName ?? url.host() ?? url.absoluteString,
+            version: info.Version, url: url, kind: dialect.kind
+        )
+    }
+}
+
+/// Getting an `Account` from a server of one kind, the same way on both servers.
 /// Separate from `MediaServer`, which starts once an account exists.
 package struct SignInCore: Sendable {
     package let dialect: Dialect
@@ -24,15 +63,10 @@ package struct SignInCore: Sendable {
     }
 
     /// Checks a hand-typed address: `host` or `host:port`, with or without a scheme and a
-    /// path. Without a port it tries the usual ports (both servers share them) and the scheme's default.
+    /// path. Without a port it tries the usual ports (both servers share them) and the scheme's
+    /// default. A server of the other kind counts as `wrongServer`.
     package func checkAddress(_ text: String) async throws -> ServerInfo {
-        let candidates = Self.candidates(for: text)
-        guard !candidates.isEmpty else { throw MediaBrowserError.invalidAddress(text) }
-        var firstError: Error?
-        for url in candidates {
-            do { return try await serverInfo(at: url) } catch { firstError = firstError ?? error }
-        }
-        throw firstError!
+        try await ServerFinder.find(text, accepting: [dialect], device: device, session: session)
     }
 
     package func signIn(to server: ServerInfo, username: String, password: String) async throws -> Account {
@@ -40,19 +74,6 @@ package struct SignInCore: Sendable {
             "/Users/AuthenticateByName", body: AuthenticateByNameDTO(Username: username, Pw: password)
         )
         return account(result, server: server)
-    }
-
-    func serverInfo(at url: URL) async throws -> ServerInfo {
-        var connection = Connection(dialect: dialect, baseURL: url, device: device, token: nil, session: session)
-        connection.timeout = 5
-        let data: Data
-        do { data = try await connection.send("GET", "/System/Info/Public") } catch MediaBrowserError.http {
-            throw MediaBrowserError.wrongServer(url)
-        }
-        guard let info = try? Wire.decode(PublicSystemInfoDTO.self, from: data), dialect.isProduct(info.ProductName) else {
-            throw MediaBrowserError.wrongServer(url)
-        }
-        return ServerInfo(id: ServerID(rawValue: info.Id), name: info.ServerName ?? url.host() ?? url.absoluteString, version: info.Version, url: url)
     }
 
     package func connection(_ server: ServerInfo) -> Connection {

@@ -38,8 +38,17 @@ final class AppModel {
         if case .ready(let session) = phase { session.refresh() }
     }
 
-    func signOut(notice: String? = nil) {
-        if case .ready(let session) = phase { session.close() }
+    /// Ends the session on the server, then forgets the account here. An unreachable
+    /// server costs at most the logout's short timeout and never keeps the account.
+    func signOut() async {
+        guard case .ready(let session) = phase else { return }
+        try? await session.server.signOut()
+        forget()
+    }
+
+    private func forget(notice: String? = nil) {
+        guard case .ready(let session) = phase else { return }
+        session.close()
         accounts.clear()
         phase = .setup(makeSetup(notice: notice))
     }
@@ -47,7 +56,7 @@ final class AppModel {
     private func open(_ account: Account) {
         do {
             let session = try Session(account: account, device: accounts.device)
-            session.onUnauthorized = { [weak self] in self?.signOut(notice: "Your sign-in has expired. Sign in again.") }
+            session.onUnauthorized = { [weak self] in self?.forget(notice: "Your sign-in has expired. Sign in again.") }
             phase = .ready(session)
             session.refresh()
         } catch {
@@ -56,7 +65,7 @@ final class AppModel {
     }
 
     private func makeSetup(notice: String? = nil) -> SetupModel {
-        SetupModel(signIn: JellyfinSignIn(device: accounts.device), notice: notice) { [weak self] account in
+        SetupModel(device: accounts.device, notice: notice) { [weak self] account in
             self?.signedIn(account)
         }
     }
@@ -83,8 +92,8 @@ struct AccountStore: Sendable {
     private static let accountKey = "account"
     private static let deviceKey = "deviceID"
 
-    /// Jellyfin ties each token to the device id, so it is generated once and kept.
-    var device: JellyfinDevice {
+    /// The server ties each token to the device id, so it is generated once and kept.
+    var device: ClientDevice {
         let defaults = UserDefaults.standard
         let id = defaults.string(forKey: Self.deviceKey) ?? {
             let id = UUID().uuidString
@@ -92,7 +101,7 @@ struct AccountStore: Sendable {
             return id
         }()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        return JellyfinDevice(name: "Apple TV", id: id, appVersion: version)
+        return ClientDevice(name: "Apple TV", id: id, appVersion: version)
     }
 
     func load() -> Account? {

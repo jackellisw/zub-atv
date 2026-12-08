@@ -28,7 +28,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Zen Media looks for your Jellyfin server on the home network.</string>
+	<string>Zen Media looks for your Jellyfin or Emby server on the home network.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiredDeviceCapabilities</key>
