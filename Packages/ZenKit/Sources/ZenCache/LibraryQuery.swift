@@ -92,6 +92,34 @@ extension LibraryQuery where Value == MediaItem? {
     }
 }
 
+/// A movie or show by its TMDB id. TMDB numbers movies and shows separately, so the
+/// kind (`.movie` or `.series`) is part of the key.
+public struct TMDBKey: Hashable, Sendable {
+    public var kind: ItemKind
+    public var id: Int
+    public init(kind: ItemKind, id: Int) { self.kind = kind; self.id = id }
+}
+
+extension LibraryQuery where Value == [TMDBKey: ItemID] {
+    /// The server's movies and shows by TMDB id, for telling which TMDB titles the server
+    /// already has. Items without a TMDB id are left out.
+    public static var byTMDB: Self {
+        Self { db in
+            let rows = try Row.fetchCursor(db, sql: """
+                SELECT kind, id, coalesce(json_extract(CAST(json AS TEXT), '$.providerIDs.Tmdb'),
+                                          json_extract(CAST(json AS TEXT), '$.providerIDs.tmdb'))
+                FROM items WHERE kind IN ('movie', 'series')
+                """)
+            var index: [TMDBKey: ItemID] = [:]
+            while let row = try rows.next() {
+                guard let kind = ItemKind(rawValue: row[0]), let text: String = row[2], let tmdb = Int(text) else { continue }
+                index[TMDBKey(kind: kind, id: tmdb)] = ItemID(rawValue: row[1])
+            }
+            return index
+        }
+    }
+}
+
 extension LibraryQuery where Value == [Library] {
     /// The server's libraries in its order, as the last sync listed them. Empty before the first sync.
     public static var libraries: Self {

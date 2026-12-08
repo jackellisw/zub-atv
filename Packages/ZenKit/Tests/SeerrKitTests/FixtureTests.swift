@@ -138,6 +138,15 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     #expect(url.absoluteString == "http://seerr.local:5055/seerr/api/v1/search?page=1&query=Fast%20%26%20Furious%20%282001%29%21%20it%27s%2B%2A")
 }
 
+@Test func seasonEpisodesComeInOrderWithStills() throws {
+    let episodes = try fixture("tv_season", as: SeasonDetailsDTO.self).episodes.map(\.episode)
+    #expect(episodes.map(\.number) == Array(1...7))
+    #expect(episodes[0].name == "Pilot")
+    #expect(!episodes[0].overview.isEmpty)
+    // Seerr hands out an `original`-size URL; the client keeps the path so the app picks the size.
+    #expect(episodes[0].still?.url(.w500).absoluteString == "https://image.tmdb.org/t/p/w500/ydlY3iPfeOAvu8gVqrxPoMvzNCn.jpg")
+}
+
 @Test func sessionsRoundTripThroughCodable() throws {
     let session = SeerrSession(baseURL: URL(string: "http://seerr.local:5055")!, cookie: "s%3Aabc.def")
     #expect(try JSONDecoder().decode(SeerrSession.self, from: JSONEncoder().encode(session)) == session)

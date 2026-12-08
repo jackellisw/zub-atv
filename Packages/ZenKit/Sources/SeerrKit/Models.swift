@@ -125,6 +125,14 @@ public struct SeasonInfo: Hashable, Sendable {
     public var availability: Availability
 }
 
+public struct EpisodeInfo: Hashable, Sendable, Identifiable {
+    public var number: Int
+    public var name: String
+    public var overview: String
+    public var still: TMDBImage?
+    public var id: Int { number }
+}
+
 /// One title with its external ids, and for a show, its seasons (specials left out,
 /// since Seerr skips them by default).
 public struct TitleDetails: Hashable, Sendable {

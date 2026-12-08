@@ -63,6 +63,22 @@ private func client(timeout: Duration = .seconds(5)) -> AddonClient {
     #expect(streams.first?.name == "[TB+] Torrentio\n4k DV | HDR")
 }
 
+@Test func movingAnAddonUpPutsItsStreamsFirst() async throws {
+    let first = try addon("manifest_torrentio_torbox", at: "https://move-a.test/cfg")
+    let second = try addon("manifest_bettermetadata", at: "https://move-b.test")
+    try StubProtocol.route("https://move-a.test/cfg/stream/movie/tt0133093.json", fixture: "streams_torrentio_torbox")
+    try StubProtocol.route("https://move-b.test/stream/movie/tt0133093.json", fixture: "streams_mediafusion_proxy")
+    var addons = [first, second]
+
+    addons.move(second.id, by: -1)
+    #expect(await client().streams(for: matrix, from: addons).map(\.addonName).first == "Better Metadata")
+    addons.move(second.id, by: -5)
+    #expect(addons == [second, first])
+    addons.move(second.id, by: 5)
+    #expect(addons == [first, second])
+    #expect(await client().streams(for: matrix, from: addons).map(\.addonName).first == "Torrentio TB")
+}
+
 @Test func onlyAddonsThatServeTheTitleAreAsked() async throws {
     let movieOnly = try addon("manifest_publicdomain", at: "https://ask-movies.test")
     let series = try addon("manifest_helloworld", at: "https://ask-all.test")
