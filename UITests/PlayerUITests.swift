@@ -125,6 +125,47 @@ final class PlayerUITests: XCTestCase {
         XCTAssert(element("debug.ended").waitForExistence(timeout: 10), "the player did not close")
     }
 
+    /// Back closes one layer at a time: Skip Intro, a scrub, the track panel. Only with
+    /// nothing left to close does it leave the player.
+    func testBackClosesOneLayerAtATime() async throws {
+        let movie = try await server.item(named: "Test Pattern")
+        let server = server!
+        addTeardownBlock { try await server.markUnplayed(movie.id) }
+        app.launchArguments = ["-ZenPlayItem", "Test Pattern", "-ZenFakeSegments", "YES", "-ZenPlayStart", "0"]
+        app.launch()
+        let ended = element("debug.ended")
+
+        let skip = element("player.card.skip")
+        XCTAssert(skip.waitForExistence(timeout: 40), "Skip Intro never showed")
+        remote.press(.menu)
+        XCTAssert(waitUntil(!skip.exists, timeout: 5), "Back did not put away Skip Intro")
+        expectStillPlaying(ended, "Back on Skip Intro left the player")
+
+        remote.press(.playPause)
+        remote.press(.right)
+        XCTAssert(element("player.scrubTime").waitForExistence(timeout: 5), "no scrub")
+        remote.press(.menu)
+        XCTAssert(waitUntil(!self.element("player.scrubTime").exists, timeout: 5), "Back did not cancel the scrub")
+        expectStillPlaying(ended, "Back on a scrub left the player")
+
+        remote.press(.down)
+        XCTAssert(element("player.panel").waitForExistence(timeout: 5), "no info panel")
+        remote.press(.menu)
+        XCTAssert(waitUntil(!self.element("player.panel").exists, timeout: 5), "Back did not close the panel")
+        expectStillPlaying(ended, "Back on the panel left the player")
+
+        for _ in 0..<3 where !ended.exists { remote.press(.menu) }
+        XCTAssert(ended.waitForExistence(timeout: 10), "the player did not close")
+    }
+
+    /// Two seconds on, the player is still up and Select shows its transport bar.
+    private func expectStillPlaying(_ ended: XCUIElement, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        hold(2)
+        XCTAssertFalse(ended.exists, message, file: file, line: line)
+        if !element("player.transport").exists { remote.press(.select) }
+        XCTAssert(element("player.transport").waitForExistence(timeout: 5), message, file: file, line: line)
+    }
+
     // MARK: Helpers
 
     private func element(_ identifier: String) -> XCUIElement {

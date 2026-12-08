@@ -196,6 +196,8 @@ private enum DebugError: Error, CustomStringConvertible {
     }
 }
 
+/// Shows the player in a full-screen cover, as the app does, so UI tests meet the
+/// presentation's own handling of Back.
 struct DebugPlayerView: View {
     let player: DebugPlayer
     @State private var phase = Phase.opening
@@ -208,8 +210,31 @@ struct DebugPlayerView: View {
     }
 
     var body: some View {
+        content.fullScreenCover(isPresented: playing) {
+            if case .playing(let controller) = phase {
+                PlayerScreen(controller: controller) { end in phase = .ended(end) }
+                    .ignoresSafeArea()
+                    .task { await player.script(controller) }
+            }
+        }
+    }
+
+    /// The player closes itself through `onDismiss`. Dismissed any other way, the session ends there.
+    private var playing: Binding<Bool> {
+        Binding(
+            get: { if case .playing = phase { true } else { false } },
+            set: { presented in
+                guard !presented, case .playing(let controller) = phase else { return }
+                controller.exit()
+                if let end = controller.end { phase = .ended(end) }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch phase {
-        case .opening:
+        case .opening, .playing:
             ProgressView("Opening…")
                 .task {
                     do {
@@ -219,10 +244,6 @@ struct DebugPlayerView: View {
                         phase = .failed(String(describing: error))
                     }
                 }
-        case .playing(let controller):
-            PlayerScreen(controller: controller) { end in phase = .ended(end) }
-                .ignoresSafeArea()
-                .task { await player.script(controller) }
         case .failed(let message):
             Text(message).foregroundStyle(.red).padding(80)
         case .ended(let end):
