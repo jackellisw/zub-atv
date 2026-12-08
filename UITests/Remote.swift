@@ -31,7 +31,7 @@ extension XCTestCase {
             stuck = direction == .up || direction == .down ? from : nil
             remote.press(direction)
         }
-        XCTAssert(element.hasFocus, "could not move focus to \(element)", file: file, line: line)
+        XCTAssert(element.hasFocus, "could not move focus to \(element) (\(element.frame)); focus is on \(focused(in: app)?.debugDescription ?? "nothing")", file: file, line: line)
     }
 
     /// Focuses `element` and presses Select.

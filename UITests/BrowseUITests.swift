@@ -24,9 +24,9 @@ final class BrowseUITests: XCTestCase {
         snapshot("home")
 
         // Movies grid, then a movie's details page and Play.
-        openTab("Movies", showing: app.otherElements["grid.Movies"], in: app)
-        XCTAssert(app.otherElements["grid.Movies"].waitForExistence(timeout: 10))
-        let movie = app.otherElements["grid.Movies"].buttons["Test Pattern"]
+        openTab("Movies", showing: app.collectionViews["grid.Movies"], in: app)
+        XCTAssert(app.collectionViews["grid.Movies"].waitForExistence(timeout: 10))
+        let movie = app.collectionViews["grid.Movies"].cells["Test Pattern"]
         focus(movie, in: app)
         settle()
         snapshot("movies-grid")
@@ -44,8 +44,8 @@ final class BrowseUITests: XCTestCase {
         remote.press(.menu)
 
         // A show's details page: Play picks the next episode to watch.
-        openTab("Shows", showing: app.otherElements["grid.Shows"], in: app)
-        select(app.otherElements["grid.Shows"].buttons["Test Show"], in: app)
+        openTab("Shows", showing: app.collectionViews["grid.Shows"], in: app)
+        select(app.collectionViews["grid.Shows"].cells["Test Show"], in: app)
         XCTAssert(waitUntil(app.staticTexts["details.title"].label == "Test Show"), "show page did not open")
         XCTAssert(waitUntil(play.label.contains("S1 E2") || play.label.contains("S2")), "Play should name the next episode, got \(play.label)")
         settle()
