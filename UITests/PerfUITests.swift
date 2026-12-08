@@ -39,4 +39,36 @@ final class PerfUITests: XCTestCase {
         // The monitor logs a run when scrolling settles; let it, before the app is torn down.
         RunLoop.current.run(until: Date().addingTimeInterval(3))
     }
+
+    /// A first browse on a slow server, through scripts/perf-artwork.sh, which puts a proxy
+    /// that holds each image request in front of the bulk server (665 movies, the owner's
+    /// count) and reads what the app logs. Holds Down for 4 s through posters the server has
+    /// never resized and waits for the visible ones; holds Down for 2 s more and opens the
+    /// focused movie 2 s after the press ends. Both scrolls stay clear of the grid's end.
+    func testFirstBrowseArtwork() throws {
+        guard let server = TestServer.bulk else {
+            throw XCTSkip("run through scripts/perf-artwork.sh, which passes scripts/test-server/bulk/.env")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-artwork-log"]
+        app.launch()
+        signInWithPassword(to: server, in: app)
+
+        let grid = app.collectionViews["grid.Movies"]
+        XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
+        openTab("Movies", showing: grid, in: app)
+        let count = ProcessInfo.processInfo.environment["BULK_MOVIES"] ?? "425"
+        XCTAssert(waitUntil(app.staticTexts["grid.count"].label == count, timeout: 120), "sync never reached \(count) movies")
+        focus(grid.cells.firstMatch, in: app)
+        RunLoop.current.run(until: Date().addingTimeInterval(4))
+
+        remote.press(.down, forDuration: 4)
+        RunLoop.current.run(until: Date().addingTimeInterval(30))
+
+        remote.press(.down, forDuration: 2)
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        remote.press(.select)
+        XCTAssert(app.buttons["details.play"].waitForExistence(timeout: 10), "details page did not open")
+        RunLoop.current.run(until: Date().addingTimeInterval(15))
+    }
 }

@@ -10,6 +10,8 @@ struct ArtworkView: View {
     /// Pixels wide to decode at.
     let pixelWidth: Int
     var contentMode = ContentMode.fill
+    /// Runs once the image is on screen.
+    var shown: () -> Void = {}
 
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
@@ -32,10 +34,11 @@ struct ArtworkView: View {
             }
         }
         .task(id: ref) {
-            guard let ref, session.artwork.cachedImage(ref, width: pixelWidth) == nil,
-                  let image = try? await session.artwork.image(ref, width: pixelWidth)
-            else { return }
+            guard let ref else { return }
+            if session.artwork.cachedImage(ref, width: pixelWidth) != nil { return shown() }
+            guard let image = try? await session.artwork.image(ref, width: pixelWidth) else { return }
             loaded = Loaded(ref: ref, image: image)
+            shown()
         }
     }
 }

@@ -207,6 +207,9 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        ArtworkClock.shared?.scrolled { [weak collectionView] in
+            collectionView?.visibleCells.count { !(($0 as? ArtworkCell)?.showsArtwork ?? true) } ?? 0
+        }
         guard let monitor = FrameMonitor.shared else { return }
         monitor.scrolling = true
         monitor.scrolled(to: scrollView.contentOffset.y)
@@ -215,6 +218,13 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
         settle = done
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: done)
     }
+}
+
+/// A cell that loads its artwork through an `ArtworkLoader`.
+@MainActor
+protocol ArtworkCell {
+    /// Whether the cell's artwork is on screen, or it has none to show.
+    var showsArtwork: Bool { get }
 }
 
 /// The pixel size a grid decodes artwork at, and the point size it draws it.
@@ -231,6 +241,7 @@ private final class ArtworkLoader {
     private var ref: ImageRef?
     private var rendition: ArtworkRendition?
     private var loading: Task<Void, Never>?
+    private(set) var showsArtwork = false
 
     func load(_ ref: ImageRef?, into view: UIImageView, artwork: ArtworkCache, rendition: ArtworkRendition) {
         guard ref != self.ref || rendition != self.rendition else { return }
@@ -240,12 +251,15 @@ private final class ArtworkLoader {
         let placeholder = Self.placeholder(rendition.size)
         view.image = ref.flatMap { artwork.cachedImage($0, width: rendition.width, cornerRadius: rendition.cornerRadius) }
             .map { UIImage(cgImage: $0) } ?? placeholder
-        guard let ref, view.image === placeholder else { return }
+        showsArtwork = view.image !== placeholder || ref == nil
+        guard let ref, !showsArtwork else { return }
         loading = Task { [weak self, weak view] in
             guard let decoded = try? await artwork.image(ref, width: rendition.width, cornerRadius: rendition.cornerRadius),
-                  self?.ref == ref
+                  let self, self.ref == ref, let view
             else { return }
-            view?.image = UIImage(cgImage: decoded)
+            view.image = UIImage(cgImage: decoded)
+            showsArtwork = true
+            ArtworkClock.shared?.cellShowedImage()
         }
     }
 
@@ -269,12 +283,13 @@ private final class ArtworkLoader {
 /// The corners are cut into the pixels by ArtworkCache, because clipping the view would
 /// clip the lift. Measured on the simulator: TVPosterView, or masksFocusEffectToContents
 /// on these rounded images, each made scrolling late on several times more frames.
-final class PosterCell: UICollectionViewCell {
+final class PosterCell: UICollectionViewCell, ArtworkCell {
     private let image = UIImageView()
     private let title = UILabel()
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let progress = UIProgressView(progressViewStyle: .default)
     private let loader = ArtworkLoader()
+    var showsArtwork: Bool { loader.showsArtwork }
     private var aspect: NSLayoutConstraint!
 
     override init(frame: CGRect) {
@@ -347,7 +362,7 @@ final class PosterCell: UICollectionViewCell {
 
 /// A row in the list style: poster, title, facts and overview. Focus brightens the row; it does
 /// not grow, because the grid clips at its edges and a full-width row would lose its sides.
-final class ListCell: UICollectionViewCell {
+final class ListCell: UICollectionViewCell, ArtworkCell {
     private let card = UIView()
     private let image = UIImageView()
     private let title = UILabel()
@@ -355,6 +370,7 @@ final class ListCell: UICollectionViewCell {
     private let overview = UILabel()
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let loader = ArtworkLoader()
+    var showsArtwork: Bool { loader.showsArtwork }
     private var thumbWidth: NSLayoutConstraint!
 
     override init(frame: CGRect) {

@@ -48,6 +48,7 @@ struct DetailsView: View {
         .scrollClipDisabled()
         .background { backdrop }
         .toolbar(.hidden, for: .tabBar)
+        .onAppear { ArtworkClock.shared?.detailsAppeared() }
         .task(id: item.id) {
             await follow(.item(item.id)) { if let value = $0, value != item { item = value } }
         }
@@ -113,7 +114,7 @@ struct DetailsView: View {
     @ViewBuilder
     private var title: some View {
         if let logo = item.logoRef, look.details != .minimal {
-            ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit)
+            ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit) { ArtworkClock.shared?.detailsShown("logo") }
                 .frame(maxWidth: 640, maxHeight: 200, alignment: .bottomLeading)
                 .accessibilityLabel(item.name)
                 .accessibilityIdentifier("details.title")
@@ -210,7 +211,7 @@ struct DetailsView: View {
     }
 
     private var fullBleedBackdrop: some View {
-        ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: 1920)
+        ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: 1920) { ArtworkClock.shared?.detailsShown("backdrop") }
             .overlay {
                 LinearGradient(
                     stops: [.init(color: theme.background.opacity(0.2), location: 0), .init(color: theme.background.opacity(0.97), location: 0.85)],
