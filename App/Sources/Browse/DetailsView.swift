@@ -16,6 +16,8 @@ struct DetailsView: View {
     @State private var seasons: [MediaItem]
     @State private var episodes: [MediaItem]
     @State private var failure: String?
+    /// The logo that has loaded; until then the title is text.
+    @State private var shownLogo: ImageRef?
 
     init(item: MediaItem, store: LibraryStore) {
         _item = State(initialValue: item)
@@ -111,20 +113,31 @@ struct DetailsView: View {
         .padding(.bottom, 20)
     }
 
+    /// The logo when there is one, with the name in its place until it loads.
     @ViewBuilder
     private var title: some View {
         if let logo = item.logoRef, look.details != .minimal {
-            ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit) { ArtworkClock.shared?.detailsShown("logo") }
+            let loaded = shownLogo == logo || session.artwork.cachedImage(logo, width: 1200) != nil
+            ZStack(alignment: .bottomLeading) {
+                if !loaded { name }
+                ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit, label: item.name) {
+                    shownLogo = logo
+                    ArtworkClock.shared?.detailsShown("logo")
+                }
                 .frame(maxWidth: 640, maxHeight: 200, alignment: .bottomLeading)
-                .accessibilityLabel(item.name)
                 .accessibilityIdentifier("details.title")
+            }
         } else {
-            Text(item.name)
-                .font(.system(size: 76, weight: .bold))
-                .lineLimit(2)
-                .frame(maxWidth: 1300, alignment: .leading)
-                .accessibilityIdentifier("details.title")
+            name
         }
+    }
+
+    private var name: some View {
+        Text(item.name)
+            .font(.system(size: 76, weight: .bold))
+            .lineLimit(2)
+            .frame(maxWidth: 1300, alignment: .leading)
+            .accessibilityIdentifier("details.title")
     }
 
     /// Year, the ratings Jellyfin has, runtime, then the official rating as a badge.

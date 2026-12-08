@@ -10,6 +10,8 @@ struct ArtworkView: View {
     /// Pixels wide to decode at.
     let pixelWidth: Int
     var contentMode = ContentMode.fill
+    /// What VoiceOver reads for the image; without one, the image is decorative.
+    var label: String?
     /// Runs once the image is on screen.
     var shown: () -> Void = {}
 
@@ -26,7 +28,7 @@ struct ArtworkView: View {
         let image = loaded?.ref == ref ? loaded?.image : ref.flatMap { session.artwork.cachedImage($0, width: pixelWidth) }
         ZStack {
             if let image {
-                Image(decorative: image, scale: 1)
+                (label.map { Image(image, scale: 1, label: Text($0)) } ?? Image(decorative: image, scale: 1))
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
             } else if contentMode == .fill {

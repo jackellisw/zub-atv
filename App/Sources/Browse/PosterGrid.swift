@@ -125,6 +125,9 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     private var order: [ItemID] = []
     private var dataSource: UICollectionViewDiffableDataSource<Int, ItemID>!
     private var settle: DispatchWorkItem?
+    /// Artwork fetched ahead of the cells that will show it, until they have been on
+    /// screen and left, or the grid calls the prefetch off.
+    private var prefetching: [ItemID: Task<Void, Never>] = [:]
 
     private var rendition: ArtworkRendition {
         let scale = traitCollection.displayScale
@@ -202,13 +205,36 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     }
 
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
-        let refs = indexPaths.compactMap { dataSource.itemIdentifier(for: $0).flatMap { items[$0].flatMap(look.artwork(for:)) } }
-        artwork.prefetch(refs, width: rendition.width, cornerRadius: rendition.cornerRadius)
+        let rendition = rendition
+        for id in indexPaths.compactMap(dataSource.itemIdentifier(for:)) where prefetching[id] == nil {
+            guard let ref = items[id].flatMap(look.artwork(for:)),
+                  artwork.cachedImage(ref, width: rendition.width, cornerRadius: rendition.cornerRadius) == nil
+            else { continue }
+            prefetching[id] = Task { [artwork] in
+                _ = try? await artwork.image(ref, width: rendition.width, cornerRadius: rendition.cornerRadius, priority: .prefetch)
+            }
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
+        for id in indexPaths.compactMap(dataSource.itemIdentifier(for:)) {
+            prefetching.removeValue(forKey: id)?.cancel()
+        }
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        (cell as? ArtworkCell)?.loader.resume()
+    }
+
+    /// A cell that scrolled away stops loading, so what is on screen loads first.
+    override func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        (cell as? ArtworkCell)?.loader.pause()
+        if let id = dataSource.itemIdentifier(for: indexPath) { prefetching.removeValue(forKey: id)?.cancel() }
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
         ArtworkClock.shared?.scrolled { [weak collectionView] in
-            collectionView?.visibleCells.count { !(($0 as? ArtworkCell)?.showsArtwork ?? true) } ?? 0
+            collectionView?.visibleCells.count { !(($0 as? ArtworkCell)?.loader.showsArtwork ?? true) } ?? 0
         }
         guard let monitor = FrameMonitor.shared else { return }
         monitor.scrolling = true
@@ -220,11 +246,9 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     }
 }
 
-/// A cell that loads its artwork through an `ArtworkLoader`.
 @MainActor
-protocol ArtworkCell {
-    /// Whether the cell's artwork is on screen, or it has none to show.
-    var showsArtwork: Bool { get }
+private protocol ArtworkCell {
+    var loader: ArtworkLoader { get }
 }
 
 /// The pixel size a grid decodes artwork at, and the point size it draws it.
@@ -238,29 +262,46 @@ struct ArtworkRendition: Equatable {
 /// placeholder the shape of the artwork until the decode lands.
 @MainActor
 private final class ArtworkLoader {
+    private let view: UIImageView
     private var ref: ImageRef?
     private var rendition: ArtworkRendition?
+    private var artwork: ArtworkCache?
     private var loading: Task<Void, Never>?
+    /// The artwork is on screen, or there is none to show.
     private(set) var showsArtwork = false
 
-    func load(_ ref: ImageRef?, into view: UIImageView, artwork: ArtworkCache, rendition: ArtworkRendition) {
+    init(_ view: UIImageView) { self.view = view }
+
+    func load(_ ref: ImageRef?, artwork: ArtworkCache, rendition: ArtworkRendition) {
         guard ref != self.ref || rendition != self.rendition else { return }
         self.ref = ref
         self.rendition = rendition
-        loading?.cancel()
+        self.artwork = artwork
+        pause()
         let placeholder = Self.placeholder(rendition.size)
         view.image = ref.flatMap { artwork.cachedImage($0, width: rendition.width, cornerRadius: rendition.cornerRadius) }
             .map { UIImage(cgImage: $0) } ?? placeholder
         showsArtwork = view.image !== placeholder || ref == nil
-        guard let ref, !showsArtwork else { return }
-        loading = Task { [weak self, weak view] in
+        resume()
+    }
+
+    /// Fetches the artwork unless it is showing or on its way.
+    func resume() {
+        guard !showsArtwork, loading == nil, let ref, let rendition, let artwork else { return }
+        loading = Task { [weak self] in
             guard let decoded = try? await artwork.image(ref, width: rendition.width, cornerRadius: rendition.cornerRadius),
-                  let self, self.ref == ref, let view
+                  let self, self.ref == ref
             else { return }
             view.image = UIImage(cgImage: decoded)
             showsArtwork = true
             ArtworkClock.shared?.cellShowedImage()
         }
+    }
+
+    /// Stops a load in flight; `resume` starts it again.
+    func pause() {
+        loading?.cancel()
+        loading = nil
     }
 
     private static var placeholders: [String: UIImage] = [:]
@@ -288,8 +329,7 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
     private let title = UILabel()
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let progress = UIProgressView(progressViewStyle: .default)
-    private let loader = ArtworkLoader()
-    var showsArtwork: Bool { loader.showsArtwork }
+    fileprivate lazy var loader = ArtworkLoader(image)
     private var aspect: NSLayoutConstraint!
 
     override init(frame: CGRect) {
@@ -356,7 +396,7 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         // A landscape card falls back to a poster when the item has no wide artwork;
         // only then is the view clipped, since the poster is taller than the card.
         image.clipsToBounds = look.style == .landscape && ref?.kind == .primary && item.kind != .episode
-        loader.load(ref, into: image, artwork: artwork, rendition: rendition)
+        loader.load(ref, artwork: artwork, rendition: rendition)
     }
 }
 
@@ -369,8 +409,7 @@ final class ListCell: UICollectionViewCell, ArtworkCell {
     private let facts = UILabel()
     private let overview = UILabel()
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
-    private let loader = ArtworkLoader()
-    var showsArtwork: Bool { loader.showsArtwork }
+    fileprivate lazy var loader = ArtworkLoader(image)
     private var thumbWidth: NSLayoutConstraint!
 
     override init(frame: CGRect) {
@@ -448,6 +487,6 @@ final class ListCell: UICollectionViewCell, ArtworkCell {
         overview.isHidden = item.overview?.isEmpty ?? true
         watched.isHidden = !item.userData.played
         thumbWidth.constant = look.artworkWidth
-        loader.load(item.posterRef, into: image, artwork: artwork, rendition: rendition)
+        loader.load(item.posterRef, artwork: artwork, rendition: rendition)
     }
 }

@@ -7,9 +7,19 @@ import UniformTypeIdentifiers
 import ZenCache
 import ZenCore
 
-/// Serves a 400x600 PNG for every request after a short delay, and counts requests per URL.
+/// Serves a 400x600 PNG for every request after a short delay, or, for a URL the test
+/// holds, once it releases it. Records every request in the order it reached the server,
+/// and the ones cancelled before their response.
 final class ImageStub: URLProtocol, @unchecked Sendable {
-    static let requests = Mutex<[URL: Int]>([:])
+    struct State {
+        var started: [URL] = []
+        var cancelled: [URL] = []
+        var held: Set<URL> = []
+        var waiting: [URL: ImageStub] = [:]
+    }
+
+    static let state = Mutex(State())
+    private let finished = Mutex(false)
     static let png: Data = {
         let context = CGContext(data: nil, width: 400, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -22,11 +32,30 @@ final class ImageStub: URLProtocol, @unchecked Sendable {
         return data as Data
     }()
 
-    static func count(_ url: URL) -> Int { requests.withLock { $0[url, default: 0] } }
+    static func count(_ url: URL) -> Int { state.withLock { $0.started.count { $0 == url } } }
+    static func started(_ url: URL) -> Bool { count(url) > 0 }
+    static func wasCancelled(_ url: URL) -> Bool { state.withLock { $0.cancelled.contains(url) } }
+    /// Where `url` first reached the server among all requests so far.
+    static func order(_ url: URL) -> Int? { state.withLock { $0.started.firstIndex(of: url) } }
 
-    static var session: URLSession {
+    /// Requests for `url` get no response until `release(url)`.
+    static func hold(_ url: URL) { state.withLock { _ = $0.held.insert(url) } }
+
+    static func release(_ url: URL) {
+        let request = state.withLock { s in
+            s.held.remove(url)
+            return s.waiting.removeValue(forKey: url)
+        }
+        request?.respond()
+    }
+
+    static var session: URLSession { session(connections: 6) }
+
+    /// A session that opens at most `connections` connections to a host.
+    static func session(connections: Int) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ImageStub.self]
+        configuration.httpMaximumConnectionsPerHost = connections
         return URLSession(configuration: configuration)
     }
 
@@ -35,16 +64,39 @@ final class ImageStub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
-        Self.requests.withLock { $0[url, default: 0] += 1 }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { [self] in
-            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "image/png"])!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Self.png)
-            client?.urlProtocolDidFinishLoading(self)
+        let held = Self.state.withLock { s in
+            s.started.append(url)
+            guard s.held.contains(url) else { return false }
+            s.waiting[url] = self
+            return true
         }
+        guard !held else { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { [self] in respond() }
     }
 
-    override func stopLoading() {}
+    private func respond() {
+        guard finished.withLock({ done in defer { done = true }; return !done }) else { return }
+        let url = request.url!
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "image/png"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.png)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// URLSession calls this when a request ends either way; before a response, it was cancelled.
+    override func stopLoading() {
+        guard finished.withLock({ done in defer { done = true }; return !done }) else { return }
+        Self.state.withLock { $0.cancelled.append(request.url!) }
+    }
+}
+
+/// Waits up to two seconds for `condition`.
+private func eventually(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return condition()
 }
 
 private func poster() -> ImageRef { ImageRef(item: ItemID(rawValue: UUID().uuidString), kind: .primary, tag: "t1") }
@@ -109,4 +161,70 @@ private func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8 {
     #expect(alpha(square, x: 0, y: 0) == 255)
     #expect(cache.cachedImage(ref, width: 200, cornerRadius: 24) != nil)
     #expect(ImageStub.count(server.imageURL(ref, maxWidth: 200)) == 1)
+}
+
+@Test func cancellingTheOnlyCallerCancelsTheRequest() async throws {
+    let server = FakeServer()
+    let cache = ArtworkCache(directory: temporaryCache(), server: server, session: ImageStub.session)
+    let ref = poster()
+    let url = server.imageURL(ref, maxWidth: 200)
+    ImageStub.hold(url)
+    let caller = Task { try await cache.image(ref, width: 200) }
+    #expect(await eventually { ImageStub.started(url) })
+
+    caller.cancel()
+
+    await #expect(throws: CancellationError.self) { try await caller.value }
+    #expect(await eventually { ImageStub.wasCancelled(url) })
+    ImageStub.release(url)
+}
+
+@Test func cancellingOneOfTwoCallersKeepsTheRequest() async throws {
+    let server = FakeServer()
+    let cache = ArtworkCache(directory: temporaryCache(), server: server, session: ImageStub.session)
+    let ref = poster()
+    let url = server.imageURL(ref, maxWidth: 200)
+    ImageStub.hold(url)
+    let leaving = Task { try await cache.image(ref, width: 200) }
+    let staying = Task { try await cache.image(ref, width: 200, priority: .prefetch) }
+    #expect(await eventually { ImageStub.started(url) })
+    try await Task.sleep(for: .milliseconds(100))
+
+    leaving.cancel()
+    await #expect(throws: CancellationError.self) { try await leaving.value }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(!ImageStub.wasCancelled(url))
+
+    ImageStub.release(url)
+    let image = try await staying.value
+    #expect(image.width == 200)
+    #expect(ImageStub.count(url) == 1)
+}
+
+@Test func visibleImagesLoadBeforeQueuedPrefetches() async throws {
+    let server = FakeServer()
+    let cache = ArtworkCache(directory: temporaryCache(), server: server, session: ImageStub.session(connections: 1))
+    let first = poster()
+    let firstURL = server.imageURL(first, maxWidth: 200)
+    ImageStub.hold(firstURL)
+    let busy = Task { try await cache.image(first, width: 200) }
+    #expect(await eventually { ImageStub.started(firstURL) })
+
+    // The one connection is busy: these queue behind it.
+    let prefetched = [poster(), poster()]
+    let prefetches = prefetched.map { ref in Task { try await cache.image(ref, width: 200, priority: .prefetch) } }
+    try await Task.sleep(for: .milliseconds(100))
+    let visible = poster()
+    let shown = Task { try await cache.image(visible, width: 200) }
+    try await Task.sleep(for: .milliseconds(100))
+
+    ImageStub.release(firstURL)
+    _ = try await (busy.value, shown.value)
+    for prefetch in prefetches { _ = try await prefetch.value }
+
+    let visibleOrder = try #require(ImageStub.order(server.imageURL(visible, maxWidth: 200)))
+    for ref in prefetched {
+        let order = try #require(ImageStub.order(server.imageURL(ref, maxWidth: 200)))
+        #expect(visibleOrder < order)
+    }
 }

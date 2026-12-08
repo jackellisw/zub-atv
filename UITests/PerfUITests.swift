@@ -69,6 +69,8 @@ final class PerfUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         remote.press(.select)
         XCTAssert(app.buttons["details.play"].waitForExistence(timeout: 10), "details page did not open")
+        snapshot("first-browse-details-opened")
         RunLoop.current.run(until: Date().addingTimeInterval(15))
+        snapshot("first-browse-details-loaded")
     }
 }
