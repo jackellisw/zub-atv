@@ -14,6 +14,9 @@ public struct PlayerStats: Hashable, Sendable {
         public var transfer: String
     }
 
+    /// The engine playing, and how it reads the file or why mpv plays it.
+    public var engine: EngineKind?
+    public var engineNote: String?
     public var resolution: Resolution?
     public var videoCodec: String?
     public var audioCodec: String?
@@ -50,7 +53,7 @@ extension PlayerStats: CustomStringConvertible {
         let color = colorSpace.map { "\($0.primaries)/\($0.transfer)" } ?? "-"
         let range = dynamicRange.map { String(describing: $0) } ?? "-"
         return [
-            size, videoCodec ?? "-", "hwdec=\(hardwareDecoder ?? "no")",
+            "engine=\(engine?.rawValue ?? "-")", size, videoCodec ?? "-", "hwdec=\(hardwareDecoder ?? "no")",
             "fps=\(fps.map { String(format: "%.3f", $0) } ?? "-")",
             "drop=\(droppedFrames)/\(decoderDroppedFrames)",
             "vbr=\(rate(videoBitrate))", "audio=\(audioCodec ?? "-")", "abr=\(rate(audioBitrate))",

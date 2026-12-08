@@ -4,8 +4,8 @@ import ZenCore
 @testable import ZenPlayer
 
 @Test func stateIsLoadingUntilTheFirstFrame() {
-    var p = MPVPlayback(phase: .opening)
-    p.pausedForCache = true
+    var p = EnginePlayback(phase: .opening)
+    p.stalled = true
     #expect(p.state == .loading)
     #expect(!p.fileIsOpen)
     p.phase = .opened
@@ -13,18 +13,18 @@ import ZenCore
     #expect(p.fileIsOpen)
     p.phase = .loaded
     #expect(p.state == .buffering)
-    p.pausedForCache = false
+    p.stalled = false
     #expect(p.state == .playing)
 }
 
 @Test func pauseWinsOverBufferingAndEndWinsOverPause() {
-    var p = MPVPlayback(phase: .loaded, seeking: true)
+    var p = EnginePlayback(phase: .loaded, seeking: true)
     #expect(p.state == .buffering)
     p.paused = true
     #expect(p.state == .paused)
-    p.eofReached = true
+    p.ended = true
     #expect(p.state == .ended)
-    #expect(MPVPlayback(phase: .failed(.playbackFailed("loading failed"))).state == .failed(.playbackFailed("loading failed")))
+    #expect(EnginePlayback(phase: .failed(.playbackFailed("loading failed"))).state == .failed(.playbackFailed("loading failed")))
 }
 
 /// Shape of mpv's `track-list` for an MKV with two audio tracks, two embedded subtitles and a sidecar.

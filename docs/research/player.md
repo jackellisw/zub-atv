@@ -219,6 +219,8 @@ NuvioTVOS also times out a switch that never settles, and it skips a new request
 
 ## 4. Native path for Dolby Vision
 
+Built in step 2. [native-dv-evidence.md](native-dv-evidence.md) checks this section against live servers. It adds three facts. Jellyfin appends an H.264 encode variant to every HDR master playlist, so the app strips that variant. The range list must name `DOVI` for any Dolby Vision profile. The simulator refuses HEVC behind a master playlist.
+
 ### What AVPlayer plays on tvOS
 
 | Item | Native support | Source |

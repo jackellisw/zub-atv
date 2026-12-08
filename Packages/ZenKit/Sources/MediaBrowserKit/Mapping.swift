@@ -211,9 +211,10 @@ package extension Connection {
         let index = Self.playerIndexes(streams)
         var query = ["static": "true", "mediaSourceId": source.Id]
         query["playSessionId"] = info.PlaySessionId
+        let file = keyedURL("/Videos/\(item.Id)/stream", query)
 
         return PlaybackSource(
-            url: keyedURL("/Videos/\(item.Id)/stream", query),
+            url: file,
             origin: .server(item: ItemID(rawValue: item.Id), mediaSourceID: source.Id, playSessionID: info.PlaySessionId),
             title: title(item),
             seriesID: item.kind == .episode ? item.SeriesId.map(ItemID.init(rawValue:)) : nil,
@@ -234,7 +235,8 @@ package extension Connection {
             segments: (segments.compactMap(\.segment) + chapters.markerSegments(runtime: runtime)).sorted { $0.start < $1.start },
             trickplay: trickplay(item.Trickplay?[source.Id], item: item.Id, source: source.Id),
             startPosition: item.UserData?.PlaybackPositionTicks.map(Wire.seconds) ?? 0,
-            fileSize: source.Size
+            fileSize: source.Size,
+            native: nativeSource(item: item.Id, source: source, playSessionID: info.PlaySessionId, file: file, index: index)
         )
     }
 

@@ -27,41 +27,6 @@ enum MPVOptions {
     }
 }
 
-/// What mpv has reported about the current file. `state` is the one value the app sees.
-struct MPVPlayback: Hashable {
-    enum Phase: Hashable {
-        case idle
-        /// `loadfile` is sent; mpv has not opened the file yet.
-        case opening
-        /// mpv opened the file and picked its tracks; no frame yet.
-        case opened
-        case loaded
-        case failed(PlayerError)
-    }
-
-    var phase = Phase.idle
-    var paused = false
-    var pausedForCache = false
-    var seeking = false
-    var eofReached = false
-
-    var state: PlayerState {
-        switch phase {
-        case .idle: .idle
-        case .opening, .opened: .loading
-        case .failed(let error): .failed(error)
-        case .loaded:
-            if eofReached { .ended }
-            else if paused { .paused }
-            else if pausedForCache || seeking { .buffering }
-            else { .playing }
-        }
-    }
-
-    /// Track choices sent before this would be overwritten when mpv opens the file.
-    var fileIsOpen: Bool { phase == .opened || phase == .loaded }
-}
-
 /// mpv's `track-list`, mapped to the stream indexes the app selects by.
 struct MPVTrackList {
     enum Kind: String { case audio, sub }

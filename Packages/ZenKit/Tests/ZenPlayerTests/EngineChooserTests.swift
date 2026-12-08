@@ -3,15 +3,23 @@ import Testing
 import ZenCore
 @testable import ZenPlayer
 
+/// A source as the Jellyfin mapping returns it: a native variant per audio track Apple's player
+/// decodes, and a subtitle rendition per text subtitle.
 private func source(
     codec: String = "hevc", range: DynamicRange = .dolbyVision(profile: 8, compatibleWith: .hdr10),
     audio: [AudioTrack] = [AudioTrack(index: 1, language: "eng", codec: "eac3", isDefault: true)],
-    subtitles: [SubtitleTrack] = []
+    subtitles: [SubtitleTrack] = [], native: Bool = true
 ) -> PlaybackSource {
-    PlaybackSource(
+    let decoded: Set<String> = ["aac", "ac3", "eac3", "flac", "alac"]
+    return PlaybackSource(
         url: URL(string: "http://server/video.mkv")!, origin: .addon(addonID: "test", contentID: "1"), title: "Test",
         video: VideoTrack(codec: codec, width: 3840, height: 2160, frameRate: 23.976, range: range),
-        audio: audio, subtitles: subtitles
+        audio: audio, subtitles: subtitles,
+        native: native ? NativeSource(
+            delivery: .remux,
+            variants: audio.filter { decoded.contains($0.codec) }.map { .init(audioIndex: $0.index, url: URL(string: "http://server/master.m3u8?a=\($0.index)")!) },
+            subtitleOptions: subtitles.filter { !$0.isBitmap }.map(\.index)
+        ) : nil
     )
 }
 
@@ -65,13 +73,34 @@ private func rule(_ s: PlaybackSource, audio: Int? = nil, subtitle: Int? = nil, 
         SubtitleTrack(index: 4, language: "eng", codec: "subrip"),
     ]
     #expect(rule(source(subtitles: subtitles), subtitle: 2) == .mpv(.subtitle))
-    #expect(rule(source(subtitles: subtitles), subtitle: 3) == .mpv(.subtitle))
+    #expect(rule(source(subtitles: subtitles), subtitle: 3) == .mpv(.subtitle), "a rendition, but WebVTT drops its styling")
     #expect(rule(source(subtitles: subtitles), subtitle: 4) == .native(audioIndex: 1))
     #expect(rule(source(subtitles: subtitles), subtitle: nil) == .native(audioIndex: 1))
 }
 
-@Test func everySourcePlaysInMPVUntilTheNativeEngineExists() {
-    let native = source()
-    #expect(rule(native) == .native(audioIndex: 1))
-    #expect(EngineChooser.engine(for: native, audioIndex: nil, subtitleIndex: nil, hdrEligible: true) == .mpv)
+@Test func dolbyVisionPicksTheNativeEngine() {
+    #expect(EngineChooser.engine(for: source(), audioIndex: nil, subtitleIndex: nil, hdrEligible: true) == .native)
+    #expect(EngineChooser.engine(for: source(range: .hdr10), audioIndex: nil, subtitleIndex: nil, hdrEligible: true) == .mpv)
+}
+
+@Test func noStreamCopyFormMeansMPV() {
+    #expect(rule(source(native: false)) == .mpv(.unavailable), "Emby and addon streams")
+    #expect(rule(source(range: .hdr10, native: false)) == .mpv(.video), "the video reason comes first")
+}
+
+@Test func subtitleTheNativeFormDoesNotListUsesMPV() {
+    var s = source(subtitles: [SubtitleTrack(index: 5, language: "eng", codec: "subrip")])
+    s.native?.subtitleOptions = []
+    #expect(rule(s, subtitle: 5) == .mpv(.subtitle))
+    #expect(rule(s, subtitle: 9) == .mpv(.subtitle), "an index the source does not list")
+}
+
+@Test func tracksJudgeTheChoicesWhateverTheVideo() {
+    let hdr10 = source(range: .hdr10, audio: [
+        AudioTrack(index: 1, language: "eng", codec: "truehd", isDefault: true),
+        AudioTrack(index: 2, language: "eng", codec: "ac3"),
+    ], subtitles: [SubtitleTrack(index: 3, codec: "PGSSUB")])
+    #expect(EngineChooser.tracks(for: hdr10, audioIndex: nil, subtitleIndex: nil) == .native(audioIndex: 2))
+    #expect(EngineChooser.tracks(for: hdr10, audioIndex: nil, subtitleIndex: 3) == .mpv(.subtitle))
+    #expect(rule(hdr10) == .mpv(.video))
 }

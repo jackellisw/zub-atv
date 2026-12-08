@@ -162,6 +162,20 @@ struct LiveTests {
         #expect(try await server.playbackSource(for: episode.id).seriesID == show.id)
     }
 
+    /// Fetching a master playlist starts no remux job; the job starts with the first segment.
+    @Test func hdrDemoRemuxOffersAStreamCopy() async throws {
+        let server = try await Live.shared.value
+        let movie = try await Live.item(named: "HDR Demo", in: .movies)
+        let url = try #require(try await server.playbackSource(for: movie.id).native?.variant(audio: 1)?.url)
+        let (data, response) = try await URLSession.shared.data(from: url)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        let lines = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines)
+        let copy = try #require(lines.firstIndex { $0.contains("AllowVideoStreamCopy=true") })
+        #expect(lines[copy].contains("AudioCodec=copy"), "the server copies the E-AC-3 track")
+        #expect(lines[copy - 1].contains(#"VIDEO-RANGE=PQ,CODECS="hvc1."#))
+        #expect(lines.contains { $0.contains("AllowVideoStreamCopy=false") }, "the H.264 encode the app strips is still offered")
+    }
+
     @Test func hdrDemoReportsHDR10() async throws {
         let server = try await Live.shared.value
         let movie = try await Live.item(named: "HDR Demo", in: .movies)

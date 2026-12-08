@@ -8,13 +8,14 @@ public struct StatsRow: Hashable, Sendable {
 }
 
 extension PlayerStats {
-    /// The stats overlay, one compact row per concern. A dash marks a value mpv has not reported yet.
+    /// The stats overlay, one compact row per concern. A dash marks a value the engine has not reported yet.
     public var rows: [StatsRow] {
         let size = resolution.map { "\($0.width)×\($0.height)" }
         let rate = fps.map { String(format: "%.3f fps", $0) }
         let range = dynamicRange.map(Self.name)
         let color = colorSpace.map { "\($0.primaries) / \($0.transfer)" }
         return [
+            StatsRow(label: "Engine", value: join([engine?.rawValue, engineNote])),
             StatsRow(label: "Video", value: join([size, videoCodec.map(Codec.videoName), rate])),
             StatsRow(label: "Range", value: join([range, color])),
             StatsRow(label: "Decoder", value: hardwareDecoder ?? "software"),
