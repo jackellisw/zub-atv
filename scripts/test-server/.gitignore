@@ -6,3 +6,5 @@ seerr-config/
 emby-config/
 .env.emby
 bulk/
+media-dv/
+dv-state/

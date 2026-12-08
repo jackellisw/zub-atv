@@ -2,15 +2,19 @@
 # Starts (or reuses) the zen-jellyfin test server and converges it to a ready state:
 # wizard done, user zen/zenpass, Movies + Shows libraries scanned, trickplay built.
 # Every step reads current server state first, so re-running on a ready server is a fast no-op.
+# ZEN_NAME, ZEN_PORT, ZEN_STATE_DIR, ZEN_MEDIA and ZEN_EXPECT_{MOVIES,SERIES,EPISODES} point it at another server (see dv-up.sh).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-NAME=zen-jellyfin
+NAME=${ZEN_NAME:-zen-jellyfin}
 IMAGE=jellyfin/jellyfin:latest
-URL=http://localhost:8096
+PORT=${ZEN_PORT:-8096}
+URL=http://localhost:$PORT
+STATE_DIR=${ZEN_STATE_DIR:-$DIR} # holds config/, cache/ and .env
+MEDIA=${ZEN_MEDIA:-$DIR/media}
 USER_NAME=zen
 PASSWORD=zenpass
-EXPECT_MOVIES=3 EXPECT_SERIES=2 EXPECT_EPISODES=7
+EXPECT_MOVIES=${ZEN_EXPECT_MOVIES:-3} EXPECT_SERIES=${ZEN_EXPECT_SERIES:-2} EXPECT_EPISODES=${ZEN_EXPECT_EPISODES:-7}
 AUTH_BASE='MediaBrowser Client="zen-test-server", Device="script", DeviceId="zen-test-server", Version="1.0"'
 TOKEN=""
 
@@ -38,10 +42,10 @@ wait_for() { # seconds description command...
   die "timed out after ${secs}s waiting for $what"
 }
 
-[[ -d "$DIR/media/Movies" && -d "$DIR/media/Shows" ]] || die "no media; run ./make-media.sh first"
+[[ -d "$MEDIA/Movies" && -d "$MEDIA/Shows" ]] || die "no media; run ./make-media.sh first"
 
 # 1. Container.
-mkdir -p "$DIR/config" "$DIR/cache"
+mkdir -p "$STATE_DIR/config" "$STATE_DIR/cache"
 STATE=missing
 docker container inspect "$NAME" >/dev/null 2>&1 && STATE=$(docker container inspect -f '{{.State.Running}}' "$NAME")
 case "$STATE" in
@@ -49,8 +53,8 @@ case "$STATE" in
   false) log "starting existing container"; docker start "$NAME" >/dev/null ;;
   missing)
     log "creating container $NAME"
-    docker run -d --name "$NAME" -p 8096:8096 \
-      -v "$DIR/config:/config" -v "$DIR/cache:/cache" -v "$DIR/media:/media:ro" \
+    docker run -d --name "$NAME" -p "$PORT:8096" \
+      -v "$STATE_DIR/config:/config" -v "$STATE_DIR/cache:/cache" -v "$MEDIA:/media:ro" \
       "$IMAGE" >/dev/null ;;
 esac
 wait_for 120 "server health" sh -c "curl -fsS $URL/health | grep -q Healthy"
@@ -71,15 +75,15 @@ TOKEN=$(json 'd["AccessToken"]' <<<"$AUTH")
 USER_ID=$(json 'd["User"]["Id"]' <<<"$AUTH")
 
 write_env() {
-  cat >"$DIR/.env.tmp" <<EOF
+  cat >"$STATE_DIR/.env.tmp" <<EOF
 JELLYFIN_URL=$URL
 JELLYFIN_USER=$USER_NAME
 JELLYFIN_PASSWORD=$PASSWORD
 JELLYFIN_USER_ID=$USER_ID
 JELLYFIN_TOKEN=$TOKEN
 EOF
-  mv "$DIR/.env.tmp" "$DIR/.env"
-  log "ready at $URL (user $USER_NAME, id $USER_ID); wrote $DIR/.env"
+  mv "$STATE_DIR/.env.tmp" "$STATE_DIR/.env"
+  log "ready at $URL (user $USER_NAME, id $USER_ID); wrote $STATE_DIR/.env"
 }
 
 if counts_ok && trickplay_ok; then write_env; exit 0; fi
@@ -125,6 +129,6 @@ trickplay_ok || die "trickplay data missing after the trickplay task"
 
 # 7. Seed Next Up: mark each show's first episode played.
 api GET "/Items?Recursive=true&IncludeItemTypes=Episode&ParentIndexNumber=1&IndexNumber=1" | json '"\n".join(i["Id"] for i in d["Items"])' |
-  while read -r id; do api POST "/UserPlayedItems/$id?userId=$USER_ID" >/dev/null; done
+  while read -r id && [[ -n "$id" ]]; do api POST "/UserPlayedItems/$id?userId=$USER_ID" >/dev/null; done
 
 write_env

@@ -7,6 +7,11 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 MEDIA="$DIR/media"
 FFMPEG="${FFMPEG:-$(command -v ffmpeg || echo /opt/homebrew/bin/ffmpeg)}"
 TMP="$MEDIA/.tmp"
+if [[ "${ZEN_DOLBY_VISION:-}" == 1 ]]; then
+  for tool in x265 dovi_tool mkvmerge ffprobe; do
+    command -v "$tool" >/dev/null || { echo "error: ZEN_DOLBY_VISION=1 needs $tool; brew install x265 dovi_tool mkvtoolnix ffmpeg" >&2; exit 1; }
+  done
+fi
 mkdir -p "$TMP"
 
 ff() { "$FFMPEG" -hide_banner -loglevel error -y "$@"; }
@@ -180,6 +185,49 @@ for m in "Test Pattern|2020|1" "HDR Demo|2021|2" "Plain MP4|2019|3"; do
 done
 show_meta "Test Show (2022)" "Test Show" 2022 4
 show_meta "Other Show (2023)" "Other Show" 2023 5
+
+# Opt-in (ZEN_DOLBY_VISION=1): Dolby Vision movies in media-dv/, which only zen-jellyfin-dv mounts,
+# so the shared servers keep their counts. HEVC Main10 2160p 24 fps, 30 s, EAC3 5.1, English SRT.
+# x265 writes the RPU from dovi_tool into the stream; mkvmerge adds the DV configuration record,
+# which ffmpeg drops when muxing a raw HEVC stream.
+DV_MEDIA="$DIR/media-dv"
+dolby_vision() { # profile title year seed
+  local profile=$1 title=$2 year=$3 dir="$DV_MEDIA/Movies/$2 ($3)"
+  local out="$dir/$2 ($3).mkv" work="$TMP/dv-$1" frames=720
+  movie_nfo "$dir" "$title" "$year"
+  art "$dir" "$4"
+  if [[ -s "$out" ]]; then echo "exists  ${out#$DIR/}"; return; fi
+  mkdir -p "$work" "$dir"
+  printf '{"cm_version":"V40","length":%d,"source_min_pq":7,"source_max_pq":3079,
+  "level6":{"max_display_mastering_luminance":1000,"min_display_mastering_luminance":1,"max_content_light_level":1000,"max_frame_average_light_level":400},
+  "default_metadata_blocks":[{"Level1":{"min_pq":0,"max_pq":3079,"avg_pq":1229}}]}\n' "$frames" >"$work/rpu.json"
+  dovi_tool generate -j "$work/rpu.json" -p "$profile" -o "$work/rpu.bin" >/dev/null
+  local color=() # profile 5 carries IPTPQc2, which x265 signals itself
+  [[ "$profile" == 8.1 ]] && color=(--hdr10 --hdr10-opt --colorprim bt2020 --transfer smpte2084 --colormatrix bt2020nc
+    --master-display "G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)" --max-cll 1000,400)
+  ff -filter_complex "$(video 3840x2160 24 30)" -map '[v]' -pix_fmt yuv420p10le -f rawvideo - |
+    x265 --input - --input-res 3840x2160 --fps 24 --input-depth 10 --input-csp i420 --frames "$frames" \
+      --output-depth 10 --profile main10 --preset ultrafast --crf 36 --keyint 48 --repeat-headers \
+      --vbv-bufsize 40000 --vbv-maxrate 40000 --log-level error --no-progress ${color[@]+"${color[@]}"} \
+      --dolby-vision-profile "$profile" --dolby-vision-rpu "$work/rpu.bin" -o "$work/video.hevc"
+  printf '1\n00:00:00,000 --> 00:00:05,000\nEnglish subtitle line 1 at 0 seconds\n\n2\n00:00:10,000 --> 00:00:15,000\nEnglish subtitle line 2 at 10 seconds\n\n3\n00:00:20,000 --> 00:00:25,000\nEnglish subtitle line 3 at 20 seconds\n' >"$work/en.srt"
+  ff -f lavfi -t 30 -i "$SIX_CH" -i "$work/en.srt" -map 0:a -map 1:s -c:a eac3 -b:a 384k -c:s srt \
+    -metadata:s:a:0 language=eng -metadata:s:s:0 language=eng -metadata:s:s:0 title="English SRT" \
+    -disposition:s:0 0 "${COMMON[@]}" "$work/av.mka"
+  mkvmerge -q --deterministic 1 --no-date --disable-track-statistics-tags -o "$work/out.mkv" --title "$title" \
+    --default-duration 0:24fps "$work/video.hevc" "$work/av.mka"
+  ffprobe -v error -select_streams v:0 -show_entries stream_side_data=dv_profile -of csv=p=0 "$work/out.mkv" | grep -qx "${profile%.*}" ||
+    { echo "error: ${out#$DIR/} has no Dolby Vision configuration record" >&2; exit 1; }
+  mv "$work/out.mkv" "$out"
+  rm -rf "$work"
+  echo "created ${out#$DIR/}"
+}
+if [[ "${ZEN_DOLBY_VISION:-}" == 1 ]]; then
+  mkdir -p "$DV_MEDIA/Shows"
+  dolby_vision 8.1 "Dolby Vision Demo" 2022 6
+  dolby_vision 5 "Dolby Vision P5 Demo" 2023 7
+  du -sh "$DV_MEDIA"
+fi
 
 rm -rf "$TMP"
 du -sh "$MEDIA"

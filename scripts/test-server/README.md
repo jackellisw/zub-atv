@@ -7,6 +7,7 @@ A local Jellyfin in Docker (`zen-jellyfin`, http://localhost:8096) with generate
     ./check.sh        # print version, libraries, counts, Next Up, HDR, trickplay, MediaSegments; non-zero on bad counts
     ./seerr-up.sh     # start Seerr (zen-seerr, http://localhost:5055) linked to this Jellyfin
     ./emby-up.sh      # start Emby (zen-emby, http://localhost:8097) on the same media, write .env.emby
+    ./dv-up.sh        # start zen-jellyfin-dv (http://localhost:8099) on media-dv/, state and .env in dv-state/
     ./down.sh         # remove all three containers, keep config and media
     ./reset.sh        # down + delete config/cache/seerr-config/emby-config/.env/.env.emby, so the next up starts from scratch
 
@@ -19,3 +20,5 @@ Titles come from NFO files and online metadata is off, so names never change. Af
 Seerr (`ghcr.io/seerr-team/seerr:v3.5.2`) is set up through its own API: the first Jellyfin sign-in links the server and makes `zen` Seerr's admin, both libraries are enabled, and setup is marked done. It reaches Jellyfin at `host.docker.internal:8096` and needs internet for TMDB. `capture-seerr-fixtures.py` records SeerrKit's test fixtures from it, and SeerrKit's live tests run whenever it is up.
 
 Emby (`emby/embyserver:latest`, 4.10.3 when written) is set up through its own startup API the same way: user `zen` / `zenpass`, Movies and Shows from the NFO files with online fetchers off, each S01E01 played. It mounts `media/` read-only from the main checkout, so every worktree shares one copy. Its libraries keep resume points from the first second (`MinResumeDurationSeconds: 0`), since every test file is short. `emby-up.sh` writes `.env.emby` (`EMBY_URL`, `EMBY_USER`, `EMBY_PASSWORD`, `EMBY_USER_ID`, `EMBY_TOKEN`); EmbyKit's live tests run whenever it exists, and `capture-emby-fixtures.py` records EmbyKit's test fixtures from the server.
+
+Dolby Vision is opt-in: `ZEN_DOLBY_VISION=1 ./make-media.sh` also writes Dolby Vision Demo (2022, profile 8.1 over an HDR10 base layer) and Dolby Vision P5 Demo (2023, profile 5) to `media-dv/`: HEVC Main10 2160p 24 fps, 30 s, EAC3 5.1, English SRT. It needs `brew install x265 dovi_tool mkvtoolnix`; x265 embeds a `dovi_tool generate` RPU and mkvmerge writes the DV configuration record, which ffmpeg drops when muxing raw HEVC. Only `zen-jellyfin-dv` mounts `media-dv/`, so `zen-jellyfin` and `zen-emby` keep their counts. `dv-up.sh` runs `up.sh` with `ZEN_*` overrides (name, port, state dir, media dir, expected counts); `down.sh` and `reset.sh` leave it alone, so remove it with `docker rm -f zen-jellyfin-dv && rm -rf dv-state`.
