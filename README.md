@@ -19,6 +19,11 @@ product brief is [PROJECT_BRIEF.md](PROJECT_BRIEF.md); build progress is in
    ```
 4. Open `ZenMedia.xcodeproj`, pick your Apple TV, and run.
 
+Or, once Xcode is signed in to your Apple account and the Apple TV is paired
+(Xcode > Window > Devices and Simulators), run `scripts/install-tv.sh`. It
+finds the TV and your team, builds Release, installs and launches. With a free
+account the install stops opening after 7 days; rerun the script.
+
 ## Checks
 
 - `scripts/check.sh` runs the package tests on the Mac and builds the app for
