@@ -142,11 +142,34 @@ episode() { # show-dir file-prefix season episode title
 <episodedetails><title>$title</title><season>$s</season><episode>$e</episode><aired>${show: -5:4}-0$s-0$e</aired><plot>$prefix S${s}E${e}: $title.</plot></episodedetails>"
 }
 
+# English and French sidecar subtitles, so remembered subtitle choices can be checked across episodes.
+sidecars() { # episode path without .mkv, label
+  python3 - "$1" "$2" "$TMP" <<'PY'
+import os, sys
+base, label, tmp = sys.argv[1:]
+lines = {"eng": "English subtitle, {label}, {s} s", "fre": "Sous-titre français, {label}, {s} s"}
+for lang, text in lines.items():
+    out = f"{base}.{lang}.srt"
+    if os.path.exists(out):
+        continue
+    part = os.path.join(tmp, os.path.basename(out))
+    with open(part, "w") as f:
+        for i, s in enumerate(range(0, 120, 10)):
+            f.write(f"{i+1}\n00:{s//60:02d}:{s%60:02d},000 --> 00:{(s+5)//60:02d}:{(s+5)%60:02d},000\n{text.format(label=label, s=s)}\n\n")
+    os.replace(part, out)
+    print("created", out.split("/media/", 1)[1])
+PY
+}
+
 episode "Test Show (2022)" "Test Show" 1 1 "Pilot"
 episode "Test Show (2022)" "Test Show" 1 2 "Second Light"
 episode "Test Show (2022)" "Test Show" 1 3 "Third Signal"
 episode "Test Show (2022)" "Test Show" 2 1 "New Season"
 episode "Test Show (2022)" "Test Show" 2 2 "Finale"
+for e in "1 1 Pilot" "1 2 Second Light" "1 3 Third Signal" "2 1 New Season" "2 2 Finale"; do
+  read -r s n title <<<"$e"
+  sidecars "$(printf '%s/Shows/Test Show (2022)/Season %02d/Test Show - S%02dE%02d - %s' "$MEDIA" "$s" "$s" "$n" "$title")" "S${s}E${n}"
+done
 episode "Other Show (2023)" "Other Show" 1 1 "Beginning"
 episode "Other Show (2023)" "Other Show" 1 2 "Continuation"
 

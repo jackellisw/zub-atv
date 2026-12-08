@@ -12,7 +12,7 @@ A local Jellyfin in Docker (`zen-jellyfin`, http://localhost:8096) with generate
 
 `up.sh` is idempotent: on a ready server it only signs in and rewrites `.env` (`JELLYFIN_URL`, `JELLYFIN_USER`, `JELLYFIN_PASSWORD`, `JELLYFIN_USER_ID`, `JELLYFIN_TOKEN`). Login is `zen` / `zenpass`; Quick Connect is on.
 
-Media: Movies has Test Pattern (H.264 1080p 23.976, eng AAC 2.0 + fre AC3 5.1, eng SRT + styled ASS, chapters every 30 s), HDR Demo (HEVC Main10 2160p HDR10, EAC3 5.1) and Plain MP4 (H.264/AAC 25 fps). Shows has Test Show (S01 x3, S02 x2) and Other Show (S01 x2); each S01E01 is marked played to seed Next Up. Every frame shows its elapsed time top left, so seeks are visible.
+Media: Movies has Test Pattern (H.264 1080p 23.976, eng AAC 2.0 + fre AC3 5.1, eng SRT + styled ASS, chapters every 30 s), HDR Demo (HEVC Main10 2160p HDR10, EAC3 5.1) and Plain MP4 (H.264/AAC 25 fps). Shows has Test Show (S01 x3, S02 x2, each with English and French sidecar SRT subtitles) and Other Show (S01 x2); each S01E01 is marked played to seed Next Up. Every frame shows its elapsed time top left, so seeks are visible.
 
 Titles come from NFO files and online metadata is off, so names never change. After editing media, run `./reset.sh && ./up.sh`.
 
