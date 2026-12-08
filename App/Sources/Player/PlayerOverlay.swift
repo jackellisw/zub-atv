@@ -10,6 +10,7 @@ struct PlayerOverlay: View {
     let ended: (PlaybackEnd) -> Void
 
     private var mode: ControlsMode { controller.controls.mode }
+    private var barFocused: Bool { if case .buttons = mode { true } else { false } }
 
     var body: some View {
         ZStack {
@@ -29,21 +30,16 @@ struct PlayerOverlay: View {
                         .padding(.bottom, mode == .hidden ? 72 : 0)
                         .transition(.opacity)
                 }
-                if mode != .hidden, mode != .panel {
+                if mode != .hidden {
                     TransportBar(controller: controller)
                         .transition(.opacity)
                 }
-            }
-            if mode == .panel {
-                InfoPanel(controller: controller)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.2), value: mode)
         .animation(.easeOut(duration: 0.2), value: controller.overlay.card)
         .task { await controller.run() }
-        .onChange(of: mode == .panel) { modeChanged() }
+        .onChange(of: barFocused) { modeChanged() }
         .onChange(of: controller.end) { _, end in
             if let end { ended(end) }
         }
@@ -76,11 +72,13 @@ private struct TransportBar: View {
             }
             .font(.system(size: 24, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.8))
+            BarButtons(controller: controller)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 90)
         .padding(.top, 48)
-        .padding(.bottom, 56)
+        .padding(.bottom, 40)
         .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player.transport")
@@ -209,154 +207,255 @@ private struct SegmentCardView: View {
     }
 }
 
-// MARK: - Info panel
+// MARK: - Bar buttons and track menus
 
-private struct InfoPanel: View {
+private enum BarFocus: Hashable {
+    case subtitles, audio, stats
+    /// Nil is Off.
+    case subtitleRow(Int?)
+    case audioRow(Int)
+}
+
+/// Subtitles, Audio and Stats at the right end of the transport bar, as in Apple's player.
+/// Subtitles and Audio open a track menu above themselves.
+private struct BarButtons: View {
     let controller: PlayerController
-    @FocusState private var focused: Row?
-    @State private var placedFocus = false
+    @FocusState private var focused: BarFocus?
+    /// Where focus goes on the buttons: the first one, or the one whose menu just closed.
+    @State private var home = BarFocus.subtitles
 
-    private enum Row: Hashable {
-        case audio(Int), subtitlesOff, subtitle(Int), stats
+    private var openMenu: TrackMenu? {
+        if case .buttons(let menu) = controller.controls.mode { menu } else { nil }
     }
 
     var body: some View {
+        HStack(spacing: 20) {
+            if let name = focusedName {
+                Text(name)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.trailing, 6)
+            }
+            menuButton(.subtitles, focus: .subtitles, symbol: "captions.bubble", name: "Subtitles")
+            menuButton(.audio, focus: .audio, symbol: "speaker.wave.2", name: "Audio")
+                .disabled(controller.source.audio.isEmpty)
+            BarButton(symbol: "chart.bar.xaxis", name: "Stats", on: controller.showsStats) { controller.toggleStats() }
+                .focused($focused, equals: .stats)
+                .disabled(openMenu != nil)
+                .accessibilityIdentifier("player.button.stats")
+        }
+        // Focus arrives from UIKit next to wherever it last was, and a menu's rows turn
+        // focusable a little after they appear, so place it until it lands.
+        .task(id: controller.controls.mode) {
+            guard case .buttons = controller.controls.mode else {
+                home = .subtitles
+                return
+            }
+            for _ in 0..<15 {
+                guard let wanted, focused != wanted else { return }
+                focused = wanted
+                try? await Task.sleep(for: .milliseconds(35))
+            }
+        }
+    }
+
+    private var focusedName: String? {
+        switch focused {
+        case .subtitles?: "Subtitles"
+        case .audio?: "Audio"
+        case .stats?: controller.showsStats ? "Hide Stats" : "Show Stats"
+        default: nil
+        }
+    }
+
+    /// The button, or the current track in the open menu.
+    private var wanted: BarFocus? {
+        guard case .buttons(let menu) = controller.controls.mode else { return nil }
         let engine = controller.engine
         let source = controller.source
-        VStack(alignment: .leading, spacing: 20) {
-            Text(source.title)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
-                .lineLimit(1)
-                .padding(.leading, 18)
-                .accessibilityIdentifier("player.panel.title")
-            columns(engine: engine, source: source)
+        switch menu {
+        case nil:
+            return home
+        case .subtitles?:
+            let shown = engine.selectedSubtitleIndex.flatMap { index in source.subtitles.contains { $0.index == index } ? index : nil }
+            return .subtitleRow(shown)
+        case .audio?:
+            return (engine.selectedAudioIndex ?? source.audio.first?.index).map(BarFocus.audioRow)
         }
-        .padding(32)
-        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 28))
-        .padding(.top, 48)
-        .padding(.horizontal, 90)
-        // Focus enters from UIKit next to wherever it last was, and SwiftUI's default-focus
-        // hints do not apply to that. So the first arrival moves it to the playing audio track.
-        .onChange(of: focused) { _, row in
-            guard row != nil, !placedFocus else { return }
-            placedFocus = true
-            if let audio = controller.engine.selectedAudioIndex ?? controller.source.audio.first?.index {
-                focused = .audio(audio)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("player.panel")
     }
 
-    private func columns(engine: any PlayerEngine, source: PlaybackSource) -> some View {
-        HStack(alignment: .top, spacing: 48) {
-            PanelColumn(title: "Audio", rows: source.audio.count) {
-                if source.audio.isEmpty { PanelEmpty() }
-                ForEach(source.audio) { track in
-                    PanelRow(name: track.displayName, detail: track.displayDetail, selected: engine.selectedAudioIndex == track.index) {
-                        controller.selectAudio(track)
-                    }
-                    .focused($focused, equals: .audio(track.index))
-                    .accessibilityIdentifier("player.audio.\(track.index)")
-                }
+    private func menuButton(_ menu: TrackMenu, focus: BarFocus, symbol: String, name: String) -> some View {
+        BarButton(symbol: symbol, name: name, on: false) {
+            home = focus
+            controller.open(menu)
+        }
+        .focused($focused, equals: focus)
+        .disabled(openMenu != nil)
+        .accessibilityIdentifier("player.button.\(name.lowercased())")
+        .overlay(alignment: .bottomTrailing) {
+            if openMenu == menu {
+                TrackMenuView(title: name, rows: rows(for: menu), focused: $focused)
+                    .offset(y: -(BarButton.size + 24))
+                    .accessibilityIdentifier("player.menu.\(name.lowercased())")
+                    .transition(.opacity)
             }
-            PanelColumn(title: "Subtitles", rows: source.subtitles.count + 1) {
-                PanelRow(name: "Off", detail: nil, selected: engine.selectedSubtitleIndex == nil) {
-                    controller.selectSubtitle(nil)
-                }
-                .focused($focused, equals: .subtitlesOff)
-                .accessibilityIdentifier("player.subtitle.off")
-                ForEach(source.subtitles) { track in
-                    PanelRow(name: track.displayName, detail: track.displayDetail, selected: engine.selectedSubtitleIndex == track.index) {
-                        controller.selectSubtitle(track)
-                    }
-                    .focused($focused, equals: .subtitle(track.index))
-                    .accessibilityIdentifier("player.subtitle.\(track.index)")
-                }
+        }
+    }
+
+    private func rows(for menu: TrackMenu) -> [TrackMenuView.Row] {
+        let engine = controller.engine
+        let source = controller.source
+        switch menu {
+        case .subtitles:
+            let off = TrackMenuView.Row(
+                focus: .subtitleRow(nil), name: "Off", detail: nil, selected: engine.selectedSubtitleIndex == nil,
+                identifier: "player.subtitle.off"
+            ) { controller.selectSubtitle(nil) }
+            return [off] + source.subtitles.map { track in
+                TrackMenuView.Row(
+                    focus: .subtitleRow(track.index), name: track.displayName, detail: track.displayDetail,
+                    selected: engine.selectedSubtitleIndex == track.index, identifier: "player.subtitle.\(track.index)"
+                ) { controller.selectSubtitle(track) }
             }
-            PanelColumn(title: "Stats", rows: 1) {
-                PanelRow(name: "Show Stats", detail: "Video, network, buffer", selected: controller.showsStats) {
-                    controller.toggleStats()
-                }
-                .focused($focused, equals: .stats)
-                .accessibilityIdentifier("player.stats.toggle")
+        case .audio:
+            return source.audio.map { track in
+                TrackMenuView.Row(
+                    focus: .audioRow(track.index), name: track.displayName, detail: track.displayDetail,
+                    selected: engine.selectedAudioIndex == track.index, identifier: "player.audio.\(track.index)"
+                ) { controller.selectAudio(track) }
             }
         }
     }
 }
 
-private struct PanelColumn<Rows: View>: View {
-    let title: String
-    /// More rows than fit (a remux with twenty subtitles) scroll in a fixed height; fewer
-    /// stay a plain stack, so the panel is only as tall as its rows.
-    let rowCount: Int
-    let rows: Rows
+private struct BarButton: View {
+    static let size: CGFloat = 64
 
-    private static var rowsThatFit: Int { 7 }
-
-    init(title: String, rows rowCount: Int, @ViewBuilder rows: () -> Rows) {
-        self.title = title
-        self.rowCount = rowCount
-        self.rows = rows()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased())
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.55))
-                .padding(.leading, 18)
-            if rowCount > Self.rowsThatFit {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) { rows }
-                }
-                .scrollClipDisabled()
-                .frame(height: 440)
-            } else {
-                VStack(alignment: .leading, spacing: 2) { rows }
-            }
-        }
-        .frame(width: 440, alignment: .leading)
-    }
-}
-
-private struct PanelEmpty: View {
-    var body: some View {
-        Text("None").font(.system(size: 24)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 18)
-    }
-}
-
-private struct PanelRow: View {
+    let symbol: String
     let name: String
-    let detail: String?
-    let selected: Bool
+    let on: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 20, weight: .bold))
-                    .opacity(selected ? 1 : 0)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.system(size: 26, weight: .medium))
-                    if let detail, !detail.isEmpty {
-                        Text(detail).font(.system(size: 20)).opacity(0.7).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
+            Image(systemName: symbol)
+                .font(.system(size: 26, weight: .semibold))
+                .frame(width: Self.size, height: Self.size)
         }
-        .buttonStyle(PanelRowStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .buttonStyle(BarButtonStyle(on: on))
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
-/// Apple's player panel: plain rows, white with dark text under focus.
-private struct PanelRowStyle: ButtonStyle {
+/// A round button: white with a dark symbol under focus, brighter while its toggle is on.
+private struct BarButtonStyle: ButtonStyle {
+    let on: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        RoundButton(configuration: configuration, on: on)
+    }
+
+    private struct RoundButton: View {
+        let configuration: Configuration
+        let on: Bool
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(focused ? Color.black : Color.white)
+                .background(focused ? Color.white : Color.white.opacity(on ? 0.45 : 0.16), in: .circle)
+                .scaleEffect(focused ? (configuration.isPressed ? 1.04 : 1.12) : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+    }
+}
+
+/// A track list above its button. Every row has the same height and the same two columns,
+/// a fixed checkmark column and a text column, and the title sits over the text column, so
+/// names, details and checkmarks line up whatever the title's length or the track count.
+private struct TrackMenuView: View {
+    struct Row: Identifiable {
+        let focus: BarFocus
+        let name: String
+        let detail: String?
+        let selected: Bool
+        let identifier: String
+        let choose: () -> Void
+
+        var id: BarFocus { focus }
+    }
+
+    let title: String
+    let rows: [Row]
+    let focused: FocusState<BarFocus?>.Binding
+
+    private static let width: CGFloat = 600
+    private static let rowHeight: CGFloat = 80
+    private static let rowSpacing: CGFloat = 4
+    /// More rows than this scroll, with half of the next one showing.
+    private static let rowsShown = 7
+    private static let inset: CGFloat = 20
+    private static let checkWidth: CGFloat = 28
+    private static let gap: CGFloat = 16
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
+                .padding(.leading, Self.inset + Self.checkWidth + Self.gap)
+                .padding(.top, 6)
+            if rows.count > Self.rowsShown {
+                ScrollView { list }
+                    .frame(height: (CGFloat(Self.rowsShown) + 0.5) * (Self.rowHeight + Self.rowSpacing))
+            } else {
+                list
+            }
+        }
+        .padding(14)
+        .frame(width: Self.width)
+        .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var list: some View {
+        VStack(spacing: Self.rowSpacing) {
+            ForEach(rows) { row in
+                Button(action: row.choose) { label(row) }
+                    .buttonStyle(MenuRowStyle())
+                    .focused(focused, equals: row.focus)
+                    .accessibilityIdentifier(row.identifier)
+                    .accessibilityAddTraits(row.selected ? .isSelected : [])
+            }
+        }
+    }
+
+    private func label(_ row: Row) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 22, weight: .bold))
+                .frame(width: Self.checkWidth)
+                .opacity(row.selected ? 1 : 0)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.name)
+                    .font(.system(size: 26, weight: .medium))
+                if let detail = row.detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 20))
+                        .opacity(0.7)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Self.inset)
+        .frame(height: Self.rowHeight)
+    }
+}
+
+/// Apple's menu rows: plain, white with dark text under focus.
+private struct MenuRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         FocusRow(configuration: configuration)
     }

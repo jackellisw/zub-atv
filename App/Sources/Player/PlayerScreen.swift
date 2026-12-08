@@ -32,12 +32,12 @@ struct PlayerScreen: UIViewControllerRepresentable {
 }
 
 /// Hosts the video and the SwiftUI controls, and turns Siri Remote presses and touch-surface
-/// swipes into `RemoteInput`. While the info panel is open, arrows and select go to its
-/// buttons through the focus engine instead.
+/// swipes into `RemoteInput`. While the transport bar's buttons or a track menu have focus,
+/// arrows and select go to them through the focus engine instead.
 final class PlayerViewController: UIViewController {
     private let controller: PlayerController
     fileprivate(set) var onDismiss: (PlaybackEnd) -> Void
-    /// Holds focus while no panel is open, so remote presses reach this controller. It stays
+    /// Holds focus while the bar's buttons do not, so remote presses reach this controller. It stays
     /// focusable throughout: a focus update only moves focus when this controller already
     /// holds it, so taking focus away first would strand it.
     private let anchor = FocusAnchor()
@@ -75,6 +75,15 @@ final class PlayerViewController: UIViewController {
         view.addSubview(overlay.view)
         overlay.didMove(toParent: self)
 
+        // The full-screen cover the player is presented in dismisses it on Back with a press
+        // gesture of its own, whatever this controller does with the press. A Back gesture
+        // closer to focus wins over it, and only the views holding focus see the press.
+        for holder in [anchor, overlay.view!] {
+            let back = UITapGestureRecognizer(target: self, action: #selector(backPressed))
+            back.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
+            holder.addGestureRecognizer(back)
+        }
+
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
         pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
         view.addGestureRecognizer(pan)
@@ -88,35 +97,38 @@ final class PlayerViewController: UIViewController {
 
     // MARK: Focus
 
-    private var panelOpen: Bool { controller.controls.mode == .panel }
+    private var barFocused: Bool {
+        if case .buttons = controller.controls.mode { true } else { false }
+    }
 
     override var preferredFocusEnvironments: [any UIFocusEnvironment] {
-        panelOpen ? [overlay] : [anchor]
+        barFocused ? [overlay] : [anchor]
     }
 
-    /// While the panel is open, arrows cannot move focus off its buttons. A programmatic
-    /// update may still leave it on the anchor, which keeps the next request in reach.
+    /// While the bar has focus, arrows cannot move it off the bar; up reaches the controls
+    /// as `.up` instead. A programmatic update may still leave focus on the anchor, which
+    /// keeps the next request in reach.
     override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
-        !(panelOpen && context.nextFocusedView === anchor && !context.focusHeading.isEmpty)
+        !(barFocused && context.nextFocusedView === anchor && !context.focusHeading.isEmpty)
     }
 
-    /// Called when the panel opens or closes.
+    /// Called when focus moves onto the bar's buttons or off them.
     private func modeChanged() {
-        view.gestureRecognizers?.forEach { $0.isEnabled = !panelOpen }
+        view.gestureRecognizers?.forEach { $0.isEnabled = !barFocused }
         moveFocus(attempt: 0)
     }
 
-    /// SwiftUI makes the panel's buttons focusable a little after they appear, and an update
+    /// SwiftUI makes the bar's buttons focusable a little after they appear, and an update
     /// before then finds nothing and leaves focus on the anchor. So ask until focus is where
     /// the mode wants it, for half a second at most.
     private func moveFocus(attempt: Int) {
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
-        guard panelOpen, !focusIsInPanel, attempt < 15 else { return }
+        guard barFocused, !focusIsInOverlay, attempt < 15 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.035) { [weak self] in self?.moveFocus(attempt: attempt + 1) }
     }
 
-    private var focusIsInPanel: Bool {
+    private var focusIsInOverlay: Bool {
         guard let item = view.window?.windowScene?.focusSystem?.focusedItem else { return false }
         return overlay.contains(item)
     }
@@ -126,10 +138,15 @@ final class PlayerViewController: UIViewController {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         let unhandled = presses.filter { press in
             guard let input = input(for: press.type) else { return true }
-            controller.handle(input)
+            if input != .menu { controller.handle(input) }
             return false
         }
         if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
+    }
+
+    /// Menu arrives here, once per click, instead of in `pressesBegan`.
+    @objc private func backPressed() {
+        controller.handle(.menu)
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -148,7 +165,8 @@ final class PlayerViewController: UIViewController {
         switch type {
         case .menu: .menu
         case .playPause: .playPause
-        case _ where panelOpen: nil
+        case .upArrow where barFocused: .up
+        case _ where barFocused: nil
         case .select: .select
         case .leftArrow: .left
         case .rightArrow: .right
@@ -173,7 +191,7 @@ final class PlayerViewController: UIViewController {
                     controller.handle(.scrubBegan)
                 } else {
                     panAxis = .vertical
-                    if translation.y > 0 { controller.handle(.swipeDown) }
+                    if translation.y > 0 { controller.handle(.down) }
                 }
             }
             if panAxis == .horizontal {

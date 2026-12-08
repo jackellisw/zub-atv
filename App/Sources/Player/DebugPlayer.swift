@@ -13,6 +13,7 @@ import ZenPlayer
 ///                                     Progress is reported to it and an episode moves on to the next.
 ///     -ZenPlayStart <seconds>         start position, instead of the server's resume point
 ///     -ZenFakeSegments YES            an intro at 5–20 s and an outro over the last 20 s, on every source
+///     -ZenFakeTracks YES              two more audio tracks and nine more subtitles, some with long titles
 ///     -ZenShowStats YES               the stats overlay from the start
 ///     -ZenPlaySubtitle <index>        subtitle stream index to show, instead of the remembered choice
 ///     -ZenPlayExternalSubtitle <url>  a sidecar subtitle for -ZenPlayURL, listed as stream index 100
@@ -149,8 +150,31 @@ final class DebugPlayer {
     }
 
     private func fake(_ source: PlaybackSource) -> PlaybackSource {
-        fakeSegments ? Self.withFakeSegments(source) : source
+        var source = fakeSegments ? Self.withFakeSegments(source) : source
+        if defaults.bool(forKey: "ZenFakeTracks") {
+            source.audio += Self.fakeAudio
+            source.subtitles += Self.fakeSubtitles
+        }
+        return source
     }
+
+    /// Listed after the file's own tracks, to see a long menu; the file has no such streams.
+    private static let fakeAudio = [
+        AudioTrack(index: 200, language: "jpn", title: "Director's Commentary with the Cast and the Whole Crew", codec: "eac3", channels: 6),
+        AudioTrack(index: 201, language: "deu", codec: "truehd", channels: 8),
+    ]
+
+    private static let fakeSubtitles = [
+        SubtitleTrack(index: 200, language: "fre", title: "Forced Narrative (Signs and Songs Only, Theatrical Cut)", codec: "ass", isForced: true),
+        SubtitleTrack(index: 201, language: "spa", title: "Latin American", codec: "subrip"),
+        SubtitleTrack(index: 202, language: "por", title: "Brazilian", codec: "pgssub"),
+        SubtitleTrack(index: 203, language: "deu", codec: "subrip"),
+        SubtitleTrack(index: 204, language: "ita", title: "SDH", codec: "subrip"),
+        SubtitleTrack(index: 205, language: "jpn", codec: "pgssub"),
+        SubtitleTrack(index: 206, language: "kor", codec: "subrip"),
+        SubtitleTrack(index: 207, language: "chi", title: "Simplified Chinese with an unusually long descriptive title", codec: "subrip"),
+        SubtitleTrack(index: 208, codec: "webvtt"),
+    ]
 
     /// The test server has no segment provider.
     private nonisolated static func withFakeSegments(_ source: PlaybackSource) -> PlaybackSource {
@@ -196,6 +220,8 @@ private enum DebugError: Error, CustomStringConvertible {
     }
 }
 
+/// Shows the player in a full-screen cover, as the app does, so UI tests meet the
+/// presentation's own handling of Back.
 struct DebugPlayerView: View {
     let player: DebugPlayer
     @State private var phase = Phase.opening
@@ -208,8 +234,31 @@ struct DebugPlayerView: View {
     }
 
     var body: some View {
+        content.fullScreenCover(isPresented: playing) {
+            if case .playing(let controller) = phase {
+                PlayerScreen(controller: controller) { end in phase = .ended(end) }
+                    .ignoresSafeArea()
+                    .task { await player.script(controller) }
+            }
+        }
+    }
+
+    /// The player closes itself through `onDismiss`. Dismissed any other way, the session ends there.
+    private var playing: Binding<Bool> {
+        Binding(
+            get: { if case .playing = phase { true } else { false } },
+            set: { presented in
+                guard !presented, case .playing(let controller) = phase else { return }
+                controller.exit()
+                if let end = controller.end { phase = .ended(end) }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch phase {
-        case .opening:
+        case .opening, .playing:
             ProgressView("Opening…")
                 .task {
                     do {
@@ -219,10 +268,6 @@ struct DebugPlayerView: View {
                         phase = .failed(String(describing: error))
                     }
                 }
-        case .playing(let controller):
-            PlayerScreen(controller: controller) { end in phase = .ended(end) }
-                .ignoresSafeArea()
-                .task { await player.script(controller) }
         case .failed(let message):
             Text(message).foregroundStyle(.red).padding(80)
         case .ended(let end):

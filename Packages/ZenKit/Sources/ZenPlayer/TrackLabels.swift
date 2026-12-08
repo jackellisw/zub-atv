@@ -1,7 +1,7 @@
 import Foundation
 import ZenCore
 
-/// How the info panel names tracks: a language as the name, then title, codec and channels.
+/// How the track menus name tracks: a language as the name, then title, codec and channels.
 extension AudioTrack {
     public var displayName: String { Language.displayName(language) ?? title ?? "Track \(index)" }
 

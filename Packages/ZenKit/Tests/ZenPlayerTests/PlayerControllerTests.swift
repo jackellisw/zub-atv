@@ -114,6 +114,7 @@ private struct Harness {
     h.controller.tick(at: h.now)
     h.press(.playPause)                   // play
     h.press(.right)                       // skip ahead 10 s
+    h.press(.menu)                        // hide the transport bar
     h.press(.menu)                        // exit
     let reports = await h.reports()
     #expect(reports == [
@@ -156,6 +157,17 @@ private struct Harness {
     #expect(h.engine.seeks == [20])
     await h.play(for: 1)
     #expect(h.controller.overlay.card == nil)
+}
+
+@Test @MainActor func choosingFromTheSubtitlesMenuShowsTheTrackAndClosesTheMenu() async {
+    var h = Harness(episode(1))
+    await h.play(for: 1)
+    h.press(.down)
+    h.controller.open(.subtitles, at: h.now)
+    #expect(h.controller.controls.mode == .buttons(menu: .subtitles))
+    h.controller.selectSubtitle(french)
+    #expect(h.engine.selectedSubtitleIndex == 4)
+    #expect(h.controller.controls.mode == .buttons(menu: nil))
 }
 
 @Test @MainActor func theNextEpisodeStartsAfterTheCountdownWithTheRememberedSubtitle() async {

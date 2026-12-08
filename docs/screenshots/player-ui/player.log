@@ -1,25 +1,39 @@
-00:24:01.158 [ZenPlayer:debug] debug play item Test Pattern (cec1200f21ca9a94edc56a72b86ee97d) from 0.000000 s
-00:24:01.185 [ZenPlayer:player] tracks for Test Pattern: audio 1 (source) subtitle off (source)
-00:24:02.903 [ZenPlayer:player] reported started 0.2 s for server item cec1200f21ca9a94edc56a72b86ee97d
-00:24:08.309 [ZenPlayer:player] skip intro to 20.000000
-00:24:08.332 [ZenPlayer:player] reported progress 20.0 s for server item cec1200f21ca9a94edc56a72b86ee97d
-00:24:13.085 [ZenPlayer:player] reported progress 22.7 s paused for server item cec1200f21ca9a94edc56a72b86ee97d
-00:24:16.228 [ZenPlayer:player] reported progress 52.7 s paused for server item cec1200f21ca9a94edc56a72b86ee97d
-00:24:16.491 [ZenPlayer:player] reported progress 52.3 s for server item cec1200f21ca9a94edc56a72b86ee97d
-00:24:23.841 [ZenPlayer:debug] debug session ended: Test Pattern at 59.685000 s watched=false
-00:24:23.863 [ZenPlayer:player] reported stopped 59.7 s for server item cec1200f21ca9a94edc56a72b86ee97d
-00:24:27.938 [ZenPlayer:debug] debug play item Second Light (2b14988ccd233c3515bc1be5835865e8) from 86.000000 s
-00:24:27.956 [ZenPlayer:player] tracks for Test Show · S1E2 · Second Light: audio 1 (source) subtitle 2 (source)
-00:24:28.424 [ZenPlayer:player] reported started 84.1 s for server item 2b14988ccd233c3515bc1be5835865e8
-00:24:28.473 [ZenPlayer:player] next up: Test Show · S1E3 · Third Signal
-00:24:35.124 [ZenPlayer:player] chose subtitle 3 (fra) for series 20177d2251f862304347d089c24bfc0b
-00:24:38.652 [ZenPlayer:player] reported progress 94.3 s for server item 2b14988ccd233c3515bc1be5835865e8
-00:24:48.892 [ZenPlayer:player] reported progress 104.6 s for server item 2b14988ccd233c3515bc1be5835865e8
-00:24:54.613 [ZenPlayer:player] playing next: Test Show · S1E3 · Third Signal
-00:24:54.613 [ZenPlayer:player] tracks for Test Show · S1E3 · Third Signal: audio 1 (source) subtitle 3 (series)
-00:24:54.648 [ZenPlayer:player] reported stopped 110.3 s for server item 2b14988ccd233c3515bc1be5835865e8
-00:24:54.665 [ZenPlayer:player] reported played for server item 2b14988ccd233c3515bc1be5835865e8
-00:24:54.901 [ZenPlayer:player] reported started 0.2 s for server item e985cdf8669b20ee4f9df4faa4060e1b
-00:24:54.966 [ZenPlayer:player] next up: Test Show · S2E1 · New Season
-00:25:00.825 [ZenPlayer:debug] debug session ended: Test Show · S1E3 · Third Signal at 6.131000 s watched=false
-00:25:00.852 [ZenPlayer:player] reported stopped 6.1 s for server item e985cdf8669b20ee4f9df4faa4060e1b
+15:25:10.278 [ZenPlayer:debug] debug play item Test Pattern (cec1200f21ca9a94edc56a72b86ee97d) from 0.000000 s
+15:25:10.321 [ZenPlayer:player] tracks for Test Pattern: audio 1 (source) subtitle off (source)
+15:25:12.428 [ZenPlayer:player] reported started 0.2 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:21.842 [ZenPlayer:player] reported progress 9.6 s paused for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:26.774 [ZenPlayer:player] reported progress 9.8 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:36.314 [ZenPlayer:debug] debug session ended: Test Pattern at 19.394000 s watched=false
+15:25:36.346 [ZenPlayer:player] reported stopped 19.4 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:40.339 [ZenPlayer:debug] debug play item Test Pattern (cec1200f21ca9a94edc56a72b86ee97d) from 30.000000 s
+15:25:40.350 [ZenPlayer:player] tracks for Test Pattern: audio 1 (source) subtitle off (source)
+15:25:40.636 [ZenPlayer:player] reported started 28.1 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:50.787 [ZenPlayer:player] reported progress 38.3 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:56.597 [ZenPlayer:debug] debug session ended: Test Pattern at 44.086000 s watched=false
+15:25:56.624 [ZenPlayer:player] reported stopped 44.1 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:25:59.801 [ZenPlayer:debug] debug play item Test Pattern (cec1200f21ca9a94edc56a72b86ee97d) from 0.000000 s
+15:25:59.811 [ZenPlayer:player] tracks for Test Pattern: audio 1 (source) subtitle off (source)
+15:26:00.082 [ZenPlayer:player] reported started 0.1 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:26:06.036 [ZenPlayer:player] skip intro to 20.000000
+15:26:06.055 [ZenPlayer:player] reported progress 20.0 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:26:08.937 [ZenPlayer:player] reported progress 20.7 s paused for server item cec1200f21ca9a94edc56a72b86ee97d
+15:26:12.008 [ZenPlayer:player] reported progress 50.7 s paused for server item cec1200f21ca9a94edc56a72b86ee97d
+15:26:12.065 [ZenPlayer:player] reported progress 50.1 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:26:19.247 [ZenPlayer:debug] debug session ended: Test Pattern at 57.266000 s watched=false
+15:26:19.273 [ZenPlayer:player] reported stopped 57.3 s for server item cec1200f21ca9a94edc56a72b86ee97d
+15:26:22.543 [ZenPlayer:debug] debug play item Second Light (2b14988ccd233c3515bc1be5835865e8) from 86.000000 s
+15:26:22.555 [ZenPlayer:player] tracks for Test Show · S1E2 · Second Light: audio 1 (source) subtitle 2 (source)
+15:26:23.014 [ZenPlayer:player] reported started 84.1 s for server item 2b14988ccd233c3515bc1be5835865e8
+15:26:23.075 [ZenPlayer:player] next up: Test Show · S1E3 · Third Signal
+15:26:29.831 [ZenPlayer:player] chose subtitle 3 (fra) for series 20177d2251f862304347d089c24bfc0b
+15:26:33.130 [ZenPlayer:player] reported progress 94.2 s for server item 2b14988ccd233c3515bc1be5835865e8
+15:26:43.320 [ZenPlayer:player] reported progress 104.4 s for server item 2b14988ccd233c3515bc1be5835865e8
+15:26:49.288 [ZenPlayer:player] playing next: Test Show · S1E3 · Third Signal
+15:26:49.288 [ZenPlayer:player] tracks for Test Show · S1E3 · Third Signal: audio 1 (source) subtitle 3 (series)
+15:26:49.321 [ZenPlayer:player] reported stopped 110.4 s for server item 2b14988ccd233c3515bc1be5835865e8
+15:26:49.340 [ZenPlayer:player] reported played for server item 2b14988ccd233c3515bc1be5835865e8
+15:26:49.592 [ZenPlayer:player] reported started 0.2 s for server item e985cdf8669b20ee4f9df4faa4060e1b
+15:26:49.664 [ZenPlayer:player] next up: Test Show · S2E1 · New Season
+15:26:59.725 [ZenPlayer:player] reported progress 10.3 s for server item e985cdf8669b20ee4f9df4faa4060e1b
+15:27:02.612 [ZenPlayer:debug] debug session ended: Test Show · S1E3 · Third Signal at 13.263000 s watched=false
+15:27:02.636 [ZenPlayer:player] reported stopped 13.3 s for server item e985cdf8669b20ee4f9df4faa4060e1b
