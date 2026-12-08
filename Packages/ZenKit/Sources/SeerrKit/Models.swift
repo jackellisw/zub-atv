@@ -35,7 +35,7 @@ public enum MediaType: String, Hashable, Codable, Sendable {
 
 /// Where a title or season stands in Seerr: Seerr's `MediaStatus`. A title Seerr has
 /// never seen is `.unknown`.
-public enum Availability: Hashable, Sendable {
+public enum Availability: Hashable, Codable, Sendable {
     case unknown
     /// Requested, waiting for approval.
     case pending
@@ -104,7 +104,7 @@ public struct TMDBImage: Hashable, Codable, Sendable {
 }
 
 /// A movie or show from TMDB, as discover rows and search list it.
-public struct DiscoverTitle: Hashable, Sendable, Identifiable {
+public struct DiscoverTitle: Hashable, Codable, Sendable, Identifiable {
     public var tmdbID: Int
     public var mediaType: MediaType
     public var title: String
@@ -113,6 +113,8 @@ public struct DiscoverTitle: Hashable, Sendable, Identifiable {
     public var poster: TMDBImage?
     public var backdrop: TMDBImage?
     public var availability: Availability
+    /// TMDB's average vote out of 10; nil until someone has voted.
+    public var rating: Double? = nil
 
     /// TMDB ids are unique only within a media type.
     public var id: String { "\(mediaType.rawValue)-\(tmdbID)" }

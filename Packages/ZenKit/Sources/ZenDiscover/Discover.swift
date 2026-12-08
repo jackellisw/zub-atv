@@ -17,7 +17,7 @@ extension DiscoverTitle {
 }
 
 /// What a poster or a title page says about a TMDB title.
-public enum TitleBadge: Hashable, Sendable {
+public enum TitleBadge: Hashable, Codable, Sendable {
     case onServer, requested, processing, partlyAvailable, available
 
     /// Seerr's status, for a title the server does not have.

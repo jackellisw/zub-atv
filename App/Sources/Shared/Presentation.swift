@@ -29,9 +29,6 @@ extension MediaItem {
         }
     }
 
-    var backdropRef: ImageRef? { images.ref(.backdrop, of: id) ?? images.ref(.thumb, of: id) }
-    var logoRef: ImageRef? { images.ref(.logo, of: id) }
-
     /// "S1 E2", or nil for anything that is not a numbered episode.
     var episodeLabel: String? {
         guard let episode, let number = episode.number else { return nil }
