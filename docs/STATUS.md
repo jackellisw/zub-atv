@@ -44,6 +44,13 @@ These filled gaps the brief left open or changed a plan after measuring.
 - **Preset contents** (the brief left this open): Home row order and
   visibility, grid style per library, poster size, titles under posters,
   details layout, accent colour, background. Built-ins: Zen, Cinema, Compact.
+- **Hero banner** (asked for after the brief): Home opens on up to eight
+  trending movies and shows from Seerr. A title the server has opens its
+  details page and shows the server's backdrop and logo; the rest open the
+  Discover title page. Signed out of Seerr, the library's newest titles stand
+  in. The last list is kept in `hero.json` in the cache folder, so it shows
+  at launch, and is refreshed after each sync. It is the Home row "Featured",
+  so presets can hide or move it; presets saved before it get it first.
 - **Secrets** (server token, Seerr session, addon links with debrid keys) live
   in the Keychain. Settings, presets and addon progress live in UserDefaults.
   The library and artwork live in Caches and rebuild from the server.

@@ -39,6 +39,9 @@ account the install stops opening after 7 days; rerun the script.
 - `scripts/discover-ui-test.sh` runs the Discover, Search, Seerr and addon UI tests
   against the test Jellyfin, Seerr and a fake Stremio addon, and files their
   screenshots in `docs/screenshots/discover/`.
+- `scripts/hero-ui-test.sh` runs the hero banner's UI tests (trending titles
+  through Seerr, the library fallback, hiding it in Look) and files their
+  screenshots in `docs/screenshots/hero/`.
 - `scripts/perf-ui.sh` measures grid scrolling and warm launch on the
   simulator against a second Jellyfin with 425 movies
   (`scripts/test-server/bulk-up.sh`). The numbers are indicative; the real
