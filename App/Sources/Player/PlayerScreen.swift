@@ -75,6 +75,15 @@ final class PlayerViewController: UIViewController {
         view.addSubview(overlay.view)
         overlay.didMove(toParent: self)
 
+        // The full-screen cover the player is presented in dismisses it on Back with a press
+        // gesture of its own, whatever this controller does with the press. A Back gesture
+        // closer to focus wins over it, and only the views holding focus see the press.
+        for holder in [anchor, overlay.view!] {
+            let back = UITapGestureRecognizer(target: self, action: #selector(backPressed))
+            back.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
+            holder.addGestureRecognizer(back)
+        }
+
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
         pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
         view.addGestureRecognizer(pan)
@@ -126,10 +135,15 @@ final class PlayerViewController: UIViewController {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         let unhandled = presses.filter { press in
             guard let input = input(for: press.type) else { return true }
-            controller.handle(input)
+            if input != .menu { controller.handle(input) }
             return false
         }
         if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
+    }
+
+    /// Menu arrives here, once per click, instead of in `pressesBegan`.
+    @objc private func backPressed() {
+        controller.handle(.menu)
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
