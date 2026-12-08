@@ -1,0 +1,116 @@
+{
+ "Items": [
+  {
+   "AirDays": [],
+   "BackdropImageTags": [
+    "416aa181d89f7067e9f16d683b1ac99d_639322803156713033"
+   ],
+   "DateCreated": "2026-12-07T22:45:15.0000000Z",
+   "Etag": "44aae938f26ddbead1d4a06dcfce94aa",
+   "GenreItems": [
+    {
+     "Id": 29,
+     "Name": "Drama"
+    }
+   ],
+   "Genres": [
+    "Drama"
+   ],
+   "Id": "14",
+   "ImageTags": {
+    "Primary": "24b621e46c2ed4f0c20c44d7e1b07bee_639322803156358218"
+   },
+   "IsFolder": true,
+   "Name": "Test Show",
+   "Overview": "Zen Media test fixture: Test Show.",
+   "PremiereDate": "2022-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2022,
+   "ProviderIds": {},
+   "ServerId": "49de8eb702664496af7812357cfda3c2",
+   "SortName": "Test Show",
+   "Type": "Series",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false,
+    "UnplayedItemCount": 4
+   }
+  },
+  {
+   "BackdropImageTags": [
+    "cd18ddf70c2e97ba753dadd155c0489b_639322803154893829"
+   ],
+   "DateCreated": "2026-12-07T22:48:33.0000000Z",
+   "Etag": "44aae938f26ddbead1d4a06dcfce94aa",
+   "GenreItems": [
+    {
+     "Id": 27,
+     "Name": "Documentary"
+    }
+   ],
+   "Genres": [
+    "Documentary"
+   ],
+   "Id": "11",
+   "ImageTags": {
+    "Primary": "820fedfd58dcf4e71c233fba1dbb9393_639322803154536748"
+   },
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "HDR Demo",
+   "Overview": "Zen Media test fixture: HDR Demo.",
+   "PremiereDate": "2021-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2021,
+   "ProviderIds": {},
+   "RunTimeTicks": 600050000,
+   "ServerId": "49de8eb702664496af7812357cfda3c2",
+   "SortName": "HDR Demo",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  },
+  {
+   "BackdropImageTags": [
+    "16afea95a46212fced7506bd3606f03f_639322803154152904"
+   ],
+   "DateCreated": "2026-12-07T22:39:53.0000000Z",
+   "Etag": "44aae938f26ddbead1d4a06dcfce94aa",
+   "GenreItems": [
+    {
+     "Id": 27,
+     "Name": "Documentary"
+    }
+   ],
+   "Genres": [
+    "Documentary"
+   ],
+   "Id": "12",
+   "ImageTags": {
+    "Primary": "a40aebb73efb02f2cedb5f65dc69ef4f_639322803153804451"
+   },
+   "IsFolder": false,
+   "MediaType": "Video",
+   "Name": "Test Pattern",
+   "Overview": "Zen Media test fixture: Test Pattern.",
+   "PremiereDate": "2020-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2020,
+   "ProviderIds": {},
+   "RunTimeTicks": 1800210000,
+   "ServerId": "49de8eb702664496af7812357cfda3c2",
+   "SortName": "Test Pattern",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   }
+  }
+ ],
+ "TotalRecordCount": 3
+}

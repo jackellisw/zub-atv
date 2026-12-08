@@ -35,24 +35,41 @@ make() { # output, ffmpeg args...
 }
 
 # Local NFO metadata and artwork keep titles deterministic; up.sh turns off online fetchers.
+# Rewritten when the content changes, so NFO edits reach media made earlier.
 text() { # output, content
-  [[ -s "$1" ]] && return
   mkdir -p "$(dirname "$1")"
-  printf '%s\n' "$2" >"$TMP/text" && mv "$TMP/text" "$1"
-  echo "created ${1#$MEDIA/}"
+  printf '%s\n' "$2" >"$TMP/text"
+  if cmp -s "$TMP/text" "$1"; then rm "$TMP/text"; return; fi
+  mv "$TMP/text" "$1"
+  echo "wrote   ${1#$MEDIA/}"
 }
 art() { # folder seed: poster.jpg (2:3) and backdrop.jpg (16:9) from a testsrc2 frame
   make "$1/poster.jpg" -f lavfi -i "testsrc2=s=1000x1500:d=1,trim=start_frame=$2" -frames:v 1 -q:v 4
   make "$1/backdrop.jpg" -f lavfi -i "testsrc2=s=1920x1080:d=1,hue=h=$2*30" -frames:v 1 -q:v 4
 }
-movie_nfo() { # folder title year
-  text "$1/movie.nfo" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
-<movie><title>$2</title><year>$3</year><premiered>$3-01-01</premiered><plot>Zen Media test fixture: $2.</plot></movie>"
+# Cast and crew as NFO elements. A shared genre and shared people give the servers'
+# Similar something to match on.
+people() { # "actor:Name|Role" "director:Name" "writer:Name"...
+  local entry kind rest order=0
+  for entry in "$@"; do
+    kind=${entry%%:*} rest=${entry#*:}
+    case $kind in
+      actor) printf '<actor><name>%s</name><role>%s</role><order>%d</order><type>Actor</type></actor>' "${rest%%|*}" "${rest#*|}" $((order++)) ;;
+      director) printf '<director>%s</director>' "$rest" ;;
+      writer) printf '<credits>%s</credits>' "$rest" ;;
+    esac
+  done
 }
-show_meta() { # show-dir title year seed
-  text "$MEDIA/Shows/$1/tvshow.nfo" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
-<tvshow><title>$2</title><year>$3</year><premiered>$3-01-01</premiered><plot>Zen Media test fixture: $2.</plot></tvshow>"
-  art "$MEDIA/Shows/$1" "$4"
+movie_nfo() { # folder title year genre people...
+  local dir=$1 title=$2 year=$3 genre=$4; shift 4
+  text "$dir/movie.nfo" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<movie><title>$title</title><year>$year</year><premiered>$year-01-01</premiered><plot>Zen Media test fixture: $title.</plot><genre>$genre</genre>$(people "$@")</movie>"
+}
+show_meta() { # show-dir title year seed genre people...
+  local dir=$1 title=$2 year=$3 seed=$4 genre=$5; shift 5
+  text "$MEDIA/Shows/$dir/tvshow.nfo" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<tvshow><title>$title</title><year>$year</year><premiered>$year-01-01</premiered><plot>Zen Media test fixture: $title.</plot><genre>$genre</genre>$(people "$@")</tvshow>"
+  art "$MEDIA/Shows/$dir" "$seed"
 }
 
 COMMON=(-map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact)
@@ -178,13 +195,16 @@ done
 episode "Other Show (2023)" "Other Show" 1 1 "Beginning"
 episode "Other Show (2023)" "Other Show" 1 2 "Continuation"
 
+movie_nfo "$MEDIA/Movies/Test Pattern (2020)" "Test Pattern" 2020 Documentary \
+  "actor:Ada Lumen|The Engineer" "actor:Rex Calder|The Signal" "director:Mira Okafor" "writer:Jon Vale"
+movie_nfo "$MEDIA/Movies/HDR Demo (2021)" "HDR Demo" 2021 Documentary "actor:Ada Lumen|The Colourist" "director:Mira Okafor"
+movie_nfo "$MEDIA/Movies/Plain MP4 (2019)" "Plain MP4" 2019 Documentary "actor:Rex Calder|Narrator"
 for m in "Test Pattern|2020|1" "HDR Demo|2021|2" "Plain MP4|2019|3"; do
   IFS='|' read -r title year seed <<<"$m"
-  movie_nfo "$MEDIA/Movies/$title ($year)" "$title" "$year"
   art "$MEDIA/Movies/$title ($year)" "$seed"
 done
-show_meta "Test Show (2022)" "Test Show" 2022 4
-show_meta "Other Show (2023)" "Other Show" 2023 5
+show_meta "Test Show (2022)" "Test Show" 2022 4 Drama "actor:Ada Lumen|Captain Ray" "actor:Sam Ortiz|The Pilot"
+show_meta "Other Show (2023)" "Other Show" 2023 5 Drama "actor:Sam Ortiz|The Host"
 
 # Opt-in (ZEN_DOLBY_VISION=1): Dolby Vision movies in media-dv/, which only zen-jellyfin-dv mounts,
 # so the shared servers keep their counts. HEVC Main10 2160p 24 fps, 30 s, EAC3 5.1, English SRT.
@@ -194,7 +214,7 @@ DV_MEDIA="$DIR/media-dv"
 dolby_vision() { # profile title year seed
   local profile=$1 title=$2 year=$3 dir="$DV_MEDIA/Movies/$2 ($3)"
   local out="$dir/$2 ($3).mkv" work="$TMP/dv-$1" frames=720
-  movie_nfo "$dir" "$title" "$year"
+  movie_nfo "$dir" "$title" "$year" Documentary
   art "$dir" "$4"
   if [[ -s "$out" ]]; then echo "exists  ${out#$DIR/}"; return; fi
   mkdir -p "$work" "$dir"

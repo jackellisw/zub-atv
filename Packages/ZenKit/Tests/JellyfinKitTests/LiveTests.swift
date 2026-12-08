@@ -193,6 +193,31 @@ struct LiveTests {
         #expect(source.video?.width == 3840)
     }
 
+    /// People and Similar need the NFO cast and genres from make-media.sh.
+    @Test func detailsCarryPeopleFormatAndTitles() async throws {
+        let server = try await Live.shared.value
+        let movie = try await Live.item(named: "HDR Demo", in: .movies)
+        let details = try await server.details(for: movie.id, media: movie.id)
+        #expect(details.format?.badges == ["4K", "HDR10", "5.1"])
+        #expect(details.people.map(\.name) == ["Ada Lumen", "Mira Okafor"])
+
+        let show = try await Live.item(named: "Test Show", in: .shows)
+        let season = try #require(try await server.children(of: show.id).first)
+        let episode = try #require(try await server.children(of: season.id).first)
+        let showDetails = try await server.details(for: show.id, media: episode.id)
+        #expect(showDetails.people.map(\.character) == ["Captain Ray", "The Pilot"])
+        #expect(showDetails.format?.resolution == .hd)
+
+        let ada = try #require(details.people.first)
+        #expect(try await server.titles(featuring: ada.id).map(\.name) == ["Test Show", "HDR Demo", "Test Pattern"])
+    }
+
+    @Test func similarFindsTheOtherMovies() async throws {
+        let server = try await Live.shared.value
+        let movie = try await Live.item(named: "Test Pattern", in: .movies)
+        #expect(Set(try await server.similar(to: movie.id).map(\.name)) == ["HDR Demo", "Plain MP4"])
+    }
+
     @Test func reportsMoveTheResumePosition() async throws {
         let server = try await Live.shared.value
         try await allowResumeOnShortTestMedia(server)

@@ -81,3 +81,19 @@ for name, slug in (("Test%20Pattern", "test_pattern"), ("HDR%20Demo", "hdr_demo"
     save(f"item_{slug}", call("GET", f"/Items/{item}"))
     save(f"playback_info_{slug}", call("POST", f"/Items/{item}/PlaybackInfo", PROFILE))
     save(f"media_segments_{slug}", call("GET", f"/MediaSegments/{item}"))
+
+# The details page's extras: people and media sources of a movie, and of a series with its
+# first episode, in one request each; More Like This; one person's titles.
+DETAILS = "fields=People,MediaSources&enableImageTypes=Primary&imageTypeLimit=1&enableUserData=false"
+pattern = first("/Items?recursive=true&includeItemTypes=Movie&searchTerm=Test%20Pattern")
+details = call("GET", f"/Items?ids={pattern}&{DETAILS}")
+save("details_test_pattern", details)
+for name, slug in (("HDR%20Demo", "hdr_demo"), ("Plain%20MP4", "plain_mp4")):
+    item = first(f"/Items?recursive=true&includeItemTypes=Movie&searchTerm={name}")
+    save(f"details_{slug}", call("GET", f"/Items?ids={item}&{DETAILS}"))
+pilot = call("GET", f"/Shows/{series}/Episodes?seasonId={season}")["Items"][0]["Id"]
+save("details_test_show", call("GET", f"/Items?ids={series},{pilot}&{DETAILS}"))
+save("similar_test_pattern", call("GET", f"/Items/{pattern}/Similar?limit=16&fields={FULL_FIELDS}&{IMAGES}"))
+person = details["Items"][0]["People"][0]["Id"]
+save("person_titles", call("GET", f"/Items?personIds={person}&recursive=true&includeItemTypes=Movie,Series"
+                                  f"&sortBy=ProductionYear,SortName&sortOrder=Descending,Ascending&fields={FULL_FIELDS}&{IMAGES}"))

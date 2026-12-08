@@ -181,6 +181,33 @@ struct LiveTests {
         #expect(source.video?.width == 3840)
     }
 
+    /// People need the NFO cast from make-media.sh.
+    @Test func detailsCarryPeopleFormatAndTitles() async throws {
+        let server = try await Live.shared.value
+        let movie = try await Live.item(named: "HDR Demo", in: .movies)
+        let details = try await server.details(for: movie.id, media: movie.id)
+        #expect(details.format?.badges == ["4K", "HDR10", "5.1"])
+        #expect(details.people.map(\.name) == ["Ada Lumen", "Mira Okafor"])
+
+        let show = try await Live.item(named: "Test Show", in: .shows)
+        let season = try #require(try await server.children(of: show.id).first)
+        let episode = try #require(try await server.children(of: season.id).first)
+        let showDetails = try await server.details(for: show.id, media: episode.id)
+        #expect(showDetails.people.map(\.character) == ["Captain Ray", "The Pilot"])
+        #expect(showDetails.format?.resolution == .hd)
+
+        let ada = try #require(details.people.first)
+        #expect(try await server.titles(featuring: ada.id).map(\.name) == ["Test Show", "HDR Demo", "Test Pattern"])
+    }
+
+    /// Emby 4.10 finds nothing similar among three sparse test movies (it holds back weak
+    /// matches), so this checks only that the route answers and leaves out the title itself.
+    @Test func similarAnswers() async throws {
+        let server = try await Live.shared.value
+        let movie = try await Live.item(named: "Test Pattern", in: .movies)
+        #expect(!(try await server.similar(to: movie.id)).contains { $0.id == movie.id })
+    }
+
     /// emby-up.sh sets the libraries' minimum resume duration to zero, since every test file is short.
     @Test func reportsMoveTheResumePosition() async throws {
         let server = try await Live.shared.value

@@ -1,0 +1,109 @@
+{
+ "Items": [
+  {
+   "BackdropImageTags": [
+    "0df530f1667b490415938ff5af35eeb1"
+   ],
+   "ChannelId": null,
+   "Container": "mkv",
+   "DateCreated": "2026-12-07T22:48:33.7497413Z",
+   "Etag": "4b0d09c084be2b733845ea132e55fefa",
+   "GenreItems": [
+    {
+     "Id": "818912eba0fc399e496b109d438effe9",
+     "Name": "Documentary"
+    }
+   ],
+   "Genres": [
+    "Documentary"
+   ],
+   "Id": "253464972b1e4d28042ddc471cb9e140",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "0df530f1667b490415938ff5af35eeb1": "W#GvklG#N5.qMxttxuS^WYrsWVk9j[bFbHj=bHbGtSXMa$nQaxk7"
+    },
+    "Primary": {
+     "959bcfc44b54ae8cc4bca38649df2cec": "d~KxF;,$tJ@BxbfgbFr^bHjZbHfQoyn$j?e=r^W.a{n,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "959bcfc44b54ae8cc4bca38649df2cec"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "HDR Demo",
+   "Overview": "Zen Media test fixture: HDR Demo.",
+   "PremiereDate": "2021-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2021,
+   "ProviderIds": {},
+   "RunTimeTicks": 600050000,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "hdr demo",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "253464972b1e4d28042ddc471cb9e140",
+    "Key": "25346497-2b1e-4d28-042d-dc471cb9e140",
+    "LastPlayedDate": "2026-12-08T01:21:16.4470342Z",
+    "PlayCount": 2,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  },
+  {
+   "BackdropImageTags": [
+    "74947008efe32d109272a041ec933d93"
+   ],
+   "ChannelId": null,
+   "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+   "DateCreated": "2026-12-07T22:40:21.2612129Z",
+   "Etag": "aba023b66dd94476fa8dce2404c7d8ba",
+   "GenreItems": [
+    {
+     "Id": "818912eba0fc399e496b109d438effe9",
+     "Name": "Documentary"
+    }
+   ],
+   "Genres": [
+    "Documentary"
+   ],
+   "Id": "1c9b80ac2a103ae191895af3b948db6d",
+   "ImageBlurHashes": {
+    "Backdrop": {
+     "74947008efe32d109272a041ec933d93": "W;I=4L3yV$zUV;l2xuS_a$nhbFf*j[bFj[bEj[bGxuS^jcjFjrk8"
+    },
+    "Primary": {
+     "8f9eae3bc562e710f056de1a9103b5f7": "d~KeG$=9tJ@BxbfgbFr^jua{a}jtt6n~j?jIn,W.bFn,"
+    }
+   },
+   "ImageTags": {
+    "Primary": "8f9eae3bc562e710f056de1a9103b5f7"
+   },
+   "IsFolder": false,
+   "LocationType": "FileSystem",
+   "MediaType": "Video",
+   "Name": "Plain MP4",
+   "Overview": "Zen Media test fixture: Plain MP4.",
+   "PremiereDate": "2019-01-01T00:00:00.0000000Z",
+   "ProductionYear": 2019,
+   "ProviderIds": {},
+   "RunTimeTicks": 600000000,
+   "ServerId": "a275f834c83c4f3eba2ac16fa07fb906",
+   "SortName": "plain mp0000000004",
+   "Type": "Movie",
+   "UserData": {
+    "IsFavorite": false,
+    "ItemId": "1c9b80ac2a103ae191895af3b948db6d",
+    "Key": "1c9b80ac-2a10-3ae1-9189-5af3b948db6d",
+    "PlayCount": 0,
+    "PlaybackPositionTicks": 0,
+    "Played": false
+   },
+   "VideoType": "VideoFile"
+  }
+ ],
+ "StartIndex": 0,
+ "TotalRecordCount": 2
+}

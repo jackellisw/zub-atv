@@ -61,7 +61,8 @@ struct MainView: View {
     }
 }
 
-/// A tab's navigation: items push their details page, TMDB titles their title page.
+/// A tab's navigation: items push their details page, TMDB titles their title page,
+/// people the titles they are in.
 private struct BrowseStack<Root: View>: View {
     @ViewBuilder var root: Root
     @Environment(Session.self) private var session
@@ -75,6 +76,9 @@ private struct BrowseStack<Root: View>: View {
                 }
                 .navigationDestination(for: DiscoverTitle.self) { title in
                     TitleRoute(title: title)
+                }
+                .navigationDestination(for: Person.self) { person in
+                    PersonView(person: person)
                 }
         }
         .environment(\.showDetails, ShowDetailsAction { [$path] item in $path.wrappedValue.append(item) })
