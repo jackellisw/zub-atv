@@ -34,6 +34,11 @@ These filled gaps the brief left open or changed a plan after measuring.
   AVPlayer-decodable audio track and no PGS/ASS subtitle in use; everything
   else plays through mpv, which is also the fallback. 88.6% of the owner's
   2,672 Dolby Vision titles qualify.
+- **Deviation from "always plays the original file":** the native Dolby Vision
+  path plays a Jellyfin HLS remux (a server ffmpeg job per play, video and
+  audio copied, never re-encoded). The app strips the H.264 transcode variant
+  Jellyfin adds to the playlist, so a transcode can only happen if that trim
+  fails. mpv always plays the original file.
 - **Library grid** is a UIKit collection view: SwiftUI's grid dropped frames
   even with plain cells (measured, PR #14).
 - **Preset contents** (the brief left this open): Home row order and
@@ -93,6 +98,19 @@ The simulator cannot show HDR, Dolby Vision, real decoding or real speed.
   Emby account, addon reordering, iPhone keyboard entry, real debrid addons.
 - H.264 hardware decoding fails in the simulator only (falls back to software);
   confirm on the device.
+- The display-mode switch (frame rate and HDR) has never run; the simulator
+  reports Match Content as off.
+- Native playback chosen by the rule has only run in the simulator with a
+  forced flag, because the simulator refuses HEVC behind a master playlist.
+- Choosing a non-default audio track makes mpv set up audio twice, adding
+  about 0.2 s to the first frame (PR #10 follow-up).
+- Addon streams always play through mpv, so addon titles never get true Dolby
+  Vision.
+- The remux's segments can run longer than the playlist states (11.9 s
+  against 6 s on one title), which may slow seeks on the native path.
+- There is no CI. Every merge rests on a local run of `scripts/check.sh` and,
+  for screen changes, `scripts/ui-test.sh`. Live tests skip when the local
+  test servers are down.
 
 ## How the work is checked
 
