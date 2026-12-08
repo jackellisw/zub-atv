@@ -1,0 +1,1 @@
+resume-position: Test Pattern resume point: 0.0 s before the session, 59.685 s after (Stopped at 0:59)

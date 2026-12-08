@@ -58,6 +58,21 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
         TARGETED_DEVICE_FAMILY: "3"
         CODE_SIGN_STYLE: Automatic
+  # Drives the app with the Siri Remote against scripts/test-server. Run with scripts/ui-test.sh.
+  ZenMediaUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources:
+      - UITests
+    dependencies:
+      - target: ZenMedia
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(ZEN_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: ZenMedia
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "3"
+        CODE_SIGN_STYLE: Automatic
 schemes:
   ZenMedia:
     build:
@@ -67,5 +82,9 @@ schemes:
       config: Debug
       # MoltenVK crashes HDR playback under Metal API Validation (MoltenVK issue #2226).
       enableGPUValidationMode: false
+    test:
+      config: Debug
+      targets:
+        - ZenMediaUITests
     archive:
       config: Release
