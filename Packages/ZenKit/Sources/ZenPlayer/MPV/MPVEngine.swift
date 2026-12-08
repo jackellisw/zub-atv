@@ -21,7 +21,7 @@ public final class MPVEngine: PlayerEngine {
     private let mpv: MPVHandle?
     private let pump = EventPump()
     private let display = DisplayMatcher()
-    @ObservationIgnored private var playback = MPVPlayback() {
+    @ObservationIgnored private var playback = EnginePlayback() {
         didSet { if playback.state != state { state = playback.state } }
     }
     @ObservationIgnored private var source: PlaybackSource?
@@ -117,7 +117,7 @@ public final class MPVEngine: PlayerEngine {
         stats = PlayerStats()
         seekStart = nil
         loadStart = .now
-        playback = MPVPlayback(phase: .opening)
+        playback = EnginePlayback(phase: .opening)
 
         mpv.command(["set", "pause", "no"])
         mpv.command(["change-list", "http-header-fields", "clr", ""])
@@ -169,7 +169,7 @@ public final class MPVEngine: PlayerEngine {
         selectedAudioIndex = nil
         selectedSubtitleIndex = nil
         stats = PlayerStats()
-        playback = MPVPlayback()
+        playback = EnginePlayback()
         display.restore()
     }
 
@@ -226,9 +226,9 @@ public final class MPVEngine: PlayerEngine {
         let double = format == MPV_FORMAT_DOUBLE ? data?.load(as: Double.self) : nil
         switch name {
         case "pause": playback.paused = flag
-        case "paused-for-cache": playback.pausedForCache = flag
+        case "paused-for-cache": playback.stalled = flag
         case "seeking": playback.seeking = flag
-        case "eof-reached": playback.eofReached = flag
+        case "eof-reached": playback.ended = flag
         case "time-pos": if let double { currentTime = double }
         case "duration": if let double { duration = double }
         case "track-list":

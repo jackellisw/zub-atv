@@ -117,8 +117,47 @@ public enum PlaybackOrigin: Hashable, Codable, Sendable {
     case addon(addonID: String, contentID: String)
 }
 
+/// The same media in a form Apple's player opens, with nothing re-encoded. AVPlayer reads
+/// MP4, MOV and HLS but not Matroska, so other containers go through a server remux that
+/// copies the video and audio streams into HLS fMP4.
+public struct NativeSource: Hashable, Codable, Sendable {
+    public enum Delivery: String, Hashable, Codable, Sendable {
+        /// The file itself: it is already MP4 or MOV.
+        case file
+        /// The server's HLS fMP4 remux of the file.
+        case remux
+    }
+
+    public struct Variant: Hashable, Codable, Sendable {
+        /// The `AudioTrack.index` it plays; nil for a source without audio.
+        public var audioIndex: Int?
+        public var url: URL
+        public init(audioIndex: Int?, url: URL) { self.audioIndex = audioIndex; self.url = url }
+    }
+
+    public var delivery: Delivery
+    /// One per audio track Apple's player takes as it is. A track left out would need
+    /// re-encoding, so only mpv plays it. A file lists its own URL for each track.
+    public var variants: [Variant]
+    /// `AudioTrack.index` of each audio option Apple's player lists, in its order. Empty for a
+    /// remux, which carries one audio track per variant.
+    public var audioOptions: [Int]
+    /// `SubtitleTrack.index` of each subtitle option Apple's player lists, in its order.
+    public var subtitleOptions: [Int]
+
+    public init(delivery: Delivery, variants: [Variant], audioOptions: [Int] = [], subtitleOptions: [Int] = []) {
+        self.delivery = delivery; self.variants = variants; self.audioOptions = audioOptions; self.subtitleOptions = subtitleOptions
+    }
+
+    /// The variant that plays `audio`; for nil, the only variant of a source without audio.
+    public func variant(audio: Int?) -> Variant? {
+        variants.first { $0.audioIndex == audio }
+    }
+}
+
 /// Everything a player engine needs to start, independent of where it came from.
 public struct PlaybackSource: Hashable, Codable, Sendable {
+    /// The file itself, which mpv plays.
     public var url: URL
     public var headers: [String: String]
     public var origin: PlaybackOrigin
@@ -136,17 +175,20 @@ public struct PlaybackSource: Hashable, Codable, Sendable {
     public var trickplay: TrickplayManifest?
     public var startPosition: TimeInterval
     public var fileSize: Int64?
+    /// Nil when Apple's player cannot take the file without re-encoding it.
+    public var native: NativeSource?
 
     public init(
         url: URL, headers: [String: String] = [:], origin: PlaybackOrigin, title: String, seriesID: ItemID? = nil, container: String? = nil,
         runtime: TimeInterval? = nil, video: VideoTrack? = nil, audio: [AudioTrack] = [], subtitles: [SubtitleTrack] = [],
         chapters: [Chapter] = [], segments: [MediaSegment] = [], trickplay: TrickplayManifest? = nil,
-        startPosition: TimeInterval = 0, fileSize: Int64? = nil
+        startPosition: TimeInterval = 0, fileSize: Int64? = nil, native: NativeSource? = nil
     ) {
         self.url = url; self.headers = headers; self.origin = origin; self.title = title; self.seriesID = seriesID
         self.container = container
         self.runtime = runtime; self.video = video; self.audio = audio; self.subtitles = subtitles; self.chapters = chapters
         self.segments = segments; self.trickplay = trickplay; self.startPosition = startPosition; self.fileSize = fileSize
+        self.native = native
     }
 }
 

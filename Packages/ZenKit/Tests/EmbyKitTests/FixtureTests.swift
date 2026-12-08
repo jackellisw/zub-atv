@@ -120,6 +120,7 @@ private func playback(_ slug: String) throws -> PlaybackSource {
     #expect(source.video?.range == .hdr10)
     #expect(source.video?.bitDepth == 10)
     #expect(source.video?.codec == "hevc")
+    #expect(source.native == nil, "Emby's remux is unchecked, so mpv plays everything")
 }
 
 @Test(arguments: [
