@@ -2,6 +2,7 @@ import ImageIO
 import SeerrKit
 import SwiftUI
 import ZenDiscover
+import ZenLook
 
 /// A TMDB poster or backdrop, decoded at the size it is drawn. Decoded images stay in memory
 /// while the app runs; the shared URLCache keeps the downloaded bytes.
@@ -75,12 +76,13 @@ final class RemoteImageCache: Sendable {
 struct TMDBPosterCard: View {
     let title: DiscoverTitle
     let badge: TitleBadge?
-    var width: CGFloat = 200
 
     @Environment(\.displayScale) private var scale
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     var body: some View {
+        let width = look.posterSize.homePosterWidth
         NavigationLink(value: title) {
             VStack(alignment: .leading, spacing: 14) {
                 RemoteImage(url: title.poster?.url(.w342), pixels: Int(width * 1.5 * scale))
@@ -95,11 +97,13 @@ struct TMDBPosterCard: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .hoverEffect(.highlight)
-                Text(title.title)
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(theme.secondaryText)
-                    .lineLimit(1)
-                    .frame(width: width, alignment: .leading)
+                if look.showsTitles {
+                    Text(title.title)
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(theme.secondaryText)
+                        .lineLimit(1)
+                        .frame(width: width, alignment: .leading)
+                }
             }
         }
         .buttonStyle(.borderless)
@@ -119,7 +123,7 @@ struct BadgeView: View {
             .labelStyle(.titleAndIcon)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .foregroundStyle(badge == .onServer ? Color.black : theme.text)
+            .foregroundStyle(badge == .onServer ? theme.onAccent : theme.text)
             .background(Capsule().fill(badge == .onServer ? theme.accent : Color.black.opacity(0.72)))
     }
 

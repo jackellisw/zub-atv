@@ -279,8 +279,8 @@ private struct SeasonTab: ButtonStyle {
                 .font(.system(size: 26, weight: .semibold))
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
-                .foregroundStyle(isFocused ? Color.black : isSelected ? theme.text : theme.secondaryText)
-                .background(Capsule().fill(isFocused ? Color.white : isSelected ? theme.surface.opacity(1.6) : .clear))
+                .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
+                .background(Capsule().fill(isFocused ? theme.accent : isSelected ? theme.surface.opacity(1.6) : .clear))
                 .scaleEffect(isFocused ? 1.06 : 1)
                 .animation(.easeOut(duration: 0.16), value: isFocused)
         }
@@ -354,8 +354,8 @@ private struct SourceRowStyle: ButtonStyle {
             configuration.label
                 .padding(.horizontal, 32)
                 .padding(.vertical, 20)
-                .foregroundStyle(isFocused ? Color.black : theme.text)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(isFocused ? Color.white : theme.surface))
+                .foregroundStyle(isFocused ? theme.onAccent : theme.text)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(isFocused ? theme.accent : theme.surface))
                 .scaleEffect(isFocused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }

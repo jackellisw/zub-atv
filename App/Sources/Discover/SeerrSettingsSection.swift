@@ -87,7 +87,7 @@ struct SeerrSettingsSection: View {
     }
 }
 
-/// A Settings section title with one line under it.
+/// A Settings section title with one line under it, labelled like the Look section.
 struct SettingsHeading: View {
     let title: String
     let detail: String
@@ -99,9 +99,9 @@ struct SettingsHeading: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.title3.bold())
-            Text(detail).font(.system(size: 24)).foregroundStyle(theme.secondaryText)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 29)).foregroundStyle(theme.secondaryText)
+            Text(detail).font(.system(size: 22)).foregroundStyle(theme.secondaryText.opacity(0.8))
         }
     }
 }

@@ -102,6 +102,34 @@ final class DiscoverUITests: XCTestCase {
         snapshot("title-requested")
     }
 
+    /// The brief's rule: a title on the server shows only the server copy. The test movie
+    /// "Plain MP4" takes the TMDB id of today's first Popular Movie for the length of the test.
+    func testATitleOnTheServerOpensTheServerCopy() async throws {
+        let popular = try await seerr.firstPopularMovie()
+        let (server, seerr) = (server!, seerr!)
+        try await server.setTMDBID(popular.id, ofMovie: "Plain MP4")
+        addTeardownBlock {
+            try await server.setTMDBID(nil, ofMovie: "Plain MP4")
+            // Seerr's own scan may have seen the id; forget what it learned.
+            try await seerr.clearRequests(movie: popular.id)
+        }
+        signInEverywhere()
+
+        openTab("Discover", showing: app.otherElements["discover.Popular Movies"], in: app)
+        let poster = app.otherElements["discover.Popular Movies"].buttons[popular.title].firstMatch
+        XCTAssert(poster.waitForExistence(timeout: 20), "\(popular.title) is not in Popular Movies")
+        XCTAssertEqual(poster.value as? String, "In Library", "the cache's TMDB id should mark \(popular.title) as on the server")
+        focus(poster, in: app)
+        settle()
+        snapshot("discover-in-library")
+        remote.press(.select)
+        let title = app.descendants(matching: .any)["details.title"]
+        XCTAssert(waitUntil(title.exists && title.label == "Plain MP4"), "the server's details page should open, not the TMDB title page")
+        XCTAssertFalse(app.buttons["title.play"].exists, "no addon Play for a title the server has")
+        settle()
+        snapshot("in-library-details")
+    }
+
     func testShowEpisodeFromAddon() throws {
         signInEverywhere()
         let field = openSearch()
@@ -149,6 +177,13 @@ final class DiscoverUITests: XCTestCase {
         XCTAssert(row.label.contains("Zen Test Addon"), "addon row reads \(row.label)")
         settle()
         snapshot("settings")
+        // Menu takes focus from a tab's content back up to the tab bar.
+        let settingsTab = app.tabBars.buttons["Settings"]
+        for _ in 0..<3 where !settingsTab.hasFocus {
+            remote.press(.menu)
+            _ = waitUntil(settingsTab.hasFocus, timeout: 2)
+        }
+        XCTAssert(settingsTab.hasFocus, "Menu did not return to the tab bar")
     }
 
     /// tvOS shows the search field and its keyboard once focus moves down into the tab.
@@ -221,8 +256,25 @@ struct SeerrTestServer {
         }
     }
 
-    /// Removes a movie's requests as Seerr's admin, so Request starts from scratch.
+    /// Removes what Seerr knows of a movie (requests, scan results) as its admin, so Request starts from scratch.
     func clearRequests(movie tmdbID: Int) async throws {
+        let session = try await signedIn()
+        let (data, _) = try await session.data(from: URL(string: url + "/api/v1/movie/\(tmdbID)")!)
+        guard let media = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["mediaInfo"] as? [String: Any],
+              let id = media["id"] as? Int else { return }
+        var delete = URLRequest(url: URL(string: url + "/api/v1/media/\(id)")!)
+        delete.httpMethod = "DELETE"
+        _ = try await session.data(for: delete)
+    }
+
+    /// The first title of Discover's Popular Movies row today.
+    func firstPopularMovie() async throws -> (id: Int, title: String) {
+        let (data, _) = try await signedIn().data(from: URL(string: url + "/api/v1/discover/movies?page=1")!)
+        let first = try XCTUnwrap(((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["results"] as? [[String: Any]])?.first)
+        return (try XCTUnwrap(first["id"] as? Int), try XCTUnwrap(first["title"] as? String))
+    }
+
+    private func signedIn() async throws -> URLSession {
         let session = URLSession(configuration: .ephemeral)
         var signIn = URLRequest(url: URL(string: url + "/api/v1/auth/jellyfin")!)
         signIn.httpMethod = "POST"
@@ -230,11 +282,37 @@ struct SeerrTestServer {
         let server = try XCTUnwrap(TestServer.main)
         signIn.httpBody = try JSONSerialization.data(withJSONObject: ["username": server.user, "password": server.password])
         _ = try await session.data(for: signIn)
-        let (data, _) = try await session.data(from: URL(string: url + "/api/v1/movie/\(tmdbID)")!)
-        guard let media = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["mediaInfo"] as? [String: Any],
-              let id = media["id"] as? Int else { return }
-        var delete = URLRequest(url: URL(string: url + "/api/v1/media/\(id)")!)
-        delete.httpMethod = "DELETE"
-        _ = try await session.data(for: delete)
+        return session
+    }
+}
+
+extension TestServer {
+    /// Gives a test movie a TMDB provider id, or takes it away with nil, as Jellyfin's metadata editor does.
+    func setTMDBID(_ tmdbID: Int?, ofMovie name: String) async throws {
+        let (userID, token) = (try XCTUnwrap(userID), try XCTUnwrap(token))
+        func call(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> [String: Any] {
+            var request = URLRequest(url: URL(string: url + path)!)
+            request.httpMethod = method
+            request.setValue(
+                "MediaBrowser Client=\"Zen UI tests\", Device=\"tests\", DeviceId=\"zen-ui-tests\", Version=\"1\", Token=\"\(token)\"",
+                forHTTPHeaderField: "Authorization"
+            )
+            if let body {
+                request.httpBody = try JSONSerialization.data(withJSONObject: body)
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
+            let (data, response) = try await URLSession.shared.data(for: request)
+            XCTAssert((200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0), "\(method) \(path) failed")
+            return data.isEmpty ? [:] : try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        }
+        let search = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name
+        let items = try await call("GET", "/Items?userId=\(userID)&recursive=true&includeItemTypes=Movie&searchTerm=\(search)")
+        let id = try XCTUnwrap((items["Items"] as? [[String: Any]])?.first?["Id"] as? String, "no movie named \(name)")
+        var item = try await call("GET", "/Items/\(id)?userId=\(userID)")
+        var ids = item["ProviderIds"] as? [String: String] ?? [:]
+        ids["Tmdb"] = tmdbID.map(String.init)
+        item["ProviderIds"] = ids
+        item["Trickplay"] = nil // Jellyfin cannot read its own trickplay entry back
+        _ = try await call("POST", "/Items/\(id)", item)
     }
 }

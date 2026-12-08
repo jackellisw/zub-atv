@@ -37,6 +37,7 @@ def media_dir():
 
 
 MEDIA = media_dir()
+sys.dont_write_bytecode = True  # no __pycache__ beside serve-media.py
 spec = importlib.util.spec_from_file_location("serve_media", HERE.parent / "serve-media.py")
 serve_media = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(serve_media)

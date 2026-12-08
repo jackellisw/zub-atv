@@ -4,6 +4,7 @@ import SwiftUI
 import ZenCache
 import ZenCore
 import ZenDiscover
+import ZenLook
 
 /// One search box. The library answers from the cache on every keystroke; Seerr's TMDB
 /// search follows once typing pauses, minus the titles the server already has.
@@ -67,6 +68,7 @@ final class SearchModel {
 struct SearchView: View {
     @State private var model: SearchModel
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     init(session: Session) {
         _model = State(initialValue: SearchModel(session: session))
@@ -78,7 +80,7 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 44) {
                 if !results.library.isEmpty {
                     section("In your library", id: "search.library") {
-                        ForEach(results.library) { PosterCard(item: $0, width: 200) }
+                        ForEach(results.library) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
                     }
                 }
                 if !results.elsewhere.isEmpty {
