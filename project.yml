@@ -38,6 +38,8 @@ targets:
         product: AddonKit
       - package: ZenKit
         product: ZenPlayer
+      - package: ZenKit
+        product: ZenLook
     info:
       path: App/Info.plist
       properties:

@@ -4,6 +4,7 @@ import JellyfinKit
 import Observation
 import ZenCache
 import ZenCore
+import ZenLook
 
 /// A signed-in account and everything that serves it. Building one reads only
 /// the cache, so Home renders at once; `refresh()` then syncs in the background.
@@ -103,7 +104,7 @@ final class Session {
     }
 }
 
-/// One row on Home. Rows are data so presets (build step 3) can reorder and hide them.
+/// One row on Home. Rows are data so presets can reorder and hide them.
 enum HomeRow: Hashable, Identifiable {
     case continueWatching
     case nextUp
@@ -114,6 +115,16 @@ enum HomeRow: Hashable, Identifiable {
 
     static func standard(for libraries: [Library]) -> [HomeRow] {
         [.continueWatching, .nextUp, .recentlyAdded] + libraries.map(HomeRow.library)
+    }
+
+    /// How a preset names this row.
+    var lookID: HomeRowID {
+        switch self {
+        case .continueWatching: .continueWatching
+        case .nextUp: .nextUp
+        case .recentlyAdded: .recentlyAdded
+        case .library(let library): .library(library.id)
+        }
     }
 
     var title: String {
@@ -135,10 +146,11 @@ enum HomeRow: Hashable, Identifiable {
     }
 
     /// The cache query behind the row. Next Up comes from the server instead.
+    /// Recently Added reads more than it shows, because a show's new episodes fold into one card.
     var query: LibraryQuery<[MediaItem]>? {
         switch self {
         case .continueWatching: .continueWatching(limit: 20)
-        case .recentlyAdded: .recentlyAdded(limit: 20)
+        case .recentlyAdded: .recentlyAdded(limit: 100)
         case .library(let library): .items(in: library, sortedBy: .dateAdded, page: 0..<20)
         case .nextUp: nil
         }
@@ -194,6 +206,12 @@ final class HomeModel {
     }
 
     var isEmpty: Bool { items.values.allSatisfy(\.isEmpty) }
+
+    /// The rows `layout` shows, in its order.
+    func rows(in layout: HomeLayout) -> [HomeRow] {
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.lookID, $0) })
+        return layout.visible(rows.map(\.lookID)).compactMap { byID[$0] }
+    }
 
     func close() {
         for observation in observations.values { observation.cancel() }

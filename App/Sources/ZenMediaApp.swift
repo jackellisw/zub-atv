@@ -24,11 +24,10 @@ struct ZenMediaApp: App {
 private struct RootView: View {
     let model: AppModel
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
-            theme.background.ignoresSafeArea()
+            LookBackground()
             switch model.phase {
             case .launching: EmptyView()
             case .setup(let setup): SetupView(model: setup)
@@ -36,7 +35,9 @@ private struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .look(model.presets.look)
         .environment(model)
+        .environment(model.presets)
         .task { model.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }

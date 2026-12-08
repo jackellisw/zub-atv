@@ -1,13 +1,17 @@
 import SwiftUI
 import ZenCache
 import ZenCore
+import ZenLook
 
-/// A movie, show or episode, laid out like the Apple TV app: full-bleed
-/// backdrop, title, one line of facts, overview and a row of compact buttons.
+/// A movie, show or episode, laid out like the Apple TV app: title, one line
+/// of facts, overview and a row of compact buttons, over the look's details
+/// variant (full-bleed backdrop, poster beside a blurred backdrop, or plain).
 /// A show adds its seasons and episodes below.
 struct DetailsView: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
+    @Environment(\.displayScale) private var scale
     @State private var item: MediaItem
     @State private var seasons: [MediaItem]
     @State private var episodes: [MediaItem]
@@ -31,7 +35,7 @@ struct DetailsView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 40) {
                 hero
-                    .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in
+                    .containerRelativeFrame(.vertical, alignment: look.details == .backdrop ? .bottomLeading : .leading) { height, _ in
                         item.kind == .series ? height * 0.88 : height
                     }
                 if !seasons.isEmpty {
@@ -67,7 +71,22 @@ struct DetailsView: View {
 
     // MARK: Hero
 
+    @ViewBuilder
     private var hero: some View {
+        if look.details == .poster {
+            HStack(alignment: .center, spacing: 72) {
+                ArtworkView(ref: item.posterRef, pixelWidth: Int(400 * scale))
+                    .frame(width: 400, height: 600)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
+                heroText
+            }
+        } else {
+            heroText
+        }
+    }
+
+    private var heroText: some View {
         VStack(alignment: .leading, spacing: 22) {
             title
             if let series = item.episode?.seriesName, let label = item.episodeLabel {
@@ -93,7 +112,7 @@ struct DetailsView: View {
 
     @ViewBuilder
     private var title: some View {
-        if let logo = item.logoRef {
+        if let logo = item.logoRef, look.details != .minimal {
             ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit)
                 .frame(maxWidth: 640, maxHeight: 200, alignment: .bottomLeading)
                 .accessibilityLabel(item.name)
@@ -177,7 +196,20 @@ struct DetailsView: View {
         }
     }
 
+    @ViewBuilder
     private var backdrop: some View {
+        switch look.details {
+        case .backdrop: fullBleedBackdrop
+        case .poster:
+            BlurredArtwork(ref: item.backdropRef ?? item.landscapeRef)
+                .overlay(theme.background.opacity(0.6))
+                .background(theme.background)
+                .ignoresSafeArea()
+        case .minimal: theme.background.ignoresSafeArea()
+        }
+    }
+
+    private var fullBleedBackdrop: some View {
         ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: 1920)
             .overlay {
                 LinearGradient(
@@ -252,8 +284,8 @@ private struct SeasonTabStyle: ButtonStyle {
                 .font(.system(size: 26, weight: .semibold))
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
-                .foregroundStyle(isFocused ? Color.black : isSelected ? theme.text : theme.secondaryText)
-                .background(Capsule().fill(isFocused ? Color.white : isSelected ? theme.surface.opacity(1.6) : .clear))
+                .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
+                .background(Capsule().fill(isFocused ? theme.accent : isSelected ? theme.surface.opacity(1.6) : .clear))
                 .scaleEffect(isFocused ? 1.06 : 1)
                 .animation(.easeOut(duration: 0.16), value: isFocused)
         }

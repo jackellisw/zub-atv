@@ -1,0 +1,138 @@
+import CoreImage
+import SwiftUI
+import ZenCache
+import ZenCore
+import ZenLook
+
+/// Behind every screen: the theme's dark colour, or a wash of the accent over it.
+/// Home's focused-backdrop mode draws its own layer on top (`FocusedBackdropView`).
+struct LookBackground: View {
+    @Environment(\.look) private var look
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ZStack {
+            theme.background
+            if look.background == .accentGradient {
+                LinearGradient(
+                    stops: [.init(color: theme.accent.opacity(0.45), location: 0), .init(color: theme.accent.opacity(0.08), location: 0.6), .init(color: .clear, location: 1)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+extension PosterSize {
+    /// Poster card width in Home's rows.
+    var homePosterWidth: CGFloat {
+        switch self {
+        case .small: 160
+        case .medium: 200
+        case .large: 250
+        }
+    }
+
+    /// Continue Watching and Next Up card width.
+    var homeLandscapeWidth: CGFloat {
+        switch self {
+        case .small: 340
+        case .medium: 420
+        case .large: 520
+        }
+    }
+}
+
+// MARK: Focused backdrop
+
+/// The artwork of whatever card on Home has focus, for the focused-backdrop background.
+@Observable @MainActor
+final class FocusedArtwork {
+    var ref: ImageRef?
+}
+
+extension EnvironmentValues {
+    /// Set only while the look wants Home's background to follow focus; cards report into it.
+    @Entry var focusedArtwork: FocusedArtwork?
+}
+
+/// Put inside a card's label: tells `focusedArtwork` when the card takes focus.
+struct FocusReporter: View {
+    let ref: ImageRef?
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.focusedArtwork) private var target
+
+    var body: some View {
+        Color.clear.onChange(of: isFocused, initial: true) { _, focused in
+            if focused, let target, let ref { target.ref = ref }
+        }
+    }
+}
+
+struct FocusedBackdropView: View {
+    let artwork: FocusedArtwork
+
+    var body: some View {
+        BlurredArtwork(ref: artwork.ref)
+            .overlay(Color.black.opacity(0.55))
+            .ignoresSafeArea()
+    }
+}
+
+/// Artwork blurred once, off the main thread, from a small decode, so the
+/// full-screen layer costs nothing per frame. Fades between images.
+struct BlurredArtwork: View {
+    let ref: ImageRef?
+    @Environment(Session.self) private var session
+    @State private var shown: Shown?
+
+    private struct Shown: Equatable {
+        var ref: ImageRef
+        var image: CGImage
+    }
+
+    var body: some View {
+        ZStack {
+            if let shown {
+                Image(decorative: shown.image, scale: 1)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .id(shown.ref)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .animation(.easeInOut(duration: 0.4), value: shown?.ref)
+        .task(id: ref) {
+            guard let ref else { return }
+            if let image = await Blur.image(ref, artwork: session.artwork) { shown = Shown(ref: ref, image: image) }
+        }
+    }
+}
+
+private enum Blur {
+    private static let context = CIContext()
+    nonisolated(unsafe) private static let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.countLimit = 40
+        return cache
+    }()
+
+    @MainActor
+    static func image(_ ref: ImageRef, artwork: ArtworkCache) async -> CGImage? {
+        let key = "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let small = try? await artwork.image(ref, width: 320) else { return nil }
+        guard let blurred = await Task.detached(priority: .userInitiated, operation: { blur(small) }).value else { return nil }
+        cache.setObject(blurred, forKey: key)
+        return blurred
+    }
+
+    private static func blur(_ image: CGImage) -> CGImage? {
+        let input = CIImage(cgImage: image)
+        let output = input.clampedToExtent().applyingGaussianBlur(sigma: 12).cropped(to: input.extent)
+        return context.createCGImage(output, from: input.extent)
+    }
+}
