@@ -288,8 +288,8 @@ private struct InfoPanel: View {
 
 private struct PanelColumn<Rows: View>: View {
     let title: String
-    /// More rows than fit scroll. Fewer stay in a plain stack: tvOS gives a newly shown
-    /// panel no focus when its rows sit in a ScrollView.
+    /// More rows than fit (a remux with twenty subtitles) scroll in a fixed height; fewer
+    /// stay a plain stack, so the panel is only as tall as its rows.
     let rowCount: Int
     let rows: Rows
 
