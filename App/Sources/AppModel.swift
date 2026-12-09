@@ -40,6 +40,10 @@ final class AppModel {
                 Logger.app.error("-ZenAccount: \(error)")
             }
         }
+        // -ZenLook <preset id>: starts in that look, so UI tests photograph Home as it launches in it.
+        if let index = arguments.firstIndex(of: "-ZenLook"), arguments.indices.contains(index + 1) {
+            presets.apply(PresetID(rawValue: arguments[index + 1]))
+        }
         #endif
         if let account = accounts.load() { open(account) } else { phase = .setup(makeSetup()) }
     }

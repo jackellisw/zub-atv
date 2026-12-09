@@ -52,76 +52,85 @@ final class HeroModel {
     }
 }
 
-/// The banner across the top of Home, in the look's hero style. The banner, laid out like the
-/// Apple TV app's: a full-bleed backdrop that fades into the rows, the title's logo or name, one
-/// line of facts, the overview, a compact More Info button and page dots. Focused, left and right
-/// on More Info move between titles. The billboard: taller, with a larger title, Play for a title
-/// the server has beside More Info, and no dots; left and right move between the buttons.
-/// Either moves on every eight seconds with a crossfade until a button takes focus.
+/// The banner across the top of Home, in the look's hero style. It covers three quarters of the
+/// screen from the top edge, under the navigation, so the first row only peeks in below it.
+/// The banner: the title's logo or name at the bottom left, a line of facts, two lines of
+/// overview and the ratings; page dots at the foot and, while it has focus, chevrons at the edges.
+/// The text is its one focusable control: Select opens the title, left and right move between
+/// titles. The billboard adds Play, for a title the server has, beside More Info, and drops the
+/// dots; left and right move between its buttons. Either moves on every eight seconds with a
+/// crossfade until it takes focus. Behind it all, Home's `HeroGlass` wears the backdrop's colour.
 struct HeroBanner: View {
-    static let fade = Animation.easeInOut(duration: 0.8)
+    static let fade = Animation.easeInOut(duration: 0.7)
     private static let interval = Duration.seconds(8)
+    /// How far down the screen the banner reaches from the top edge: three quarters of tvOS's
+    /// 1080 points. (A container-relative frame would measure the scroll view inside its insets.)
+    private static let depth: CGFloat = 810
 
     /// How far above the banner the backdrop reaches: up to the top of the screen, under the
     /// tab bar, when the banner leads Home; nothing when a preset moved it down among the rows.
     var reach: CGFloat = 0
-    /// A button took focus.
+    /// A control took focus.
     var onFocus: () -> Void = {}
 
     @Environment(Session.self) private var session
     @Environment(\.showDetails) private var showDetails
     @Environment(\.look) private var look
+    @Environment(\.displayScale) private var scale
     @FocusState private var focused: Control?
 
-    private enum Control { case play, info }
+    private enum Control { case banner, play, info }
 
     var body: some View {
         let hero = session.hero
         let carousel = hero.carousel
         let billboard = look.hero == .billboard
         if let item = carousel.current {
-            VStack(alignment: .leading, spacing: 30) {
-                HeroDetails(item: item, large: billboard)
-                    .id(item.id)
-                    .transition(.opacity)
-                HStack(spacing: billboard ? 22 : 34) {
-                    if billboard, let media = media(item) {
-                        Button { play(media) } label: {
-                            Label("Play", systemImage: "play.fill")
-                        }
-                        .buttonStyle(CompactButtonStyle(prominent: true))
-                        .focused($focused, equals: .play)
-                        .accessibilityIdentifier("home.hero.play")
+            Group {
+                if billboard {
+                    VStack(alignment: .leading, spacing: 34) {
+                        HeroDetails(item: item, large: true)
+                            .id(item.id)
+                            .transition(.opacity)
+                        buttons(item)
                     }
-                    // The banner's one focusable control, so Down lands on a row's first card
-                    // rather than whichever card sits under the middle of a full-width banner.
+                    .padding(.bottom, 40)
+                } else {
+                    // The text takes focus, but laid out only 360 points wide, drawing on past
+                    // that: Down goes to the card below the focused frame's middle, which is then
+                    // the row's first card rather than whichever sits under the middle of the text.
                     Button { open(item) } label: {
-                        Label("More Info", systemImage: "info.circle")
+                        HeroDetails(item: item)
+                            .id(item.id)
+                            .transition(.opacity)
+                            .frame(width: 1100, alignment: .leading)
+                            .frame(width: 360, alignment: .leading)
                     }
-                    .buttonStyle(CompactButtonStyle())
-                    .focused($focused, equals: .info)
+                    .buttonStyle(QuietPress())
+                    .focused($focused, equals: .banner)
                     .onMoveCommand { direction in
-                        guard !billboard else { return }
                         switch direction {
                         case .left: withAnimation(Self.fade) { hero.carousel.move(by: -1) }
                         case .right: withAnimation(Self.fade) { hero.carousel.move(by: 1) }
                         default: break
                         }
                     }
-                    .accessibilityIdentifier("home.hero")
-                    .accessibilityLabel(item.title)
-                    .accessibilityValue([item.badge?.label, "\(carousel.index + 1) of \(carousel.items.count)"].compactMap { $0 }.joined(separator: ", "))
-                    if !billboard {
-                        PageDots(index: carousel.index, count: carousel.items.count)
-                    }
+                    .modifier(HeroAccessibility(item: item, carousel: carousel))
+                    .padding(.bottom, 72)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .bottomLeading)
-            .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * (billboard ? 0.7 : 0.6) }
+            .frame(maxWidth: .infinity, minHeight: Self.depth - reach, maxHeight: Self.depth - reach, alignment: .bottomLeading)
+            .overlay(alignment: .bottom) {
+                if !billboard { PageDots(index: carousel.index, count: carousel.items.count).padding(.bottom, 18) }
+            }
+            .overlay {
+                // Centred on the whole banner, up under the tab bar, so they sit clear of the title.
+                if !billboard { Chevrons(shown: focused == .banner).padding(.top, -reach) }
+            }
             // Up from any card in the row below comes back to the banner.
             .focusSection()
             .background {
-                HeroBackdrop(artwork: item.backdrop, cache: session.artwork)
+                HeroBackdrop(artwork: item.backdrop, cache: session.artwork, pixels: HeroBackdrop.pixels(scale))
                     .padding(.top, -reach)
                     .ignoresSafeArea(edges: .horizontal)
             }
@@ -136,9 +145,32 @@ struct HeroBanner: View {
                 guard !Task.isCancelled else { return }
                 withAnimation(Self.fade) { hero.carousel.advance() }
             }
+            // The next title's backdrop and glass, ready before it shows, so both crossfade at once.
             .task(id: carousel.upcoming?.backdrop) {
-                if let next = carousel.upcoming?.backdrop { await HeroBackdrop.load(next, cache: session.artwork, priority: .prefetch) }
+                guard let next = carousel.upcoming?.backdrop else { return }
+                let pixels = HeroBackdrop.pixels(scale)
+                await HeroBackdrop.load(next, cache: session.artwork, pixels: pixels, priority: .prefetch)
+                _ = await HeroGlass.glass(for: next, cache: session.artwork, pixels: pixels)
             }
+        }
+    }
+
+    private func buttons(_ item: HeroItem) -> some View {
+        HStack(spacing: 22) {
+            if let media = media(item) {
+                Button { play(media) } label: {
+                    Label("Play", systemImage: "play.fill")
+                }
+                .buttonStyle(CompactButtonStyle(prominent: true))
+                .focused($focused, equals: .play)
+                .accessibilityIdentifier("home.hero.play")
+            }
+            Button { open(item) } label: {
+                Label("More Info", systemImage: "info.circle")
+            }
+            .buttonStyle(CompactButtonStyle())
+            .focused($focused, equals: .info)
+            .modifier(HeroAccessibility(item: item, carousel: session.hero.carousel))
         }
     }
 
@@ -165,93 +197,206 @@ struct HeroBanner: View {
     }
 }
 
-/// Logo or name, the facts line and the overview of one title.
+/// What VoiceOver and the UI tests read on the banner's focusable control: the title, its badge
+/// and where it is among the banner's titles.
+private struct HeroAccessibility: ViewModifier {
+    let item: HeroItem
+    let carousel: HeroCarousel
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityIdentifier("home.hero")
+            .accessibilityLabel(item.title)
+            .accessibilityValue([item.badge?.label, "\(carousel.index + 1) of \(carousel.items.count)"].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// A focusable control that draws no focus of its own: the banner's chevrons show it instead.
+private struct QuietPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Logo or name, the facts line, the overview and the ratings of one title.
 private struct HeroDetails: View {
     let item: HeroItem
-    /// The billboard's larger title and narrower, shorter overview.
+    /// The billboard's larger title.
     var large = false
     @Environment(Session.self) private var session
-    @Environment(\.theme) private var theme
+    @Environment(\.displayScale) private var scale
+
     /// The logo that has loaded; until then the title is text.
     @State private var shownLogo: ImageRef?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             title
-            HStack(spacing: 18) {
-                Text(facts)
-                    .font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(theme.text.opacity(0.75))
-                if let badge = item.badge { BadgeView(badge: badge) }
-            }
+                .padding(.bottom, 6)
+            FactsLine(item: item)
             if !item.overview.isEmpty {
                 Text(item.overview)
-                    .font(.system(size: 26))
-                    .foregroundStyle(theme.text.opacity(0.85))
-                    .lineLimit(large ? 2 : 3)
-                    .frame(maxWidth: large ? 860 : 980, alignment: .leading)
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .lineLimit(2)
+                    .frame(maxWidth: 1080, alignment: .leading)
             }
+            Scores(item: item)
         }
-        .shadow(color: .black.opacity(0.35), radius: 12)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.45), radius: 10)
     }
+
+    private var logoSize: CGSize { large ? CGSize(width: 720, height: 230) : CGSize(width: 620, height: 200) }
+    private var logoPixels: Int { Int(logoSize.width * scale) }
 
     @ViewBuilder
     private var title: some View {
-        if let logo = item.logo, shownLogo == logo || session.artwork.cachedImage(logo, width: Self.logoPixels) != nil {
-            ArtworkView(ref: logo, pixelWidth: Self.logoPixels, contentMode: .fit, label: item.title)
-                .frame(maxWidth: large ? 760 : 560, maxHeight: large ? 240 : 150, alignment: .bottomLeading)
+        if let logo = item.logo, shownLogo == logo || session.artwork.cachedImage(logo, width: logoPixels) != nil {
+            ArtworkView(ref: logo, pixelWidth: logoPixels, contentMode: .fit, label: item.title)
+                .frame(maxWidth: logoSize.width, maxHeight: logoSize.height, alignment: .bottomLeading)
         } else {
             Text(item.title)
-                .font(.system(size: large ? 88 : 64, weight: large ? .heavy : .bold))
+                .font(.system(size: large ? 88 : 76, weight: .heavy))
                 .lineLimit(2)
+                .minimumScaleFactor(0.7)
                 .frame(maxWidth: 1100, alignment: .leading)
                 .task(id: item.logo) {
-                    guard let logo = item.logo, (try? await session.artwork.image(logo, width: Self.logoPixels)) != nil else { return }
+                    guard let logo = item.logo, (try? await session.artwork.image(logo, width: logoPixels)) != nil else { return }
                     shownLogo = logo
                 }
         }
     }
+}
 
-    private static let logoPixels = 1000
+/// "★ 7.6 | 2026 | Drama | [PG-13]": the rating, year, genre and certificate, as far as they are known.
+private struct FactsLine: View {
+    let item: HeroItem
 
-    /// "2026  ·  Movie  ·  ★ 7.6".
-    private var facts: String {
-        var parts = [item.year.map(String.init), item.mediaType == .tv ? "TV Show" : "Movie"].compactMap { $0 }
-        if let rating = item.rating { parts.append("★ \(rating.formatted(.number.precision(.fractionLength(1))))") }
-        return parts.joined(separator: "  ·  ")
+    var body: some View {
+        // The genre, or the kind of title, is always there; the others join it with a bar.
+        HStack(spacing: 16) {
+            if let rating = item.rating {
+                Image(systemName: "star.fill").foregroundStyle(Color(red: 0.98, green: 0.78, blue: 0.25))
+                    .padding(.trailing, -8)
+                Text(rating.formatted(.number.precision(.fractionLength(1))))
+                bar
+            }
+            if let year = item.year {
+                Text(String(year))
+                bar
+            }
+            Text(item.genre ?? (item.mediaType == .tv ? "TV Show" : "Movie"))
+            if let certificate = item.officialRating, !certificate.isEmpty {
+                bar
+                Text(certificate)
+                    .font(.system(size: 20, weight: .bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.white.opacity(0.85), lineWidth: 2))
+            }
+        }
+        .font(.system(size: 26, weight: .semibold))
+    }
+
+    private var bar: some View { Text("|").foregroundStyle(.white.opacity(0.5)) }
+}
+
+/// The critics' score and TMDB's, as text badges, and whether the server has the title.
+private struct Scores: View {
+    let item: HeroItem
+
+    var body: some View {
+        let critics = item.criticRating.map { "\(Int($0.rounded()))%" }
+        let tmdb = item.tmdbRating.map { $0.formatted(.number.precision(.fractionLength(1))) }
+        if critics != nil || tmdb != nil || item.badge != nil {
+            HStack(spacing: 24) {
+                if let critics { ScoreBadge(source: "Critics", score: critics) }
+                if let tmdb { ScoreBadge(source: "TMDB", score: tmdb) }
+                if let badge = item.badge { BadgeView(badge: badge) }
+            }
+        }
     }
 }
 
-/// One dot per title; the current one is a longer bar in the accent.
+private struct ScoreBadge: View {
+    let source: String
+    let score: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(source.uppercased())
+                .font(.system(size: 15, weight: .heavy))
+                .kerning(0.6)
+                .foregroundStyle(.black.opacity(0.85))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.88)))
+            Text(score)
+                .font(.system(size: 23, weight: .semibold).monospacedDigit())
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One dot per title, centred; the current one is a longer white bar.
 private struct PageDots: View {
     let index: Int
     let count: Int
-    @Environment(\.theme) private var theme
 
     var body: some View {
         if count > 1 {
             HStack(spacing: 10) {
                 ForEach(0..<count, id: \.self) { dot in
                     Capsule()
-                        .fill(dot == index ? theme.accent : Color.white.opacity(0.35))
-                        .frame(width: dot == index ? 30 : 10, height: 10)
+                        .fill(.white.opacity(dot == index ? 0.95 : 0.4))
+                        .frame(width: dot == index ? 28 : 9, height: 9)
                 }
             }
+            .shadow(color: .black.opacity(0.3), radius: 4)
             .animation(.easeInOut(duration: 0.3), value: index)
             .accessibilityHidden(true)
         }
     }
 }
 
-/// The backdrop behind the banner, edge to edge and up under the tab bar, fading into the rows
-/// below. The image on screen stays until the next one has loaded, then they crossfade.
-private struct HeroBackdrop: View {
-    /// Decoded at the screen's width in points, as the other full-screen backdrops are.
-    private static let pixels = 1920
+/// Left and right chevrons near the screen's edges, while the banner has focus.
+private struct Chevrons: View {
+    let shown: Bool
+
+    var body: some View {
+        HStack {
+            chevron("chevron.left")
+            Spacer()
+            chevron("chevron.right")
+        }
+        // Out past the safe area, near the screen's edges.
+        .padding(.horizontal, -56)
+        .opacity(shown ? 1 : 0)
+        .animation(.easeOut(duration: 0.2), value: shown)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func chevron(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 24, weight: .bold))
+            .foregroundStyle(.white.opacity(0.9))
+            .frame(width: 58, height: 58)
+            .background(Circle().fill(.black.opacity(0.35)))
+    }
+}
+
+/// The backdrop behind the banner, edge to edge and up under the tab bar. Its left and bottom
+/// thin out into Home's glass, which is the same picture blurred. The image on screen stays
+/// until the next one has loaded, then they crossfade.
+struct HeroBackdrop: View {
+    /// Decoded at the screen's width in pixels: 3840 on a 4K TV.
+    static func pixels(_ scale: CGFloat) -> Int { Int(1920 * scale) }
 
     let artwork: HeroItem.Artwork
     let cache: ArtworkCache
-    @Environment(\.theme) private var theme
+    let pixels: Int
     @State private var shown: Shown?
 
     private struct Shown {
@@ -259,10 +404,11 @@ private struct HeroBackdrop: View {
         var image: CGImage
     }
 
-    init(artwork: HeroItem.Artwork, cache: ArtworkCache) {
+    init(artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int) {
         self.artwork = artwork
         self.cache = cache
-        _shown = State(initialValue: Self.cached(artwork, cache: cache).map { Shown(artwork: artwork, image: $0) })
+        self.pixels = pixels
+        _shown = State(initialValue: Self.cached(artwork, cache: cache, pixels: pixels).map { Shown(artwork: artwork, image: $0) })
     }
 
     var body: some View {
@@ -274,30 +420,31 @@ private struct HeroBackdrop: View {
                         Image(decorative: shown.image, scale: 1)
                             .resizable()
                             .aspectRatio(contentMode: .fill)
+                            .imageCheck(shown.artwork.checkID, shown.image, requestedWidth: pixels)
                             .id(shown.artwork)
                             .transition(.opacity)
                     }
                 }
             }
             .clipped()
+            // Shade behind the text, so it reads on a bright picture.
             .overlay {
-                // Keeps the text legible on a bright image.
-                LinearGradient(
-                    stops: [.init(color: theme.background.opacity(0.75), location: 0), .init(color: .clear, location: 0.6)],
-                    startPoint: .leading, endPoint: .trailing
-                )
+                LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.6, y: 0.35))
             }
             .mask {
-                LinearGradient(stops: [.init(color: .black, location: 0.5), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black, location: 0.4)], startPoint: .leading, endPoint: .trailing)
+            }
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
             }
             .accessibilityHidden(true)
             .task(id: artwork) {
-                guard shown?.artwork != artwork, let image = await Self.load(artwork, cache: cache) else { return }
+                guard shown?.artwork != artwork, let image = await Self.load(artwork, cache: cache, pixels: pixels) else { return }
                 withAnimation(HeroBanner.fade) { shown = Shown(artwork: artwork, image: image) }
             }
     }
 
-    private static func cached(_ artwork: HeroItem.Artwork, cache: ArtworkCache) -> CGImage? {
+    private static func cached(_ artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int) -> CGImage? {
         switch artwork {
         case .server(let ref): cache.cachedImage(ref, width: pixels)
         case .remote(let url): RemoteImageCache.shared.cached(url, pixels: pixels)
@@ -306,11 +453,21 @@ private struct HeroBackdrop: View {
 
     /// The decoded image, from memory when it is there. Prefetching leaves it in memory for later.
     @discardableResult
-    static func load(_ artwork: HeroItem.Artwork, cache: ArtworkCache, priority: ArtworkPriority = .visible) async -> CGImage? {
-        if let hit = cached(artwork, cache: cache) { return hit }
+    static func load(_ artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int, priority: ArtworkPriority = .visible) async -> CGImage? {
+        if let hit = cached(artwork, cache: cache, pixels: pixels) { return hit }
         switch artwork {
         case .server(let ref): return try? await cache.image(ref, width: pixels, priority: priority)
         case .remote(let url): return await RemoteImageCache.shared.image(url, pixels: pixels)
+        }
+    }
+}
+
+extension HeroItem.Artwork {
+    /// Names the backdrop in the image check's log, and its glass in memory.
+    var checkID: String {
+        switch self {
+        case .server(let ref): "hero/\(ref.checkID)/\(ref.tag)"
+        case .remote(let url): "hero/\(url.lastPathComponent)"
         }
     }
 }

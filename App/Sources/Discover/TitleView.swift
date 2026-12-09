@@ -28,6 +28,7 @@ struct TitleView: View {
     @FocusState private var focus: Control?
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
+    @Environment(\.displayScale) private var scale
 
     private enum Control: Hashable { case play, sources, request }
 
@@ -168,7 +169,8 @@ struct TitleView: View {
     }
 
     private var backdrop: some View {
-        RemoteImage(url: model.title.backdrop?.url(.w1280), pixels: 1920)
+        // tvOS draws every TV 1920 points wide.
+        RemoteImage(image: model.title.backdrop, pixelWidth: Int(1920 * scale))
             .overlay {
                 LinearGradient(
                     stops: [.init(color: theme.background.opacity(0.2), location: 0), .init(color: theme.background.opacity(0.97), location: 0.85)],
@@ -224,7 +226,8 @@ private struct EpisodeTile: View {
         let ref = EpisodeRef(season: season, episode: episode.number)
         Button { model.play(episode: ref) } label: {
             VStack(alignment: .leading, spacing: 14) {
-                RemoteImage(url: episode.still?.url(.w500), pixels: Int(width * scale))
+                let lift = liftScale(CGSize(width: width, height: width * 9 / 16))
+                RemoteImage(image: episode.still, pixelWidth: Int((width * scale * lift).rounded(.up)), growth: lift)
                     .frame(width: width, height: width * 9 / 16)
                     .overlay(alignment: .topTrailing) {
                         if ref == model.episode {

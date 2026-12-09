@@ -4,29 +4,34 @@ import SwiftUI
 import ZenDiscover
 import ZenLook
 
-/// A TMDB poster or backdrop, decoded at the size it is drawn. Decoded images stay in memory
-/// while the app runs; the shared URLCache keeps the downloaded bytes.
+/// A TMDB poster or backdrop, fetched at the smallest TMDB size as wide as it is drawn and decoded
+/// at that width. Decoded images stay in memory while the app runs; the shared URLCache keeps the
+/// downloaded bytes.
 struct RemoteImage: View {
-    let url: URL?
-    /// The longer side, in pixels, to decode at.
-    let pixels: Int
+    let image: TMDBImage?
+    /// Pixels wide to fetch and decode at: the points it is drawn at, times the screen scale and `growth`.
+    let pixelWidth: Int
+    /// How much bigger focus draws it.
+    var growth: CGFloat = 1
 
     @Environment(\.theme) private var theme
     @State private var loaded: (url: URL, image: CGImage)?
 
     var body: some View {
-        let image = loaded?.url == url ? loaded?.image : url.flatMap { RemoteImageCache.shared.cached($0, pixels: pixels) }
+        let url = image?.url(width: pixelWidth)
+        let decoded = loaded?.url == url ? loaded?.image : url.flatMap { RemoteImageCache.shared.cached($0, width: pixelWidth) }
         ZStack {
-            if let image {
-                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill)
+            if let decoded {
+                Image(decorative: decoded, scale: 1).resizable().aspectRatio(contentMode: .fill)
             } else {
                 theme.surface
             }
         }
+        .imageCheck(image?.path, decoded, requestedWidth: pixelWidth, growth: growth)
         .task(id: url) {
-            guard let url, RemoteImageCache.shared.cached(url, pixels: pixels) == nil,
-                  let image = await RemoteImageCache.shared.image(url, pixels: pixels) else { return }
-            loaded = (url, image)
+            guard let url, RemoteImageCache.shared.cached(url, width: pixelWidth) == nil,
+                  let decoded = await RemoteImageCache.shared.image(url, width: pixelWidth) else { return }
+            loaded = (url, decoded)
         }
     }
 }
@@ -40,14 +45,21 @@ final class RemoteImageCache: Sendable {
     }
 
     /// NSCache is thread-safe; reading it without awaiting lets a hit draw in the same frame.
+    /// Room for the hero banner's current and next backdrops at 3840 wide (33 MB each) besides posters.
     private nonisolated(unsafe) let memory: NSCache<NSString, Entry> = {
         let cache = NSCache<NSString, Entry>()
-        cache.totalCostLimit = 96 << 20
+        cache.totalCostLimit = 160 << 20
         return cache
     }()
 
+    /// The image decoded with its longer side `pixels` long, if it is in memory.
     func cached(_ url: URL, pixels: Int) -> CGImage? {
         memory.object(forKey: "\(pixels) \(url.absoluteString)" as NSString)?.image
+    }
+
+    /// The image decoded `width` pixels wide, if it is in memory.
+    func cached(_ url: URL, width: Int) -> CGImage? {
+        memory.object(forKey: "w\(width) \(url.absoluteString)" as NSString)?.image
     }
 
     /// TMDB's CDN marks images cacheable for a year. Kept on disk, so the hero banner's backdrop
@@ -58,13 +70,36 @@ final class RemoteImageCache: Sendable {
         return URLSession(configuration: configuration)
     }()
 
+    /// The image decoded with its longer side `pixels` long.
     func image(_ url: URL, pixels: Int) async -> CGImage? {
+        await load(url, key: "\(pixels) \(url.absoluteString)") { Self.downsample($0, pixels: pixels) }
+    }
+
+    /// The image decoded `width` pixels wide.
+    func image(_ url: URL, width: Int) async -> CGImage? {
+        await load(url, key: "w\(width) \(url.absoluteString)") { data in
+            Self.longSide(data, width: width).flatMap { Self.downsample(data, pixels: $0) }
+        }
+    }
+
+    private func load(_ url: URL, key: String, decode: @escaping @Sendable (Data) -> CGImage?) async -> CGImage? {
         guard let (data, response) = try? await session.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let image = await Task.detached(operation: { Self.downsample(data, pixels: pixels) }).value
+              let image = await Task.detached(operation: { decode(data) }).value
         else { return nil }
-        memory.setObject(Entry(image), forKey: "\(pixels) \(url.absoluteString)" as NSString, cost: image.bytesPerRow * image.height)
+        memory.setObject(Entry(image), forKey: key as NSString, cost: image.bytesPerRow * image.height)
         return image
+    }
+
+    /// The longer side of the image scaled to `width` pixels wide.
+    private static func longSide(_ data: Data, width: Int) -> Int? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let sourceWidth = properties[kCGImagePropertyPixelWidth] as? Int,
+              let sourceHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+              sourceWidth > 0
+        else { return nil }
+        return max(width, Int((Double(width) * Double(sourceHeight) / Double(sourceWidth)).rounded()))
     }
 
     private static func downsample(_ data: Data, pixels: Int) -> CGImage? {
@@ -91,10 +126,9 @@ struct TMDBCard: View {
 
     var body: some View {
         let style = CardStyle(look, kind)
-        let image = style.shape == .poster ? title.poster?.url(.w342) : (title.backdrop ?? title.poster)?.url(.w780)
         NavigationLink(value: title) {
             CardFace(style: style, title: title.title) {
-                RemoteImage(url: image, pixels: Int(max(style.width, style.height) * scale))
+                RemoteImage(image: style.shape == .poster ? title.poster : title.backdrop ?? title.poster, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
                     .overlay {
                         if title.poster == nil, title.backdrop == nil {
                             Text(title.title).font(.system(size: 24, weight: .semibold)).multilineTextAlignment(.center).padding(16)

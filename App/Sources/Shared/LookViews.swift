@@ -79,9 +79,6 @@ extension PosterSize {
         case (.landscape, .small): 340
         case (.landscape, .medium): 420
         case (.landscape, .large): 520
-        case (.wide, .small): 425
-        case (.wide, .medium): 525
-        case (.wide, .large): 650
         }
     }
 }
@@ -92,7 +89,6 @@ extension CardShape {
         switch self {
         case .poster: 2 / 3
         case .landscape: 16 / 9
-        case .wide: 2
         }
     }
 }

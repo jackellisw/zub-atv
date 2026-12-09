@@ -30,9 +30,10 @@ public actor ArtworkCache {
         var ref: ImageRef
         var width: Int
         var cornerRadius: Int
-        /// The server's bytes for this width, shared by every corner radius.
-        var fileName: String { "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)/\(width)" }
-        var name: String { cornerRadius > 0 ? "\(fileName)/r\(cornerRadius)" : fileName }
+        var name: String {
+            let image = "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)/\(width)"
+            return cornerRadius > 0 ? "\(image)/r\(cornerRadius)" : image
+        }
     }
 
     private final class Entry: Sendable {
@@ -187,8 +188,13 @@ public actor ArtworkCache {
         load.task?.cancel()
     }
 
+    /// The server's bytes for the key's width, shared by every corner radius. Named after the
+    /// request without its host, so a change in what the app asks for (a quality, say) fetches
+    /// anew, and a new address for the same server does not.
     private func file(for key: Key) -> URL {
-        directory.appending(path: SHA256.hash(data: Data(key.fileName.utf8)).map { String(format: "%02x", $0) }.joined())
+        let url = server.imageURL(key.ref, maxWidth: key.width)
+        let request = url.path() + "?" + (url.query() ?? "")
+        return directory.appending(path: SHA256.hash(data: Data(request.utf8)).map { String(format: "%02x", $0) }.joined())
     }
 
     private static func read(_ file: URL, width: Int, cornerRadius: Int) -> CGImage? {

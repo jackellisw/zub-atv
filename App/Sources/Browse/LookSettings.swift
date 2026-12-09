@@ -197,12 +197,6 @@ struct LookEditor: View {
                 OptionRow(title: "Titles", value: look.captions.title, id: "look.option.titles") {
                     presets.edit { $0.captions = $0.captions.next }
                 }
-                OptionRow(title: "Rows of Titles", value: look.cards.titles.title, id: "look.option.cards.titles") {
-                    presets.edit { $0.cards.titles = $0.cards.titles.next }
-                }
-                OptionRow(title: "Continue Watching", value: look.cards.resume.title, id: "look.option.cards.resume") {
-                    presets.edit { $0.cards.resume = $0.cards.resume.next }
-                }
                 OptionRow(title: "Trending", value: look.cards.numbersRanked ? "Top 10" : "Like Other Rows", id: "look.option.cards.ranked") {
                     presets.edit { $0.cards.numbersRanked.toggle() }
                 }
@@ -543,10 +537,6 @@ extension Navigation {
 }
 
 extension HeroStyle {
-    var title: String { rawValue.capitalized }
-}
-
-extension CardShape {
     var title: String { rawValue.capitalized }
 }
 

@@ -12,9 +12,9 @@ struct Theme: Sendable {
     var surface = Palette.graphite.surface.color
     var text = Color.white
     var secondaryText = Palette.graphite.secondaryText.color
-    var accent = Accent.magenta.color
+    var accent = Accent.glacier.color
     /// Text drawn on the accent: black on the light accents, white on the rest.
-    var onAccent = Color.white
+    var onAccent = Color.black
     var warning = Color(red: 1, green: 0.72, blue: 0.42)
     var cornerRadius = Corners.rounded.radius
     /// Between cards in a row, and between rows on a page.
@@ -75,7 +75,8 @@ struct RGB: Sendable, Equatable {
 extension Palette {
     var background: RGB {
         switch self {
-        case .graphite: RGB(red: 0.05, green: 0.055, blue: 0.065)
+        // #0A0D12: near-black, a little towards blue.
+        case .graphite: RGB(red: 0.039, green: 0.051, blue: 0.071)
         case .black: RGB(red: 0, green: 0, blue: 0)
         case .midnight: RGB(red: 0.035, green: 0.05, blue: 0.17)
         case .navy: RGB(red: 0.03, green: 0.08, blue: 0.18)
@@ -90,7 +91,7 @@ extension Palette {
     /// Unfocused buttons and cards whose artwork has not loaded.
     var surface: RGB {
         switch self {
-        case .graphite: .white(0.08)
+        case .graphite: RGB(red: 0.82, green: 0.9, blue: 1, alpha: 0.09)
         case .black: .white(0.1)
         case .midnight: RGB(red: 0.75, green: 0.75, blue: 1, alpha: 0.12)
         case .navy: RGB(red: 0.6, green: 0.75, blue: 1, alpha: 0.12)
@@ -101,7 +102,7 @@ extension Palette {
 
     var secondaryText: RGB {
         switch self {
-        case .graphite: .white(0.6)
+        case .graphite: RGB(red: 0.84, green: 0.89, blue: 0.95, alpha: 0.66)
         case .black: .white(0.68)
         case .midnight: RGB(red: 0.82, green: 0.8, blue: 0.97, alpha: 0.72)
         case .navy: RGB(red: 0.78, green: 0.86, blue: 1, alpha: 0.7)
@@ -110,9 +111,10 @@ extension Palette {
 }
 
 extension Accent {
-    /// sRGB components. Magenta is the icon's (#c026d3).
+    /// sRGB components. Glacier is the icon's (#7DC7E3).
     private var rgb: (Double, Double, Double) {
         switch self {
+        case .glacier: (0.490, 0.780, 0.890)
         case .magenta: (0.753, 0.149, 0.827)
         case .blue: (0.231, 0.510, 0.965)
         case .cobalt: (0.153, 0.275, 1)
@@ -128,7 +130,7 @@ extension Accent {
 
     var color: Color { Color(red: rgb.0, green: rgb.1, blue: rgb.2) }
     var uiColor: UIColor { UIColor(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1) }
-    var isLight: Bool { self == .white || self == .amber }
+    var isLight: Bool { self == .white || self == .amber || self == .glacier }
 }
 
 extension Corners {
@@ -143,28 +145,31 @@ extension Corners {
 }
 
 extension Spacing {
+    /// Between cards in a row. Standard, which every built-in look uses, leaves the lift of a
+    /// focused landscape card just clear of its neighbours.
     var cards: CGFloat {
         switch self {
-        case .tight: 20
-        case .standard: 44
-        case .roomy: 56
+        case .tight: 24
+        case .standard: 30
+        case .roomy: 40
         }
     }
 
+    /// Between one row's cards and the next row's title, on top of the room focus takes.
     var rows: CGFloat {
         switch self {
-        case .tight: 28
-        case .standard: 44
-        case .roomy: 64
+        case .tight: 12
+        case .standard: 20
+        case .roomy: 36
         }
     }
 
     /// How the library grid scales its gaps between columns.
     var gridScale: CGFloat {
         switch self {
-        case .tight: 0.6
+        case .tight: 0.8
         case .standard: 1
-        case .roomy: 1.15
+        case .roomy: 1.2
         }
     }
 }

@@ -61,7 +61,7 @@ private func scratch() -> UserDefaults {
     #expect(presets.active == .zen)
     presets.saveEdits()
     #expect(presets.active == .zen, "built-ins are read-only")
-    presets.edit { $0.accent = .magenta }
+    presets.edit { $0.accent = Preset.zen.accent }
     #expect(presets.edits == nil, "changing back to the preset's value is no change")
 }
 

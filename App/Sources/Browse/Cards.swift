@@ -8,8 +8,10 @@ import ZenLook
 /// the same frame; a miss loads off the main thread and fills in when ready.
 struct ArtworkView: View {
     let ref: ImageRef?
-    /// Pixels wide to decode at.
+    /// Pixels wide to decode at: the points it is drawn at, times the screen scale and `growth`.
     let pixelWidth: Int
+    /// How much bigger focus draws it.
+    var growth: CGFloat = 1
     var contentMode = ContentMode.fill
     /// What VoiceOver reads for the image; without one, the image is decorative.
     var label: String?
@@ -36,6 +38,7 @@ struct ArtworkView: View {
                 theme.surface
             }
         }
+        .imageCheck(ref?.checkID, image, requestedWidth: pixelWidth, growth: growth, fill: contentMode == .fill)
         .task(id: ref) {
             guard let ref else { return }
             if let hit = session.artwork.cachedImage(ref, width: pixelWidth) {
@@ -84,14 +87,34 @@ struct CardStyle: Equatable {
         growth = min(1.08, 1 + 2 * (look.spacing.cards - 6) / width)
     }
 
-    /// The cards of `kind`'s rows. Continue Watching and Next Up always say what they are.
+    /// The cards of `kind`'s rows. Continue Watching and Next Up always say what they are, under
+    /// the still, whatever the look does with other rows' titles.
     init(_ look: Preset, _ kind: RowKind) {
-        let shape = look.cards.shape(for: kind)
-        let captions = kind == .resume && look.captions == .hidden ? .under : look.captions
-        self.init(look, shape: shape, width: look.posterSize.cardWidth(shape), captions: captions)
+        let shape = kind.shape
+        self.init(look, shape: shape, width: look.posterSize.cardWidth(shape), captions: kind == .resume ? .under : look.captions)
     }
 
     var height: CGFloat { width / shape.aspect }
+
+    /// How much bigger focus draws the artwork: tvOS's lift, or the border's growth.
+    var focusScale: CGFloat {
+        switch focus {
+        case .lift: liftScale(CGSize(width: width, height: height))
+        case .border: growth
+        case .outline: 1
+        }
+    }
+
+    /// Pixels wide to decode the artwork at, on a screen of `scale`, so it stays sharp when focused.
+    func pixelWidth(_ scale: CGFloat) -> Int { Int((width * scale * focusScale).rounded(.up)) }
+}
+
+/// How much tvOS's lift grows artwork drawn at `size` points: its longer side by 42 points, in
+/// SwiftUI's `hoverEffect(.highlight)` and UIKit's `adjustsImageWhenAncestorFocused` alike.
+/// Measured on the Apple TV 4K simulator: posters 160 to 240 points wide grow 1.18 to 1.11 times,
+/// landscape cards 340 to 420 points wide 1.12 to 1.10 times.
+func liftScale(_ size: CGSize) -> CGFloat {
+    1 + 42 / max(size.width, size.height)
 }
 
 /// The artwork with its badges, title and focus effect, laid out as `style` says.
@@ -178,10 +201,14 @@ private struct FocusMark: ViewModifier {
                 .scaleEffect(isFocused ? style.growth : 1)
         case .outline:
             content.overlay {
-                RoundedRectangle(cornerRadius: style.radius + 7, style: .continuous)
-                    .strokeBorder(theme.text, lineWidth: 4)
-                    .padding(-9)
-                    .opacity(isFocused ? 1 : 0)
+                // Only while focused: even at no opacity, a ring outside the card would widen the
+                // card's frame for VoiceOver and the focus engine by its 9 points a side.
+                if isFocused {
+                    RoundedRectangle(cornerRadius: style.radius + 7, style: .continuous)
+                        .strokeBorder(theme.text, lineWidth: 4)
+                        .padding(-9)
+                        .transition(.opacity)
+                }
             }
         }
     }
@@ -225,7 +252,8 @@ struct CardRow<Content: View>: View {
                 LazyHStack(alignment: .top, spacing: theme.cardSpacing) {
                     content
                 }
-                .padding(.vertical, 28)
+                // Room for a focused poster's lift, which grows it 21 points each way.
+                .padding(.vertical, 22)
             }
             .scrollClipDisabled()
         }
@@ -252,7 +280,7 @@ struct ItemCard: View {
         let style = CardStyle(look, kind)
         Button(action: open) {
             CardFace(style: style, title: title, subtitle: subtitle) {
-                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
+                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
                 ZStack {
                     WatchedBadge(item: item).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -291,9 +319,19 @@ struct ResumeCard: View {
         let style = CardStyle(look, .resume)
         Button { showDetails(item) } label: {
             CardFace(style: style, title: item.episode?.seriesName ?? item.name, subtitle: subtitle, prominent: true) {
-                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
+                ArtworkView(ref: item.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
-                ProgressBar(progress: item.progress).padding(14).frame(maxHeight: .infinity, alignment: .bottom)
+                VStack(alignment: .trailing, spacing: 8) {
+                    if let timeline {
+                        Text(timeline)
+                            .font(.system(size: 20, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.7), radius: 4)
+                    }
+                    ProgressBar(progress: item.progress)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             .background { FocusReporter(ref: item.backdropRef) }
         }
@@ -310,12 +348,19 @@ struct ResumeCard: View {
         }
     }
 
+    /// "S1:E5 – Woof" for an episode; a movie says how long is left, or its year.
     private var subtitle: String {
-        let left = item.progress != nil ? item.runtime.map { "\(Format.runtime($0 - item.userData.position)) left" } : nil
-        if let label = item.episodeLabel {
-            return [label, item.name, left].compactMap { $0 }.joined(separator: " · ")
+        if let episode = item.episode, let number = episode.number {
+            return "\(episode.season.map { "S\($0):E\(number)" } ?? "E\(number)") – \(item.name)"
         }
+        let left = item.progress != nil ? item.runtime.map { "\(Format.runtime($0 - item.userData.position)) left" } : nil
         return left ?? item.year.map(String.init) ?? ""
+    }
+
+    /// "16:09 / 29:09" over the still of something part-watched.
+    private var timeline: String? {
+        guard item.progress != nil, let runtime = item.runtime else { return nil }
+        return "\(Format.timestamp(item.userData.position)) / \(Format.timestamp(runtime))"
     }
 }
 
@@ -330,7 +375,7 @@ struct EpisodeCard: View {
         let style = CardStyle(look, shape: .landscape, width: 400, captions: .under)
         Button { session.playback.play(item: episode) } label: {
             CardFace(style: style, title: title, subtitle: episode.runtime.map(Format.runtime) ?? " ", prominent: true) {
-                ArtworkView(ref: episode.landscapeRef, pixelWidth: Int(style.width * scale))
+                ArtworkView(ref: episode.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
                 ZStack {
                     WatchedBadge(item: episode).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

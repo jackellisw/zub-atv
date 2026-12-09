@@ -65,7 +65,7 @@ final class LibrarySectionsUITests: XCTestCase {
     }
 
     func testRailJumpsTheGridByLetter() async throws {
-        guard let server = Self.bulkServer else {
+        guard let server = TestServer.bulkOrLocal else {
             throw XCTSkip("no 425-movie server; run scripts/test-server/bulk-up.sh")
         }
         let firsts = try await Self.firstTitleByLetter(on: server)
@@ -144,22 +144,6 @@ final class LibrarySectionsUITests: XCTestCase {
 
     private func settle() {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-    }
-
-    /// The bulk server from the environment (scripts/perf-ui.sh) or from the .env bulk-up.sh writes.
-    private static var bulkServer: TestServer? {
-        if let server = TestServer.bulk { return server }
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        guard let text = try? String(contentsOf: root.appending(path: "scripts/test-server/bulk/.env"), encoding: .utf8) else { return nil }
-        let env = Dictionary(text.split(separator: "\n").compactMap { line -> (String, String)? in
-            let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
-            return parts.count == 2 ? (parts[0], parts[1]) : nil
-        }, uniquingKeysWith: { $1 })
-        guard let url = env["JELLYFIN_URL"], let user = env["JELLYFIN_USER"], let password = env["JELLYFIN_PASSWORD"] else { return nil }
-        return TestServer(
-            kind: .jellyfin, url: url, user: user, password: password, userID: env["JELLYFIN_USER_ID"], token: env["JELLYFIN_TOKEN"],
-            serverID: env["JELLYFIN_SERVER_ID"], serverName: env["JELLYFIN_SERVER_NAME"]
-        )
     }
 
     /// Each first letter's first movie by sort name, as the server sorts them.

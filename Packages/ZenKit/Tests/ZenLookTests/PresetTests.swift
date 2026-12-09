@@ -42,7 +42,7 @@ private let savedByVersion2 = """
     // Every option version 3 added takes the value that draws the app as version 2 did.
     #expect(preset.navigation == .tabBar)
     #expect(preset.hero == .banner)
-    #expect(preset.cards == CardStyles(titles: .poster, resume: .landscape, numbersRanked: false))
+    #expect(preset.cards == CardStyles())
     #expect(preset.focus == .lift)
     #expect(preset.corners == .rounded)
     #expect(preset.palette == .graphite)
@@ -78,19 +78,26 @@ private let savedByVersion2 = """
     #expect(preset.hero == .billboard)
     #expect(preset.palette == .graphite)
     #expect(preset.focus == .lift)
-    #expect(preset.cards == CardStyles(titles: .poster, resume: .wide, numbersRanked: false))
+    #expect(preset.cards == CardStyles())
     #expect(preset.captions == .under)
     #expect(preset.corners == .round)
     #expect(preset.rowTitles == .quiet)
     #expect(preset.spacing == .roomy)
-    #expect(preset.accent == .magenta)
+    #expect(preset.accent == .glacier)
 }
 
-@Test func cardsSavedWithSomeFieldsTakeDefaultsForTheRest() throws {
-    let preset = try decode(#"{"v": 3, "id": "p1", "cards": {"titles": "wide"}}"#)
-    #expect(preset.cards == CardStyles(titles: .wide, resume: .landscape, numbersRanked: false))
-    let empty = try decode(#"{"v": 3, "id": "p1", "cards": {}}"#)
-    #expect(empty.cards == CardStyles())
+@Test func aVersion3PresetKeepsItsNumbersAndDropsItsCardShapes() throws {
+    let preset = try decode(#"{"v": 3, "id": "p1", "cards": {"titles": "wide", "resume": "poster", "numbersRanked": true}}"#)
+    #expect(preset.cards == CardStyles(numbersRanked: true))
+    let json = String(decoding: try JSONEncoder().encode(preset), as: UTF8.self)
+    #expect(!json.contains("titles") && !json.contains("resume"), "written back without the old shapes: \(json)")
+    #expect(try decode(#"{"v": 3, "id": "p1", "cards": {}}"#).cards == CardStyles())
+}
+
+@Test func rowsTakeTheirShapeWhateverTheLook() {
+    #expect(RowKind.resume.shape == .landscape, "Continue Watching and Next Up are stills")
+    #expect(RowKind.titles.shape == .poster)
+    #expect(RowKind.ranked.shape == .poster)
 }
 
 @Test func presetRoundTrips() throws {
@@ -102,7 +109,7 @@ private let savedByVersion2 = """
     preset.grids.libraries["lib9"] = .landscape
     preset.navigation = .sideMenu
     preset.hero = .billboard
-    preset.cards = CardStyles(titles: .wide, resume: .poster, numbersRanked: true)
+    preset.cards = CardStyles(numbersRanked: true)
     preset.captions = .inside
     preset.focus = .outline
     preset.corners = .square
@@ -113,7 +120,7 @@ private let savedByVersion2 = """
     let decoded = try JSONDecoder().decode(Preset.self, from: data)
     #expect(decoded == preset)
     let json = String(decoding: data, as: UTF8.self)
-    #expect(json.contains(#""v":3"#))
+    #expect(json.contains(#""v":4"#))
     #expect(!json.contains("showsTitles"))
 }
 
@@ -144,12 +151,21 @@ private let savedByVersion2 = """
     #expect(Preset.builtIns.allSatisfy { $0.isBuiltIn })
 }
 
+@Test func zenIsNotPurple() {
+    #expect(Preset.zen.accent == .glacier)
+    #expect(Preset.zen.palette == .graphite)
+}
+
+@Test func everyBuiltInSpacesItsCardsAlike() {
+    #expect(Preset.builtIns.allSatisfy { $0.spacing == .standard })
+}
+
 @Test func netflixStyle() {
     let look = Preset.netflixStyle
     #expect(look.name == "Netflix Style")
     #expect(look.navigation == .sideMenu)
     #expect(look.hero == .billboard)
-    #expect(look.cards == CardStyles(titles: .landscape, resume: .landscape, numbersRanked: true))
+    #expect(look.cards == CardStyles(numbersRanked: true))
     #expect(look.posterSize == .small)
     #expect(look.captions == .inside)
     #expect(look.focus == .border)
@@ -158,7 +174,6 @@ private let savedByVersion2 = """
     #expect(look.accent == .crimson)
     #expect(look.background == .solid)
     #expect(look.rowTitles == .bold)
-    #expect(look.spacing == .tight)
     #expect(look.grids == GridStyles(movies: .landscape, shows: .landscape))
     #expect(look.details == .backdrop)
 }
@@ -168,7 +183,7 @@ private let savedByVersion2 = """
     #expect(look.name == "Apple TV Style")
     #expect(look.navigation == .tabBar)
     #expect(look.hero == .banner)
-    #expect(look.cards == CardStyles(titles: .landscape, resume: .wide, numbersRanked: false))
+    #expect(look.cards == CardStyles())
     #expect(look.posterSize == .medium)
     #expect(look.captions == .under)
     #expect(look.focus == .lift)
@@ -176,7 +191,6 @@ private let savedByVersion2 = """
     #expect(look.palette == .black)
     #expect(look.accent == .white)
     #expect(look.rowTitles == .large)
-    #expect(look.spacing == .roomy)
     #expect(look.grids == GridStyles())
 }
 
@@ -185,14 +199,13 @@ private let savedByVersion2 = """
     #expect(look.name == "Max Style")
     #expect(look.navigation == .sideMenu)
     #expect(look.hero == .banner)
-    #expect(look.cards == CardStyles(titles: .landscape, resume: .landscape, numbersRanked: false))
+    #expect(look.cards == CardStyles())
     #expect(look.captions == .under)
     #expect(look.focus == .outline)
     #expect(look.corners == .rounded)
     #expect(look.palette == .midnight)
     #expect(look.accent == .cobalt)
     #expect(look.rowTitles == .bold)
-    #expect(look.spacing == .standard)
     #expect(look.grids == GridStyles(movies: .landscape, shows: .landscape))
 }
 
@@ -201,7 +214,7 @@ private let savedByVersion2 = """
     #expect(look.name == "Paramount+ Style")
     #expect(look.navigation == .tabBar)
     #expect(look.hero == .billboard)
-    #expect(look.cards == CardStyles(titles: .wide, resume: .wide, numbersRanked: false))
+    #expect(look.cards == CardStyles())
     #expect(look.posterSize == .small)
     #expect(look.captions == .under)
     #expect(look.focus == .border)
@@ -209,7 +222,6 @@ private let savedByVersion2 = """
     #expect(look.palette == .navy)
     #expect(look.accent == .blue)
     #expect(look.rowTitles == .bold)
-    #expect(look.spacing == .tight)
     #expect(look.grids == GridStyles(movies: .landscape, shows: .landscape))
 }
 
@@ -225,15 +237,6 @@ private let savedByVersion2 = """
         return look
     }
     #expect(Set(looks).count == all.count)
-}
-
-@Test func rankedRowsTakeNumbersOrTheTitleShape() {
-    var cards = CardStyles(titles: .landscape, resume: .wide)
-    #expect(cards.shape(for: .ranked) == .landscape)
-    cards.numbersRanked = true
-    #expect(cards.shape(for: .ranked) == .poster, "numbered cards are posters")
-    #expect(cards.shape(for: .titles) == .landscape)
-    #expect(cards.shape(for: .resume) == .wide)
 }
 
 @Test func aLibraryChoiceOverridesItsKind() {

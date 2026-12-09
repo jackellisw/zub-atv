@@ -93,14 +93,22 @@ public enum RequestStatus: Hashable, Sendable {
 public struct TMDBImage: Hashable, Codable, Sendable {
     public var path: String
 
-    /// TMDB's fixed widths. Posters show at `w500`/`w780` on a 4K TV, backdrops at `w1280` or `original`.
-    public enum Size: String, Sendable {
+    /// TMDB's fixed widths, which it serves for every kind of image, scaled up past the upload when need be.
+    public enum Size: String, Sendable, CaseIterable {
         case w342, w500, w780, w1280, original
+
+        /// The smallest size at least `pixels` wide; `original` above 1280.
+        public static func atLeast(_ pixels: Int) -> Size {
+            allCases.first { size in Int(size.rawValue.dropFirst()).map { $0 >= pixels } ?? true } ?? .original
+        }
     }
 
     public func url(_ size: Size) -> URL {
         URL(string: "https://image.tmdb.org/t/p/\(size.rawValue)\(path)")!
     }
+
+    /// The image at the smallest size at least `pixels` wide.
+    public func url(width pixels: Int) -> URL { url(.atLeast(pixels)) }
 }
 
 /// A movie or show from TMDB, as discover rows and search list it.
@@ -115,9 +123,25 @@ public struct DiscoverTitle: Hashable, Codable, Sendable, Identifiable {
     public var availability: Availability
     /// TMDB's average vote out of 10; nil until someone has voted.
     public var rating: Double? = nil
+    /// TMDB's first genre for the title, by name.
+    public var genre: String? = nil
 
     /// TMDB ids are unique only within a media type.
     public var id: String { "\(mediaType.rawValue)-\(tmdbID)" }
+}
+
+/// TMDB's genres by id, movie and TV lists together; they share the ids they have in common.
+/// TMDB keeps these fixed, so they live here instead of costing a request.
+enum TMDBGenre {
+    static func name(_ id: Int) -> String? { names[id] }
+
+    private static let names: [Int: String] = [
+        28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary",
+        18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
+        9648: "Mystery", 10749: "Romance", 878: "Science Fiction", 10770: "TV Movie", 53: "Thriller",
+        10752: "War", 37: "Western", 10759: "Action & Adventure", 10762: "Kids", 10763: "News",
+        10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap", 10767: "Talk", 10768: "War & Politics",
+    ]
 }
 
 public struct SeasonInfo: Hashable, Sendable {

@@ -168,11 +168,13 @@ package struct ServerCore: Sendable {
         try await connection.send("POST", "/Sessions/Logout")
     }
 
-    /// Image endpoints need no token, so the URL stays a stable cache key.
+    /// Image endpoints need no token, so the URL stays a stable cache key. JPEG quality 96: on real
+    /// posters resized to 640 px it goes half the way from 90 to the server's default of 100 for
+    /// 1.4 to 1.7 times the bytes of 90 (docs/research/image-quality.md).
     package func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL {
         connection.url(
             "/Items/\(ref.item.rawValue)/Images/\(ref.kind.wireName)",
-            ["tag": ref.tag, "maxWidth": String(maxWidth), "quality": "90"]
+            ["tag": ref.tag, "maxWidth": String(maxWidth), "quality": "96"]
         )
     }
 

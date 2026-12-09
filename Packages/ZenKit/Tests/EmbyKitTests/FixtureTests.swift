@@ -164,7 +164,7 @@ func extendedVideoTypeMapsToDynamicRange(type: String, subtype: String?, expecte
 @Test func imageURLsCarryTagAndWidthButNoToken() {
     let account = Account(kind: .emby, server: "s", serverName: "S", baseURL: URL(string: "http://tv.local:8096")!, user: "u", userName: "U", token: "tok")
     let url = EmbyServer(account: account, device: device).imageURL(ImageRef(item: "12", kind: .backdrop, tag: "t1"), maxWidth: 1920)
-    #expect(url.absoluteString == "http://tv.local:8096/Items/12/Images/Backdrop?maxWidth=1920&quality=90&tag=t1")
+    #expect(url.absoluteString == "http://tv.local:8096/Items/12/Images/Backdrop?maxWidth=1920&quality=96&tag=t1")
 }
 
 @Test func signInResponsesDecode() throws {
