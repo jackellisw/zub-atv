@@ -33,7 +33,7 @@ account the install stops opening after 7 days; rerun the script.
 - `scripts/player-smoke.sh` plays one test file in the tvOS simulator through
   the app's `-ZenPlayURL` debug entry and saves the player log and screenshots.
   The launch arguments are listed in `App/Sources/Player/DebugPlayer.swift`.
-- `scripts/ui-test.sh` drives the app with the Siri Remote against the test server, one class per simulator on 4 kept-booted simulators, each signed in as its own up.sh user, and exports the screenshots; about 2.5 minutes, so `check.sh` leaves it out.
+- `scripts/ui-test.sh` drives the app with the Siri Remote against the test server, one class per simulator on 4 kept-booted simulators, each signed in as its own up.sh user, and exports the screenshots; about 3 minutes, so `check.sh` leaves it out.
   It rebuilds only when sources change; `scripts/ui-test.sh --changed` runs the classes your changes touch, and `scripts/ui-test.sh PlayerUITests` one class.
 - `scripts/discover-ui-test.sh` runs the Discover, Search, Seerr and addon UI tests
   against the test Jellyfin, Seerr and a fake Stremio addon, and files their
