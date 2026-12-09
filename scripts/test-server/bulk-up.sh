@@ -129,9 +129,16 @@ if [[ "$(movies '&ImageTypes=Logo')" != "$COUNT" ]]; then
   [[ "$(movies '&ImageTypes=Logo')" == "$COUNT" ]] || die "timed out waiting for logos"
 fi
 
+# The same keys as up.sh writes, so UI tests can start signed in (-ZenAccount) against this server.
+read -r SERVER_ID SERVER_NAME < <(api GET /System/Info/Public | json 'd["Id"] + " " + d["ServerName"]')
+USER_ID=$(api GET /Users/Me | json 'd["Id"]')
 cat >"$DIR/.env" <<EOF
 JELLYFIN_URL=$URL
 JELLYFIN_USER=$USER_NAME
 JELLYFIN_PASSWORD=$PASSWORD
+JELLYFIN_USER_ID=$USER_ID
+JELLYFIN_TOKEN=$TOKEN
+JELLYFIN_SERVER_ID=$SERVER_ID
+JELLYFIN_SERVER_NAME=$SERVER_NAME
 EOF
 log "ready at $URL with $(movies) movies; wrote $DIR/.env"

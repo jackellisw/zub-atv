@@ -156,7 +156,10 @@ final class LibrarySectionsUITests: XCTestCase {
             return parts.count == 2 ? (parts[0], parts[1]) : nil
         }, uniquingKeysWith: { $1 })
         guard let url = env["JELLYFIN_URL"], let user = env["JELLYFIN_USER"], let password = env["JELLYFIN_PASSWORD"] else { return nil }
-        return TestServer(kind: .jellyfin, url: url, user: user, password: password, userID: nil, token: nil)
+        return TestServer(
+            kind: .jellyfin, url: url, user: user, password: password, userID: env["JELLYFIN_USER_ID"], token: env["JELLYFIN_TOKEN"],
+            serverID: env["JELLYFIN_SERVER_ID"], serverName: env["JELLYFIN_SERVER_NAME"]
+        )
     }
 
     /// Each first letter's first movie by sort name, as the server sorts them.
