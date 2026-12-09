@@ -6,7 +6,7 @@
 #   scripts/ui-test.sh PlayerUITests LookUITests/testCustomPresetPersists
 #   scripts/ui-test.sh -only-testing:ZenMediaUITests/BrowseUITests/testQuickConnectSignIn
 #   scripts/ui-test.sh --changed               # the classes the changes since origin/main touch (--changed=<ref>)
-#   ZEN_UI_WORKERS=1 scripts/ui-test.sh        # one simulator; the default is 3
+#   ZEN_UI_WORKERS=1 scripts/ui-test.sh        # one simulator; the default is 4
 # The app and tests build once (build-for-testing) and rebuild only when App/, Packages/ZenKit/,
 # UITests/, project.yml or Config/ change. The simulators ("$ZEN_UI_SIM", "$ZEN_UI_SIM 2", ...)
 # stay booted between runs; tests reset the app with -reset. Each worker signs in as its own
@@ -20,7 +20,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SIM_NAME="${ZEN_UI_SIM:-Zen ATV UI}"
-WORKERS=${ZEN_UI_WORKERS:-3}
+WORKERS=${ZEN_UI_WORKERS:-4}
 SERVER=scripts/test-server
 OUT=build/ui-tests
 SHARED=(DiscoverUITests HeroUITests)
