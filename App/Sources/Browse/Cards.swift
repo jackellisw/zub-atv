@@ -105,6 +105,9 @@ struct CardStyle: Equatable {
         }
     }
 
+    /// How far focus grows the artwork past its foot, which the caption under it moves down by.
+    var focusOverhang: CGFloat { height * (focusScale - 1) / 2 }
+
     /// Pixels wide to decode the artwork at, on a screen of `scale`, so it stays sharp when focused.
     func pixelWidth(_ scale: CGFloat) -> Int { Int((width * scale * focusScale).rounded(.up)) }
 }
@@ -139,7 +142,8 @@ struct CardFace<Artwork: View, Badges: View>: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: style.radius, style: .continuous))
                 .modifier(FocusMark(style: style, isFocused: isFocused))
-            if style.captions == .under { under }
+            // Moved, not laid out again, so the row keeps its height, as the grid's caption does.
+            if style.captions == .under { under.offset(y: isFocused ? style.focusOverhang : 0) }
         }
         .animation(.easeOut(duration: 0.15), value: isFocused)
     }
