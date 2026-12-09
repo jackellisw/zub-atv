@@ -57,7 +57,8 @@ struct TitleDTO: Decodable {
             poster: posterPath.map(TMDBImage.init(path:)), backdrop: backdropPath.map(TMDBImage.init(path:)),
             availability: mediaInfo.map { Availability($0.status) } ?? .unknown,
             rating: (voteCount ?? 0) > 0 ? voteAverage : nil,
-            genre: genres?.first?.name ?? genreIds?.lazy.compactMap(TMDBGenre.name).first
+            genre: genres?.first?.name ?? genreIds?.lazy.compactMap(TMDBGenre.name).first,
+            releaseDate: date
         )
     }
 

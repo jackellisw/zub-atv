@@ -125,6 +125,14 @@ public struct DiscoverTitle: Hashable, Codable, Sendable, Identifiable {
     public var rating: Double? = nil
     /// TMDB's first genre for the title, by name.
     public var genre: String? = nil
+    /// The release (movie) or first air date (show), as TMDB writes it: yyyy-MM-dd.
+    public var releaseDate: String? = nil
+
+    /// Out by `date`: released on or before it. A title with no date counts as not out yet.
+    public func isReleased(by date: Date = .now) -> Bool {
+        guard let releaseDate, releaseDate.count >= 10 else { return false }
+        return releaseDate.prefix(10) <= date.formatted(.iso8601.year().month().day())
+    }
 
     /// TMDB ids are unique only within a media type.
     public var id: String { "\(mediaType.rawValue)-\(tmdbID)" }
