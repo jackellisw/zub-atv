@@ -14,14 +14,14 @@ struct DiscoverView: View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 44) {
                 ForEach(DiscoverModel.rows, id: \.self) { row in
-                    DiscoverRowView(row: row, titles: discover.pages[row]?.titles ?? [])
+                    DiscoverRowView(row: row, title: row.title, accessibilityID: "discover.\(row.title)")
                 }
             }
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
         .overlay {
-            if discover.pages.values.allSatisfy(\.titles.isEmpty) {
+            if DiscoverModel.rows.allSatisfy({ discover.pages[$0]?.titles.isEmpty ?? true }) {
                 VStack(spacing: 20) {
                     if let failure = discover.failure {
                         Text("Couldn't load Discover").font(.headline)
@@ -37,16 +37,19 @@ struct DiscoverView: View {
     }
 }
 
-private struct DiscoverRowView: View {
+/// One TMDB row of posters, which asks for its next page as focus nears its end.
+struct DiscoverRowView: View {
     let row: DiscoverRow
-    let titles: [DiscoverTitle]
+    let title: String
+    let accessibilityID: String
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
 
     var body: some View {
+        let titles = session.discover.pages[row]?.titles ?? []
         if !titles.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(row.title)
+                Text(title)
                     .font(.system(size: 32, weight: .semibold))
                     .foregroundStyle(theme.secondaryText)
                 ScrollView(.horizontal) {
@@ -66,7 +69,7 @@ private struct DiscoverRowView: View {
                 .scrollClipDisabled()
             }
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("discover.\(row.title)")
+            .accessibilityIdentifier(accessibilityID)
         }
     }
 }

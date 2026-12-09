@@ -77,6 +77,13 @@ fi
 mkdir -p "$DIR/config" "$DIR/cache"
 STATE=missing
 docker container inspect "$NAME" >/dev/null 2>&1 && STATE=$(docker container inspect -f '{{.State.Running}}' "$NAME")
+# A container made from another checkout (often a deleted agent worktree) mounts that
+# checkout's folders; recreate it from this one.
+if [[ $STATE != missing ]] && ! docker container inspect -f '{{range .Mounts}}{{.Source}} {{end}}' "$NAME" | grep -qF "$DIR/media"; then
+  log "container $NAME mounts another checkout; recreating it from this one"
+  docker rm -f "$NAME" >/dev/null
+  STATE=missing
+fi
 case "$STATE" in
   # A running container still sees the media folder it was started with.
   true) if $REGENERATED; then log "restarting container for the new media"; docker restart "$NAME" >/dev/null; fi ;;

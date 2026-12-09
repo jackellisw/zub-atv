@@ -31,7 +31,7 @@ final class HeroModel {
         let answer: TrendingAnswer
         if seerr.client == nil {
             answer = .signedOut
-        } else if let page = try? await seerr.call({ try await $0.discover(.trending) }) {
+        } else if let page = try? await seerr.call({ try await $0.discover(.trending(nil)) }) {
             answer = .titles(page.items)
         } else {
             answer = .failed

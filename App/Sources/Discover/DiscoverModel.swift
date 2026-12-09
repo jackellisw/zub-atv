@@ -5,16 +5,23 @@ import ZenCache
 import ZenCore
 import ZenDiscover
 
-/// Discover's rows, fetched a page at a time as they scroll, and the index that says which
-/// TMDB titles the server already has (Search uses it too).
+/// TMDB rows for Discover and the library pages, fetched a page at a time as they scroll, and
+/// the index that says which TMDB titles the server already has (Search uses it too).
 @Observable @MainActor
 final class DiscoverModel {
-    static let rows: [DiscoverRow] = [.trending, .popularMovies, .popularTV, .upcomingMovies]
+    static let rows: [DiscoverRow] = [.trending(nil), .popular(.movie), .popular(.tv), .upcomingMovies]
+    static let regionKey = "watchRegion"
+    /// The owner is in the UK.
+    static let defaultRegion = "GB"
 
     /// Follows the cache, so a title the server just got stops offering addon streams.
     private(set) var onServer: [TMDBKey: ItemID]
     private(set) var pages: [DiscoverRow: RowPages] = [:]
     private(set) var failure: String?
+    /// Where "Popular on Netflix" and the like look: an ISO 3166-1 code, set in Settings → Requests.
+    var region: String {
+        didSet { UserDefaults.standard.set(region, forKey: Self.regionKey) }
+    }
 
     @ObservationIgnored private var loading: Set<DiscoverRow> = []
     @ObservationIgnored private var generation = 0
@@ -22,6 +29,7 @@ final class DiscoverModel {
     @ObservationIgnored private var watcher: Task<Void, Never>?
 
     init(store: LibraryStore) {
+        region = UserDefaults.standard.string(forKey: Self.regionKey) ?? Self.defaultRegion
         onServer = (try? store.fetch(.byTMDB)) ?? [:]
         let updates = store.observe(.byTMDB)
         watcher = Task { [weak self] in
@@ -48,8 +56,8 @@ final class DiscoverModel {
         }
     }
 
-    /// Fetches the first page of each row not yet shown. Rows from another Seerr sign-in start over.
-    func load(from seerr: SeerrAccount) {
+    /// Fetches the first page of each of `rows` not yet shown. Rows from another Seerr sign-in start over.
+    func load(_ rows: [DiscoverRow] = rows, from seerr: SeerrAccount) {
         let session = seerr.client?.session
         if session != loadedFor {
             generation += 1
@@ -58,7 +66,7 @@ final class DiscoverModel {
             failure = nil
             loadedFor = session
         }
-        for row in Self.rows where pages[row] == nil {
+        for row in rows where pages[row] == nil {
             Task { await loadMore(row, from: seerr) }
         }
     }
@@ -69,12 +77,14 @@ final class DiscoverModel {
 }
 
 extension DiscoverRow {
+    /// The row's name on Discover, which mixes movies and shows.
     var title: String {
         switch self {
         case .trending: "Trending"
-        case .popularMovies: "Popular Movies"
-        case .popularTV: "Popular TV"
+        case .popular(.movie): "Popular Movies"
+        case .popular(.tv): "Popular TV"
         case .upcomingMovies: "Upcoming"
+        case .popularOn(_, let provider, _): "Popular on \(provider.name)"
         }
     }
 }

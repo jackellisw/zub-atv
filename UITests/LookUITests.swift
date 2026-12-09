@@ -33,13 +33,13 @@ final class LookUITests: XCTestCase {
             snapshot("\(name)-home")
 
             let shows = app.collectionViews["grid.Shows"]
-            openTab("Shows", showing: shows, in: app)
+            openGrid("Shows", in: app)
             focus(shows.cells["Test Show"], in: app)
             settle()
             snapshot("\(name)-shows")
 
             let movies = app.collectionViews["grid.Movies"]
-            openTab("Movies", showing: movies, in: app)
+            openGrid("Movies", in: app)
             focus(movies.cells["Test Pattern"], in: app)
             settle()
             snapshot("\(name)-movies")

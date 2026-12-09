@@ -19,7 +19,7 @@ final class PerfUITests: XCTestCase {
         // fetches every poster from the server and leaves them on disk.
         let grid = app.collectionViews["grid.Movies"]
         XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
-        openTab("Movies", showing: grid, in: app)
+        openGrid("Movies", in: app)
         XCTAssert(waitUntil(app.staticTexts["grid.count"].label == "425", timeout: 120), "sync never reached 425 movies")
         focus(grid.cells.firstMatch, in: app)
         remote.press(.down, forDuration: 12)
@@ -29,7 +29,7 @@ final class PerfUITests: XCTestCase {
         // scrolls as fast as focus repeats.
         app.terminate()
         app.launch()
-        openTab("Movies", showing: grid, in: app)
+        openGrid("Movies", in: app)
         focus(grid.cells.firstMatch, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         for _ in 0..<5 {
@@ -56,7 +56,7 @@ final class PerfUITests: XCTestCase {
 
         let grid = app.collectionViews["grid.Movies"]
         XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
-        openTab("Movies", showing: grid, in: app)
+        openGrid("Movies", in: app)
         let count = ProcessInfo.processInfo.environment["BULK_MOVIES"] ?? "425"
         XCTAssert(waitUntil(app.staticTexts["grid.count"].label == count, timeout: 120), "sync never reached \(count) movies")
         focus(grid.cells.firstMatch, in: app)

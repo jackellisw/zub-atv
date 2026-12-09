@@ -41,7 +41,7 @@ final class OwnerSmokeUITests: XCTestCase {
 
         // Movies: hold Down for about 5 s, then open the movie focus rests on.
         let movieGrid = app.collectionViews["grid.\(movies)"]
-        openTab(movies, showing: movieGrid, in: app)
+        openGrid(movies, in: app)
         print("owner-smoke: \(movies) grid count \(app.staticTexts["grid.count"].label)")
         focus(movieGrid.cells.firstMatch, in: app)
         settle()
@@ -62,7 +62,7 @@ final class OwnerSmokeUITests: XCTestCase {
 
         // Shows: a show a few cells in, its details page, then its season tabs.
         let showGrid = app.collectionViews["grid.\(shows)"]
-        openTab(shows, showing: showGrid, in: app)
+        openGrid(shows, in: app)
         print("owner-smoke: \(shows) grid count \(app.staticTexts["grid.count"].label)")
         focus(showGrid.cells.firstMatch, in: app)
         remote.press(.right)
@@ -84,7 +84,7 @@ final class OwnerSmokeUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssert(app.tabBars.buttons[movies].waitForExistence(timeout: 15))
-        openTab(movies, showing: movieGrid, in: app)
+        openGrid(movies, in: app)
         focus(movieGrid.cells.firstMatch, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         for _ in 0..<3 {

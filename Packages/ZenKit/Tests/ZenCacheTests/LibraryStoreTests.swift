@@ -43,6 +43,15 @@ private func ids(_ items: [MediaItem]) -> [ItemID] { items.map(\.id) }
     ]
     let store = try await store(with: items)
     #expect(ids(try store.fetch(.continueWatching(limit: 10))) == ["d", "a"])
+    // A library's own page lists only its items.
+    #expect(ids(try store.fetch(.continueWatching(in: movies.id, limit: 10))) == ["a"])
+    #expect(ids(try store.fetch(.continueWatching(in: shows.id, limit: 10))) == ["d"])
+}
+
+@Test func recentlyAddedInOneLibraryLeavesTheOthersOut() async throws {
+    let store = try await store(with: sampleItems())
+    #expect(ids(try store.fetch(.recentlyAdded(in: movies.id, limit: 10))) == ["m3", "m1", "m4", "m2"])
+    #expect(ids(try store.fetch(.recentlyAdded(in: shows.id, limit: 2))) == ["e3", "e2"])
 }
 
 @Test func seasonsAndEpisodesInOrder() async throws {

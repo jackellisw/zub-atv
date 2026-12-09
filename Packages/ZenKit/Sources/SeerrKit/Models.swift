@@ -151,6 +151,19 @@ public struct Page<Item: Hashable & Sendable>: Hashable, Sendable {
     public var nextPage: Int? { page < totalPages ? page + 1 : nil }
 }
 
-public enum DiscoverRow: Hashable, Sendable, CaseIterable {
-    case trending, popularMovies, popularTV, upcomingMovies
+/// A streaming service, by its TMDB watch-provider id (Seerr's `/watchproviders/movies` lists them).
+public struct WatchProvider: Hashable, Codable, Sendable {
+    public var id: Int
+    public var name: String
+    public init(id: Int, name: String) { self.id = id; self.name = name }
+}
+
+/// A TMDB list, fetched a page at a time.
+public enum DiscoverRow: Hashable, Sendable {
+    /// What is trending today; nil mixes movies and shows.
+    case trending(MediaType?)
+    case popular(MediaType)
+    case upcomingMovies
+    /// The most popular titles `provider` streams in `region`, an ISO 3166-1 code like "GB".
+    case popularOn(MediaType, WatchProvider, region: String)
 }

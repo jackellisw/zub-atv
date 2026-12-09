@@ -20,14 +20,28 @@ public struct SeerrClient: Sendable {
 
     /// One page of a discover row. Pages start at 1; `Page.nextPage` is the one to ask for next.
     public func discover(_ row: DiscoverRow, page: Int = 1) async throws -> Page<DiscoverTitle> {
-        let path = switch row {
-        case .trending: "/discover/trending"
-        case .popularMovies: "/discover/movies"
-        case .popularTV: "/discover/tv"
-        case .upcomingMovies: "/discover/movies/upcoming"
+        var query = ["page": String(page)]
+        let path: String
+        switch row {
+        case .trending(let type):
+            path = "/discover/trending"
+            query["mediaType"] = type?.rawValue
+        case .popular(let type):
+            path = Self.discoverPath(type)
+        case .upcomingMovies:
+            path = "/discover/movies/upcoming"
+        case .popularOn(let type, let provider, let region):
+            path = Self.discoverPath(type)
+            query["watchProviders"] = String(provider.id)
+            query["watchRegion"] = region
         }
-        let result: PageDTO = try await connection.get(path, ["page": String(page)])
+        let result: PageDTO = try await connection.get(path, query)
         return result.titles
+    }
+
+    /// TMDB's discover lists, most popular first.
+    private static func discoverPath(_ type: MediaType) -> String {
+        type == .movie ? "/discover/movies" : "/discover/tv"
     }
 
     /// TMDB movies and shows matching `query`. People and collections are left out.

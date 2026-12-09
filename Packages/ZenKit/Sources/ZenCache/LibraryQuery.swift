@@ -30,14 +30,20 @@ extension LibraryQuery where Value == [MediaItem] {
         )
     }
 
-    /// Movies and episodes, newest first.
-    public static func recentlyAdded(limit: Int) -> Self {
-        items("WHERE kind IN ('movie', 'episode') ORDER BY date_added DESC LIMIT ?", [limit])
+    /// Movies and episodes, newest first, from every library or just `library`.
+    public static func recentlyAdded(in library: ItemID? = nil, limit: Int) -> Self {
+        let (filter, arguments) = libraryFilter(library)
+        return items("WHERE kind IN ('movie', 'episode') \(filter) ORDER BY date_added DESC LIMIT ?", arguments + [limit])
     }
 
-    /// Started but unfinished items, most recently played first.
-    public static func continueWatching(limit: Int) -> Self {
-        items("WHERE played = 0 AND position > 0 ORDER BY last_played DESC LIMIT ?", [limit])
+    /// Started but unfinished items, most recently played first, from every library or just `library`.
+    public static func continueWatching(in library: ItemID? = nil, limit: Int) -> Self {
+        let (filter, arguments) = libraryFilter(library)
+        return items("WHERE played = 0 AND position > 0 \(filter) ORDER BY last_played DESC LIMIT ?", arguments + [limit])
+    }
+
+    private static func libraryFilter(_ library: ItemID?) -> (String, StatementArguments) {
+        library.map { ("AND library_id = ?", [$0.rawValue]) } ?? ("", [])
     }
 
     public static func seasons(of series: ItemID) -> Self {

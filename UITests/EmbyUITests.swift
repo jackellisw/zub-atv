@@ -37,7 +37,7 @@ final class EmbyUITests: XCTestCase {
         settle()
         snapshot("emby-home")
 
-        openTab("Movies", showing: app.collectionViews["grid.Movies"], in: app)
+        openGrid("Movies", in: app)
         select(app.collectionViews["grid.Movies"].cells["Test Pattern"], in: app)
         XCTAssert(waitUntil(app.staticTexts["details.title"].label == "Test Pattern"), "details page did not open")
         let play = app.buttons["details.play"]

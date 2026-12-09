@@ -63,7 +63,7 @@ struct LiveTests {
         }
         let forged = SeerrClient(session: SeerrSession(baseURL: Live.seerrURL, cookie: "s%3Aforged.sig"))
         await #expect(throws: SeerrError.signedOut) { try await forged.currentUser() }
-        await #expect(throws: SeerrError.signedOut) { try await forged.discover(.trending) }
+        await #expect(throws: SeerrError.signedOut) { try await forged.discover(.trending(nil)) }
     }
 
     @Test func quickConnectApprovedByTheAppsJellyfinSession() async throws {
@@ -86,7 +86,7 @@ struct LiveTests {
 
     @Test func discoverRowsHavePostersAndPages() async throws {
         let client = try await Live.shared.value
-        let trending = try await client.discover(.trending)
+        let trending = try await client.discover(.trending(nil))
         #expect(trending.items.count >= 10)
         #expect(trending.nextPage == 2)
         let posters = trending.items.compactMap(\.poster)
@@ -96,15 +96,30 @@ struct LiveTests {
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         #expect(image.starts(with: [0xFF, 0xD8]), "a JPEG poster")
 
-        let second = try await client.discover(.trending, page: 2)
+        let second = try await client.discover(.trending(nil), page: 2)
         #expect(second.page == 2)
         #expect(Set(second.items.map(\.id)) != Set(trending.items.map(\.id)))
 
-        for row in [DiscoverRow.popularMovies, .upcomingMovies] {
+        for row in [DiscoverRow.popular(.movie), .upcomingMovies, .trending(.movie)] {
             let titles = try await client.discover(row).items
             #expect(!titles.isEmpty && titles.allSatisfy { $0.mediaType == .movie }, "\(row)")
         }
-        let shows = try await client.discover(.popularTV).items
+        let shows = try await client.discover(.popular(.tv)).items
+        #expect(!shows.isEmpty && shows.allSatisfy { $0.mediaType == .tv })
+        let trendingShows = try await client.discover(.trending(.tv)).items
+        #expect(!trendingShows.isEmpty && trendingShows.allSatisfy { $0.mediaType == .tv })
+    }
+
+    /// A provider row is a narrower list than plain Popular: Seerr passes the provider and
+    /// region on to TMDB rather than dropping them.
+    @Test func popularOnAProviderNarrowsTheList() async throws {
+        let client = try await Live.shared.value
+        let netflix = WatchProvider(id: 8, name: "Netflix")
+        let all = try await client.discover(.popular(.movie))
+        let onNetflix = try await client.discover(.popularOn(.movie, netflix, region: "GB"))
+        #expect(!onNetflix.items.isEmpty && onNetflix.items.allSatisfy { $0.mediaType == .movie })
+        #expect(onNetflix.totalPages < all.totalPages)
+        let shows = try await client.discover(.popularOn(.tv, WatchProvider(id: 350, name: "Apple TV+"), region: "GB")).items
         #expect(!shows.isEmpty && shows.allSatisfy { $0.mediaType == .tv })
     }
 
