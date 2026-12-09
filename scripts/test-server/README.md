@@ -12,7 +12,7 @@ A local Jellyfin in Docker (`zen-jellyfin`, http://localhost:8096) with generate
     ./down.sh         # remove all three containers, keep config and media
     ./reset.sh        # down + delete config/cache/seerr-config/emby-config/.env/.env.emby, so the next up starts from scratch
 
-`up.sh` is idempotent: on a ready server it only signs in and rewrites `.env` (`JELLYFIN_URL`, `JELLYFIN_USER`, `JELLYFIN_PASSWORD`, `JELLYFIN_USER_ID`, `JELLYFIN_TOKEN`). Login is `zen` / `zenpass`; Quick Connect is on.
+`up.sh` is idempotent: on a ready server it only signs in and rewrites `.env` (`JELLYFIN_URL`, `JELLYFIN_USER`, `JELLYFIN_PASSWORD`, `JELLYFIN_USER_ID`, `JELLYFIN_TOKEN`, `JELLYFIN_SERVER_ID`, `JELLYFIN_SERVER_NAME`). It keeps the token `.env` already holds while that token works, because signing in again from the same device id ends it for every checkout using it. Login is `zen` / `zenpass`; Quick Connect is on. It also creates users `zen-w1`..`zen-w8` (`ZEN_WORKERS`) with the same password and Next Up seed, one per parallel `scripts/ui-test.sh` worker, and writes each to `.env.wN`; copy `.env*` into a worktree to use them there.
 
 Media: Movies has Test Pattern (H.264 1080p 23.976, eng AAC 2.0 + fre AC3 5.1, eng SRT + styled ASS, chapters every 30 s), HDR Demo (HEVC Main10 2160p HDR10, EAC3 5.1) and Plain MP4 (H.264/AAC 25 fps). Shows has Test Show (S01 x3, S02 x2, each with English and French sidecar SRT subtitles) and Other Show (S01 x2); each S01E01 is marked played to seed Next Up. Every frame shows its elapsed time top left, so seeks are visible.
 

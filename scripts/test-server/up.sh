@@ -106,9 +106,9 @@ EOF
   mv "$1.tmp" "$1"
 }
 
-# UI test workers: users zen-w1..zen-wN (ZEN_WORKERS, default 4) with zen's password and Next Up
+# UI test workers: users zen-w1..zen-wN (ZEN_WORKERS, default 8) with zen's password and Next Up
 # seed, each in .env.wN, so UI tests running in parallel never share watched state.
-WORKERS=${ZEN_WORKERS:-4}
+WORKERS=${ZEN_WORKERS:-8}
 finish() {
   local users token id
   users=$(api GET /Users | json '"\n".join(u["Name"] for u in d)')

@@ -107,7 +107,6 @@ done
 [[ -n $shared ]] && JOBS+=("shared:${shared% }")
 # Workers: each needs its own user from up.sh; without them, one worker as zen.
 [[ -f $SERVER/.env.w1 ]] || { WORKERS=1; echo "ui-test: no $SERVER/.env.w1, so one worker as zen; run up.sh for more"; }
-while ((WORKERS > 1)) && [[ ! -f $SERVER/.env.w$WORKERS ]]; do WORKERS=$((WORKERS - 1)); done
 ((WORKERS > ${#JOBS[@]})) && WORKERS=${#JOBS[@]}
 
 # 3. The simulator pool: created once, kept booted.
@@ -140,7 +139,7 @@ fi
 # TEST_RUNNER_<name> to the test process as <name>: the worker's user, or zen for shared jobs.
 status=0
 python3 - "$XCTESTRUN" "$OUT" "$SERVER" "$(printf '%s\n' "${SELECTION[@]}")" "${UDIDS[@]}" -- "${JOBS[@]}" <<'PY' || status=$?
-import json, os, queue, re, subprocess, sys, threading, time
+import glob, json, os, queue, re, subprocess, sys, threading, time
 xctestrun, out, server, selection, *rest = sys.argv[1:]
 sep = rest.index("--")
 udids, jobs = rest[:sep], rest[sep + 1:]
@@ -156,6 +155,51 @@ def env_file(path):
         return {}
     return dict(line.strip().split("=", 1) for line in open(path) if "=" in line)
 
+# Leases, host-wide, so runs from other checkouts take other users and never run the shared
+# job at the same time: a hard link to a file holding our pid, dropped when the run ends.
+LOCKS = "/tmp/zen-ui-test-locks"
+os.makedirs(LOCKS, exist_ok=True)
+held = []
+
+def lease(name):
+    path, mine = f"{LOCKS}/{name}", f"{LOCKS}/{name}.{os.getpid()}"
+    with open(mine, "w") as f:
+        f.write(str(os.getpid()))
+    try:
+        for _ in range(2):
+            try:
+                os.link(mine, path)
+                held.append(path)
+                return True
+            except FileExistsError:
+                try:
+                    os.kill(int(open(path).read()), 0)
+                    return False
+                except ProcessLookupError:
+                    os.unlink(path)  # its run has ended
+                except (OSError, ValueError):
+                    return False
+        return False
+    finally:
+        os.unlink(mine)
+
+def wait_for(name, why):
+    if not lease(name):
+        print(f"waiting for another run's {why}", flush=True)
+        while not lease(name):
+            time.sleep(2)
+
+# Each worker signs in as a zen-wN no other run holds; without .env.wN files, as zen.
+workers = sorted(glob.glob(f"{server}/.env.w*"), key=lambda p: int(p.rsplit("w", 1)[1]))
+users = [path for path in workers if lease(os.path.basename(path).removeprefix(".env."))][:len(udids)]
+if workers and not users:
+    print("waiting for another run to free a worker user", flush=True)
+    while not users:
+        time.sleep(5)
+        users = [path for path in workers if lease(os.path.basename(path).removeprefix(".env."))][:1]
+if not workers:
+    users = [f"{server}/.env"]
+
 pending = queue.Queue()
 # Unknown jobs guess 300 s; the shared job, which several classes make, goes first.
 for job in sorted(jobs, key=lambda j: -last.get(j, 900 if j.startswith("shared:") else 300)):
@@ -163,7 +207,7 @@ for job in sorted(jobs, key=lambda j: -last.get(j, 900 if j.startswith("shared:"
 lock = threading.Lock()
 times, failed = {}, []
 
-def run(worker, udid):
+def run(worker, udid, own_user):
     while True:
         try:
             job = pending.get_nowait()
@@ -171,8 +215,9 @@ def run(worker, udid):
             return
         classes = job.removeprefix("shared:").split()
         filters = [f"-only-testing:ZenMediaUITests/{s}" for s in selection if s.split("/")[0] in classes]
-        user = env_file(f"{server}/.env") if job.startswith("shared:") or not os.path.exists(f"{server}/.env.w1") \
-            else env_file(f"{server}/.env.w{worker}")
+        if job.startswith("shared:"):
+            wait_for("shared", "Discover or Hero tests")
+        user = env_file(f"{server}/.env" if job.startswith("shared:") else own_user)
         env = dict(os.environ)
         for key, value in {**env_file(f"{server}/.env.emby"), **user}.items():
             env[f"TEST_RUNNER_{key}"] = value
@@ -181,11 +226,16 @@ def run(worker, udid):
         with open(f"{out}/logs/{name}.log", "w") as log:
             code = subprocess.call(
                 ["xcodebuild", "test-without-building", "-xctestrun", xctestrun, "-destination", f"id={udid}",
-                 "-resultBundlePath", f"{out}/results/{name}.xcresult", *filters],
+                 "-resultBundlePath", f"{out}/results/{name}.xcresult", *filters,
+                 # A hung test (one stuck in its teardown, say) fails after 5 minutes instead of holding the worker.
+                 "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "300"],
                 stdout=log, stderr=subprocess.STDOUT, env=env)
         seconds = time.monotonic() - start
+        if job.startswith("shared:"):
+            held.remove(f"{LOCKS}/shared")
+            os.unlink(f"{LOCKS}/shared")
         lines = [l.rstrip() for l in open(f"{out}/logs/{name}.log", errors="replace")
-                 if re.match(r"^Test Case .*(passed|failed|skipped)|.*error:|Executed [0-9]+ test", l)]
+                 if re.match(r"^Test Case .*(passed|failed|skipped)|.*error:|Executed [0-9]+ test", l) and "BLSXPC" not in l]
         with lock:
             times[job] = seconds
             if code:
@@ -194,23 +244,27 @@ def run(worker, udid):
             for line in lines:
                 print("    " + line, flush=True)
 
-threads = [threading.Thread(target=run, args=(n + 1, udid)) for n, udid in enumerate(udids)]
+threads = [threading.Thread(target=run, args=(n + 1, udid, user)) for n, (udid, user) in enumerate(zip(udids, users))]
 for t in threads:
     t.start()
 for t in threads:
     t.join()
+for path in held:
+    os.unlink(path)
 json.dump({**last, **times}, open(times_file, "w"), indent=1)
 sys.exit(1 if failed else 0)
 PY
 tested=$SECONDS
 
 # One result bundle and one log, as a single xcodebuild run leaves them.
-results=("$OUT"/results/*.xcresult)
-if ((${#results[@]} == 1)); then
-  mv "${results[0]}" "$OUT/result.xcresult"
-else
-  xcrun xcresulttool merge "${results[@]}" --output-path "$OUT/result.xcresult" >/dev/null
-fi
+# A bundle without Info.plist is one whose xcodebuild was killed.
+results=()
+for bundle in "$OUT"/results/*.xcresult; do [[ -f $bundle/Info.plist ]] && results+=("$bundle"); done
+case ${#results[@]} in
+  0) echo "ui-test: no result bundle" >&2; exit 1 ;;
+  1) mv "${results[0]}" "$OUT/result.xcresult" ;;
+  *) xcrun xcresulttool merge "${results[@]}" --output-path "$OUT/result.xcresult" >/dev/null ;;
+esac
 cat "$OUT"/logs/*.log >"$OUT/xcodebuild.log"
 
 # Screenshots, named after their attachment.
