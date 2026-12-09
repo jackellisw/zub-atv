@@ -99,6 +99,11 @@ The simulator cannot show HDR, Dolby Vision, real decoding or real speed.
 ## Known gaps
 
 - Plex is parked.
+- The hero banner adds about 10 ms to warm launch in the simulator (Home's
+  first frame, median of 18 interleaved launches, 157 to 167 ms from app
+  code). About 6 ms is its More Info button, the cost of any focusable
+  control in the banner on that frame; about 1.3 ms is reading `hero.json`.
+  Check it on the Apple TV.
 - Emby has no Quick Connect and no scrubbing thumbnails (its BIF format does
   not fit the tile-sheet model).
 - Not verified in the UI: the season chooser for show requests, Seerr on an
