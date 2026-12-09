@@ -7,11 +7,16 @@ package extension QueryResultDTO<ItemDTO> {
     /// People from `item`, the format from `media`; both may be rows of this one answer.
     func details(item: ItemID, media: ItemID?) -> ItemDetails {
         let row = { (id: ItemID) in Items.first { $0.Id == id.rawValue } }
-        return ItemDetails(people: row(item)?.people ?? [], format: media.flatMap(row)?.MediaSources?.format)
+        return ItemDetails(people: row(item)?.people ?? [], format: media.flatMap(row)?.MediaSources?.format, trailers: row(item)?.trailers ?? .init())
     }
 }
 
 package extension ItemDTO {
+    /// Both servers turn an NFO's Kodi YouTube link into a `https://www.youtube.com/watch` page.
+    var trailers: Trailers {
+        Trailers(local: LocalTrailerCount ?? 0, remote: (RemoteTrailers ?? []).compactMap { $0.Url.flatMap(URL.init(string:)) })
+    }
+
     /// Actors in billing order, then directors, then writers. Producers, composers and
     /// the rest of the crew are left out.
     var people: [Person] {

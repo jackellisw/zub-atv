@@ -47,7 +47,7 @@ changed_classes() { # ref
         App/Sources/Setup/* | App/Sources/AppModel.swift | Packages/ZenKit/Sources/MediaBrowserKit/*)
           echo BrowseUITests EmbyUITests ;;
         Packages/ZenKit/Sources/EmbyKit/*) echo EmbyUITests ;;
-        App/Sources/Browse/Details* | App/Sources/Browse/Cards.swift) echo DetailsUITests LookUITests ;;
+        App/Sources/Browse/Details* | App/Sources/Browse/Cards.swift) echo DetailsUITests DetailsActionsUITests LookUITests ;;
         App/Sources/Browse/HomeView.swift | App/Sources/Browse/HeroBanner.swift) echo BrowseUITests LookUITests HeroUITests ;;
         App/Sources/Browse/LookSettings.swift | App/Sources/Shared/LookViews.swift | App/Sources/Shared/Theme.swift | \
           Packages/ZenKit/Sources/ZenLook/*) echo LookUITests DetailsUITests HeroUITests ;;
@@ -140,7 +140,7 @@ fi
 # <name>: the worker's user, or zen for the shared job.
 status=0
 python3 - "$XCTESTRUN" "$OUT" "$SERVER" "$SHARED" "${UDIDS[@]}" -- "${SELECTION[@]}" <<'PY' || status=$?
-import glob, json, os, queue, re, subprocess, sys, threading, time, urllib.request
+import glob, json, os, queue, re, shutil, subprocess, sys, threading, time, urllib.request
 xctestrun, out, server, shared, *rest = sys.argv[1:]
 sep = rest.index("--")
 udids, selection = rest[:sep], rest[sep + 1:]
@@ -258,13 +258,23 @@ def run(worker, udid, own_user):
             env[f"TEST_RUNNER_{key}"] = value
         name = job
         start = time.monotonic()
-        with open(f"{out}/logs/{name}.log", "w") as log:
-            code = subprocess.call(
-                ["xcodebuild", "test-without-building", "-xctestrun", xctestrun, "-destination", f"id={udid}",
-                 "-resultBundlePath", f"{out}/results/{name}.xcresult", *filters,
-                 # A hung test (one stuck in its teardown, say) fails after 5 minutes instead of holding the worker.
-                 "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "300"],
-                stdout=log, stderr=subprocess.STDOUT, env=env)
+        # A simulator can get stuck unable to install the test runner ("Failed to install or launch
+        # the test runner"); no test ran, so restart that simulator and try the job once more.
+        for attempt in (1, 2):
+            if attempt == 2:
+                print(f"[w{worker}] {name}: the simulator could not launch the test runner; restarting it and retrying", flush=True)
+                subprocess.call(["xcrun", "simctl", "shutdown", udid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.call(["xcrun", "simctl", "bootstatus", udid, "-b"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            shutil.rmtree(f"{out}/results/{name}.xcresult", ignore_errors=True)
+            with open(f"{out}/logs/{name}.log", "w") as log:
+                code = subprocess.call(
+                    ["xcodebuild", "test-without-building", "-xctestrun", xctestrun, "-destination", f"id={udid}",
+                     "-resultBundlePath", f"{out}/results/{name}.xcresult", *filters,
+                     # A hung test (one stuck in its teardown, say) fails after 5 minutes instead of holding the worker.
+                     "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "300"],
+                    stdout=log, stderr=subprocess.STDOUT, env=env)
+            if not (code and "Failed to install or launch the test runner" in open(f"{out}/logs/{name}.log", errors="replace").read()):
+                break
         seconds = time.monotonic() - start
         if job == "shared":
             held.remove(f"{LOCKS}/shared")

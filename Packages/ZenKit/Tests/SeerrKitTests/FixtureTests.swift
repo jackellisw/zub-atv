@@ -73,6 +73,8 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     #expect(movie.seasons.isEmpty)
     #expect(movie.summary.availability == .unknown)
     #expect(movie.summary.availability.canRequest)
+    // TMDB's trailers, the clip left out; Seerr gives Vimeo videos no URL.
+    #expect(movie.trailers == [URL(string: "https://www.youtube.com/watch?v=yUQM7H4Swgw")!, URL(string: "https://vimeo.com/798022")!])
 }
 
 @Test func requestedMovieIsOnItsWay() throws {
@@ -91,6 +93,7 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     #expect(show.seasons.first?.name == "Season 1")
     #expect(show.seasons.first?.episodeCount == 7)
     #expect(show.seasons.allSatisfy { $0.availability == .unknown })
+    #expect(show.trailers == [URL(string: "https://www.youtube.com/watch?v=VFkjBy2b50Q")!])
 }
 
 @Test func requestedSeasonReadsFromItsRequest() throws {

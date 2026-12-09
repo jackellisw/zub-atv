@@ -64,6 +64,11 @@ extension LibraryQuery where Value == [MediaItem] {
         )
     }
 
+    /// A series' own row with its seasons and episodes, in no particular order.
+    public static func show(_ series: ItemID) -> Self {
+        items("WHERE id = ?1 OR series_id = ?1", [series.rawValue])
+    }
+
     public static func episodes(of season: ItemID) -> Self {
         items(
             "WHERE season_id = ? ORDER BY episode_number IS NULL, episode_number, sort_name",

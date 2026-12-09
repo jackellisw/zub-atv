@@ -1,6 +1,7 @@
 import AddonKit
 import SeerrKit
 import SwiftUI
+import ZenCore
 import ZenDiscover
 
 /// Where a TMDB title opens: the server's own details page when the server has it (the
@@ -119,6 +120,8 @@ struct TitleView: View {
                 .focused($focus, equals: .sources)
                 .accessibilityIdentifier("title.sources")
             }
+            // TMDB's trailers are web videos only; they open in the YouTube or Vimeo app.
+            TrailerButton(trailers: model.details.map { Trailers(remote: $0.trailers) }, id: "title.trailer")
             if model.canRequest {
                 Button {
                     if model.isShow { choosingSeasons = true } else { model.requestMovie() }
@@ -183,22 +186,11 @@ struct TitleView: View {
 private struct EpisodePicker: View {
     let model: TitleModel
     @State private var season: Int?
-    @FocusState private var focused: Int?
 
     var body: some View {
         let selected = season ?? model.episode?.season ?? model.seasons.first?.number
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                ForEach(model.seasons, id: \.number) { info in
-                    Button(info.name) { season = info.number }
-                        .buttonStyle(SeasonTab(isSelected: info.number == selected))
-                        .focused($focused, equals: info.number)
-                }
-            }
-            .focusSection()
-            .onChange(of: focused) { _, number in
-                if let number { season = number }
-            }
+            SeasonTabs(seasons: model.seasons.map { ($0.number, $0.name) }, selected: Binding { selected } set: { season = $0 })
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 40) {
                     if let selected {
@@ -249,32 +241,6 @@ private struct EpisodeTile: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(episode.name)
-    }
-}
-
-private struct SeasonTab: ButtonStyle {
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Styled(configuration: configuration, isSelected: isSelected)
-    }
-
-    private struct Styled: View {
-        let configuration: Configuration
-        let isSelected: Bool
-        @Environment(\.isFocused) private var isFocused
-        @Environment(\.theme) private var theme
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 26, weight: .semibold))
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
-                .background(Capsule().fill(isFocused ? theme.accent : isSelected ? theme.surface.opacity(1.6) : .clear))
-                .scaleEffect(isFocused ? 1.06 : 1)
-                .animation(.easeOut(duration: 0.16), value: isFocused)
-        }
     }
 }
 

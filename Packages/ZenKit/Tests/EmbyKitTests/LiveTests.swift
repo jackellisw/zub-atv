@@ -100,8 +100,8 @@ struct LiveTests {
         let movies = try await Live.allItems(.movies)
         let shows = try await Live.allItems(.shows)
         #expect(movies.filter { $0.kind == .movie }.count == 3)
-        #expect(shows.filter { $0.kind == .series }.count == 2)
-        #expect(shows.filter { $0.kind == .episode }.count == 7)
+        #expect(shows.filter { $0.kind == .series }.count == 3)
+        #expect(shows.filter { $0.kind == .episode }.count == 24)
         #expect(shows.allSatisfy { $0.library != nil })
         #expect(movies.first { $0.name == "Test Pattern" }?.year == 2020)
     }
@@ -196,6 +196,13 @@ struct LiveTests {
         #expect(showDetails.people.map(\.character) == ["Captain Ray", "The Pilot"])
         #expect(showDetails.format?.resolution == .hd)
 
+        // HDR Demo's NFO names a YouTube trailer; Test Pattern has a trailer file beside it.
+        #expect(details.trailers == Trailers(remote: [URL(string: "https://www.youtube.com/watch?v=aqz-KE-bpKQ")!]))
+        let testPattern = try await Live.item(named: "Test Pattern", in: .movies)
+        #expect(try await server.details(for: testPattern.id, media: nil).trailers == Trailers(local: 1))
+        let trailer = try #require(try await server.localTrailers(of: testPattern.id).first)
+        #expect(try await server.playbackSource(for: trailer).url.absoluteString.contains(trailer.rawValue))
+
         let ada = try #require(details.people.first)
         #expect(try await server.titles(featuring: ada.id).map(\.name) == ["Test Show", "HDR Demo", "Test Pattern"])
     }
@@ -229,5 +236,26 @@ struct LiveTests {
         let reset = try #require(try await server.items([movie.id]).first).userData
         #expect(!reset.played)
         #expect(reset.position == 0)
+    }
+
+    /// Marking a season marks its episodes and recounts the series; the sweep sees it as user data
+    /// alone, since neither server changes an Etag for it. Long Saga's season 3 has one episode.
+    @Test func markingASeasonMarksItsEpisodes() async throws {
+        let server = try await Live.shared.value
+        let show = try await Live.item(named: "Long Saga", in: .shows)
+        let season = try #require(try await server.children(of: show.id).first { $0.name == "Season 3" })
+        let episode = try #require(try await server.children(of: season.id).first)
+        func rows() async throws -> [ItemID: MediaItem] {
+            Dictionary(uniqueKeysWithValues: try await server.items([show.id, season.id, episode.id]).map { ($0.id, $0) })
+        }
+        let before = try await rows()
+        try await server.setPlayed(true, item: season.id)
+        let after = try await rows()
+        #expect(after[episode.id]?.userData.played == true)
+        #expect(after[season.id]?.userData.played == true)
+        #expect(after[show.id]?.userData.unplayedCount == (before[show.id]?.userData.unplayedCount).map { $0 - 1 })
+        #expect(after.mapValues(\.etag) == before.mapValues(\.etag))
+        try await server.setPlayed(false, item: season.id)
+        #expect(try await rows()[episode.id]?.userData.played == false)
     }
 }

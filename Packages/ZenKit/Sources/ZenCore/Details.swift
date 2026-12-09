@@ -7,9 +7,10 @@ public struct ItemDetails: Hashable, Sendable {
     public var people: [Person]
     /// Nil for an item with no file, such as a series with no episodes.
     public var format: MediaFormat?
+    public var trailers: Trailers
 
-    public init(people: [Person] = [], format: MediaFormat? = nil) {
-        self.people = people; self.format = format
+    public init(people: [Person] = [], format: MediaFormat? = nil, trailers: Trailers = .init()) {
+        self.people = people; self.format = format; self.trailers = trailers
     }
 }
 

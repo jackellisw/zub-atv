@@ -57,6 +57,7 @@ people() { # "actor:Name|Role" "director:Name" "writer:Name"...
       actor) printf '<actor><name>%s</name><role>%s</role><order>%d</order><type>Actor</type></actor>' "${rest%%|*}" "${rest#*|}" $((order++)) ;;
       director) printf '<director>%s</director>' "$rest" ;;
       writer) printf '<credits>%s</credits>' "$rest" ;;
+      trailer) printf '<trailer>%s</trailer>' "${rest//&/&amp;}" ;;
     esac
   done
 }
@@ -195,9 +196,43 @@ done
 episode "Other Show (2023)" "Other Show" 1 1 "Beginning"
 episode "Other Show (2023)" "Other Show" 1 2 "Continuation"
 
+# Long Saga (2024): Specials and 16 seasons of one short episode each, some with long names
+# from season.nfo, for the details page's season picker.
+long_saga() { # season title
+  local s=$1 title=$2 dir; dir="$MEDIA/Shows/Long Saga (2024)/Season $(printf %02d "$1")"
+  local name; name=$(printf 'Long Saga - S%02dE01 - Chapter %d' "$s" "$s")
+  make "$dir/$name.mkv" \
+    -filter_complex "$(video 640x360 24 20)" \
+    -f lavfi -t 20 -i "sine=f=$((300 + s * 40)):beep_factor=4:sample_rate=48000,aformat=channel_layouts=stereo" \
+    -map '[v]' -map 0:a -c:v libx264 -preset veryfast -crf 34 -pix_fmt yuv420p -g 48 \
+    -c:a aac -b:a 64k -metadata:s:a:0 language=eng -metadata title="Chapter $s" "${COMMON[@]}"
+  text "$dir/$name.nfo" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<episodedetails><title>Chapter $s</title><season>$s</season><episode>1</episode><aired>2024-01-$(printf %02d $((s + 1)))</aired><plot>Long Saga S${s}E1.</plot></episodedetails>"
+  text "$dir/season.nfo" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<season><title>$title</title><seasonnumber>$s</seasonnumber></season>"
+}
+long_saga 0 "Specials: Behind the Scenes, Deleted Scenes and Other Extras"
+for s in $(seq 1 16); do
+  case $s in
+    2) long_saga 2 "Season 2: The Long Name of the Arc" ;;
+    9) long_saga 9 "Series 9" ;;
+    12) long_saga 12 "Season 12: An Exceptionally Long Season Title That Keeps Going and Going" ;;
+    *) long_saga "$s" "Season $s" ;;
+  esac
+done
+
+# Test Pattern's local trailer: both servers file "<movie>-trailer.<ext>" beside the movie as a trailer,
+# not a movie. HDR Demo's NFO names a YouTube trailer, which the servers list as a remote trailer.
+make "$MEDIA/Movies/Test Pattern (2020)/Test Pattern (2020)-trailer.mkv" \
+  -filter_complex "$(video 1280x720 24 15)" \
+  -f lavfi -t 15 -i "sine=f=880:beep_factor=2:sample_rate=48000,aformat=channel_layouts=stereo" \
+  -map '[v]' -map 0:a -c:v libx264 -preset veryfast -crf 32 -pix_fmt yuv420p -g 48 \
+  -c:a aac -b:a 96k -metadata:s:a:0 language=eng -metadata title="Test Pattern Trailer" "${COMMON[@]}"
+
 movie_nfo "$MEDIA/Movies/Test Pattern (2020)" "Test Pattern" 2020 Documentary \
   "actor:Ada Lumen|The Engineer" "actor:Rex Calder|The Signal" "director:Mira Okafor" "writer:Jon Vale"
-movie_nfo "$MEDIA/Movies/HDR Demo (2021)" "HDR Demo" 2021 Documentary "actor:Ada Lumen|The Colourist" "director:Mira Okafor"
+movie_nfo "$MEDIA/Movies/HDR Demo (2021)" "HDR Demo" 2021 Documentary "actor:Ada Lumen|The Colourist" "director:Mira Okafor" \
+  "trailer:plugin://plugin.video.youtube/?action=play_video&videoid=aqz-KE-bpKQ"
 movie_nfo "$MEDIA/Movies/Plain MP4 (2019)" "Plain MP4" 2019 Documentary "actor:Rex Calder|Narrator"
 for m in "Test Pattern|2020|1" "HDR Demo|2021|2" "Plain MP4|2019|3"; do
   IFS='|' read -r title year seed <<<"$m"
@@ -205,6 +240,7 @@ for m in "Test Pattern|2020|1" "HDR Demo|2021|2" "Plain MP4|2019|3"; do
 done
 show_meta "Test Show (2022)" "Test Show" 2022 4 Drama "actor:Ada Lumen|Captain Ray" "actor:Sam Ortiz|The Pilot"
 show_meta "Other Show (2023)" "Other Show" 2023 5 Drama "actor:Sam Ortiz|The Host"
+show_meta "Long Saga (2024)" "Long Saga" 2024 8 Drama "actor:Rex Calder|The Chronicler"
 
 # Opt-in (ZEN_DOLBY_VISION=1): Dolby Vision movies in media-dv/, which only zen-jellyfin-dv mounts,
 # so the shared servers keep their counts. HEVC Main10 2160p 24 fps, 30 s, EAC3 5.1, English SRT.

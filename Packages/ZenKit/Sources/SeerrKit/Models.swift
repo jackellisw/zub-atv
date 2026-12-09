@@ -142,6 +142,8 @@ public struct TitleDetails: Hashable, Sendable {
     public var imdbID: String?
     public var tvdbID: Int?
     public var seasons: [SeasonInfo]
+    /// TMDB's trailers on YouTube and Vimeo, as web pages: trailers first, then teasers.
+    public var trailers: [URL] = []
 }
 
 public struct Page<Item: Hashable & Sendable>: Hashable, Sendable {

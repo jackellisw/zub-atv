@@ -24,6 +24,7 @@ public struct EmbyServer: MediaServer {
     public func details(for item: ItemID, media: ItemID?) async throws -> ItemDetails { try await core.details(for: item, media: media) }
     public func similar(to item: ItemID) async throws -> [MediaItem] { try await core.similar(to: item) }
     public func titles(featuring person: ItemID) async throws -> [MediaItem] { try await core.titles(featuring: person) }
+    public func localTrailers(of item: ItemID) async throws -> [ItemID] { try await core.localTrailers(of: item) }
     public func playbackSource(for item: ItemID) async throws -> PlaybackSource { try await core.playbackSource(for: item) }
     public func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws { try await core.report(event, for: origin) }
     public func setPlayed(_ played: Bool, item: ItemID) async throws { try await core.setPlayed(played, item: item) }

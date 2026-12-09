@@ -34,6 +34,7 @@ struct TitleDTO: Decodable {
     var imdbId: String?
     var externalIds: ExternalIdsDTO?
     var seasons: [SeasonDTO]?
+    var relatedVideos: [VideoDTO]?
 
     func summary(as type: MediaType) -> DiscoverTitle {
         let date = type == .movie ? releaseDate : firstAirDate
@@ -55,8 +56,26 @@ struct TitleDTO: Decodable {
                     number: $0.seasonNumber, name: $0.name ?? "Season \($0.seasonNumber)", episodeCount: $0.episodeCount ?? 0,
                     availability: mediaInfo?.availability(ofSeason: $0.seasonNumber) ?? .unknown
                 )
-            }
+            },
+            trailers: ["Trailer", "Teaser"].flatMap { type in (relatedVideos ?? []).filter { $0.type == type }.compactMap(\.page) }
         )
+    }
+}
+
+/// One of TMDB's videos for a title. Seerr sends `url` only for YouTube.
+struct VideoDTO: Decodable {
+    var site: String?
+    var key: String?
+    var type: String?
+    var url: String?
+
+    var page: URL? {
+        guard let key else { return nil }
+        return switch site {
+        case "YouTube": URL(string: url ?? "https://www.youtube.com/watch?v=\(key)")
+        case "Vimeo": URL(string: "https://vimeo.com/\(key)")
+        default: nil
+        }
     }
 }
 

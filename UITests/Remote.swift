@@ -228,6 +228,32 @@ struct TestServer: Sendable {
         }
     }
 
+    /// Whether the user has watched the `type` item (Series, Season, Episode, Movie) named `name`
+    /// in `series`, as the server says.
+    func isPlayed(_ type: String, named name: String, in series: String? = nil) async throws -> Bool {
+        try await item(type, named: name, in: series)["UserData"].flatMap { ($0 as? [String: Any])?["Played"] as? Bool } ?? false
+    }
+
+    /// Marks an item played or unplayed on the server, as another client would.
+    func setPlayed(_ played: Bool, _ type: String, named name: String, in series: String? = nil) async throws {
+        let userID = try XCTUnwrap(userID, "the server's .env has no user id")
+        let found = try await item(type, named: name, in: series)
+        let id = try XCTUnwrap(found["Id"] as? String)
+        let path = switch kind {
+        case .jellyfin: "/UserPlayedItems/\(id)?userId=\(userID)"
+        case .emby: "/Users/\(userID)/PlayedItems/\(id)"
+        }
+        _ = try await send(played ? "POST" : "DELETE", path)
+    }
+
+    private func item(_ type: String, named name: String, in series: String?) async throws -> [String: Any] {
+        let userID = try XCTUnwrap(userID, "the server's .env has no user id")
+        let data = try await send("GET", "/Items?userId=\(userID)&recursive=true&includeItemTypes=\(type)")
+        let items = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["Items"] as? [[String: Any]] ?? []
+        let match = items.first { $0["Name"] as? String == name && (series == nil || $0["SeriesName"] as? String == series) }
+        return try XCTUnwrap(match, "the server has no \(type) named \(name)")
+    }
+
     /// The sessions the server lists now, as its `/Sessions` JSON.
     func sessions() async throws -> [[String: Any]] {
         try JSONSerialization.jsonObject(with: await send("GET", "/Sessions")) as? [[String: Any]] ?? []

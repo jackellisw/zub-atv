@@ -51,6 +51,8 @@ targets:
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [arm64]
         UIUserInterfaceStyle: Automatic
+        # Trailer pages open in these apps; canOpenURL answers only for schemes listed here (TrailerApp.schemes).
+        LSApplicationQueriesSchemes: [youtube, vimeo]
         NSLocalNetworkUsageDescription: Zen Media looks for your Jellyfin or Emby server on the home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
