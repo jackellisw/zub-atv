@@ -52,8 +52,9 @@ final class HeroModel {
     }
 }
 
-/// The banner across the top of Home, in the look's hero style. It covers three quarters of the
-/// screen from the top edge, under the navigation, so the first row only peeks in below it.
+/// The banner across the top of Home, in the look's hero style. It covers almost the whole screen
+/// from the top edge, under the navigation: below it only the first row's title and a sliver of its
+/// cards show, so the banner leads.
 /// The banner: the title's logo or name at the bottom left, a line of facts, two lines of
 /// overview and the ratings; page dots at the foot and, while it has focus, chevrons at the edges.
 /// The text is its one focusable control: Select opens the title, left and right move between
@@ -63,9 +64,10 @@ final class HeroModel {
 struct HeroBanner: View {
     static let fade = Animation.easeInOut(duration: 0.7)
     private static let interval = Duration.seconds(8)
-    /// How far down the screen the banner reaches from the top edge: three quarters of tvOS's
-    /// 1080 points. (A container-relative frame would measure the scroll view inside its insets.)
-    private static let depth: CGFloat = 810
+    /// How far down the screen the banner reaches from the top edge, of tvOS's 1080 points: enough
+    /// that the first row shows only its title and a sliver of its cards. (A container-relative
+    /// frame would measure the scroll view inside its insets.)
+    private static let depth: CGFloat = 955
 
     /// How far above the banner the backdrop reaches: up to the top of the screen, under the
     /// tab bar, when the banner leads Home; nothing when a preset moved it down among the rows.
