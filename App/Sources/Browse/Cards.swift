@@ -118,7 +118,6 @@ struct CardFace<Artwork: View, Badges: View>: View {
                 .modifier(FocusMark(style: style, isFocused: isFocused))
             if style.captions == .under { under }
         }
-        .scaleEffect(style.focus == .border && isFocused ? style.growth : 1)
         .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 
@@ -170,10 +169,13 @@ private struct FocusMark: ViewModifier {
         case .lift:
             content.hoverEffect(.highlight)
         case .border:
-            content.overlay {
-                RoundedRectangle(cornerRadius: style.radius, style: .continuous)
-                    .strokeBorder(theme.text, lineWidth: isFocused ? 4 : 0)
-            }
+            // The artwork grows, not the caption, which keeps its line with the row's others.
+            content
+                .overlay {
+                    RoundedRectangle(cornerRadius: style.radius, style: .continuous)
+                        .strokeBorder(theme.text, lineWidth: isFocused ? 4 : 0)
+                }
+                .scaleEffect(isFocused ? style.growth : 1)
         case .outline:
             content.overlay {
                 RoundedRectangle(cornerRadius: style.radius + 7, style: .continuous)

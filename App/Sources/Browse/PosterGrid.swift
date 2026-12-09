@@ -348,10 +348,10 @@ private final class ArtworkLoader {
 final class PosterCell: UICollectionViewCell, ArtworkCell {
     private let image = UIImageView()
     private let title = UILabel()
-    /// The title over the foot of the artwork, for captions inside.
-    private let insideTitle = UILabel()
-    private let fade = UIImageView(image: PosterCell.fadeImage)
-    private let ring = UIView()
+    /// The title over a fade at the foot of the artwork, and the ring an outline focus shows:
+    /// built the first time a look asks for them, so a cell that never needs them costs nothing more.
+    private var inside: (fade: UIImageView, title: UILabel)?
+    private var ring: UIView?
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let progress = UIProgressView(progressViewStyle: .default)
     fileprivate lazy var loader = ArtworkLoader(image)
@@ -365,14 +365,6 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
 
         image.contentMode = .scaleAspectFill
         title.font = .systemFont(ofSize: 24, weight: .medium)
-        insideTitle.font = .systemFont(ofSize: 25, weight: .bold)
-        insideTitle.textColor = .white
-        insideTitle.numberOfLines = 2
-        fade.contentMode = .scaleToFill
-        ring.isHidden = true
-        ring.layer.borderWidth = 4
-        ring.layer.borderColor = UIColor.white.cgColor
-        ring.layer.cornerCurve = .continuous
         image.layer.cornerCurve = .continuous
         image.layer.borderColor = UIColor.white.cgColor
         watched.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 30)
@@ -380,12 +372,9 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         progress.trackTintColor = UIColor.black.withAlphaComponent(0.45)
 
         let overlay = image.overlayContentView
-        for view in [ring, image, title, fade, insideTitle, watched, progress] { view.translatesAutoresizingMaskIntoConstraints = false }
-        contentView.addSubview(ring)
+        for view in [image, title, watched, progress] { view.translatesAutoresizingMaskIntoConstraints = false }
         contentView.addSubview(image)
         contentView.addSubview(title)
-        overlay.addSubview(fade)
-        overlay.addSubview(insideTitle)
         overlay.addSubview(watched)
         overlay.addSubview(progress)
         aspect = image.heightAnchor.constraint(equalTo: image.widthAnchor, multiplier: 1.5)
@@ -394,20 +383,9 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
             image.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             image.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             aspect,
-            ring.topAnchor.constraint(equalTo: image.topAnchor, constant: -9),
-            ring.bottomAnchor.constraint(equalTo: image.bottomAnchor, constant: 9),
-            ring.leadingAnchor.constraint(equalTo: image.leadingAnchor, constant: -9),
-            ring.trailingAnchor.constraint(equalTo: image.trailingAnchor, constant: 9),
             title.topAnchor.constraint(equalTo: image.focusedFrameGuide.bottomAnchor, constant: 10),
             title.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             title.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            fade.leadingAnchor.constraint(equalTo: overlay.leadingAnchor),
-            fade.trailingAnchor.constraint(equalTo: overlay.trailingAnchor),
-            fade.bottomAnchor.constraint(equalTo: overlay.bottomAnchor),
-            fade.heightAnchor.constraint(equalTo: overlay.heightAnchor, multiplier: 0.55),
-            insideTitle.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 16),
-            insideTitle.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -16),
-            insideTitle.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -14),
             watched.topAnchor.constraint(equalTo: overlay.topAnchor, constant: 12),
             watched.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -12),
             progress.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 12),
@@ -417,6 +395,47 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
     }
 
     required init?(coder: NSCoder) { fatalError("not used from a storyboard") }
+
+    private func makeInside() -> (fade: UIImageView, title: UILabel) {
+        let fade = UIImageView(image: Self.fadeImage)
+        fade.contentMode = .scaleToFill
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 25, weight: .bold)
+        label.textColor = .white
+        label.numberOfLines = 2
+        let overlay = image.overlayContentView
+        for view in [fade, label] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            overlay.insertSubview(view, belowSubview: watched)
+        }
+        NSLayoutConstraint.activate([
+            fade.leadingAnchor.constraint(equalTo: overlay.leadingAnchor),
+            fade.trailingAnchor.constraint(equalTo: overlay.trailingAnchor),
+            fade.bottomAnchor.constraint(equalTo: overlay.bottomAnchor),
+            fade.heightAnchor.constraint(equalTo: overlay.heightAnchor, multiplier: 0.55),
+            label.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 16),
+            label.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -16),
+            label.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -14),
+        ])
+        return (fade, label)
+    }
+
+    private func makeRing() -> UIView {
+        let ring = UIView()
+        ring.isHidden = true
+        ring.layer.borderWidth = 4
+        ring.layer.borderColor = UIColor.white.cgColor
+        ring.layer.cornerCurve = .continuous
+        ring.translatesAutoresizingMaskIntoConstraints = false
+        contentView.insertSubview(ring, belowSubview: image)
+        NSLayoutConstraint.activate([
+            ring.topAnchor.constraint(equalTo: image.topAnchor, constant: -9),
+            ring.bottomAnchor.constraint(equalTo: image.bottomAnchor, constant: 9),
+            ring.leadingAnchor.constraint(equalTo: image.leadingAnchor, constant: -9),
+            ring.trailingAnchor.constraint(equalTo: image.trailingAnchor, constant: 9),
+        ])
+        return ring
+    }
 
     /// Clear to black, drawn once and stretched under every inside caption.
     private static let fadeImage = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 64)).image { context in
@@ -442,7 +461,7 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
                 let push = self.image.bounds.height * (growth - 1) / 2
                 self.title.transform = focused ? CGAffineTransform(translationX: 0, y: push) : .identity
             case .outline:
-                self.ring.isHidden = !focused
+                self.ring?.isHidden = !focused
             }
         }
     }
@@ -455,21 +474,23 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         if self.look != look {
             self.look = look
             title.isHidden = look.captions != .under
-            insideTitle.isHidden = look.captions != .inside
-            fade.isHidden = look.captions != .inside
+            if look.captions == .inside, inside == nil { inside = makeInside() }
+            inside?.fade.isHidden = look.captions != .inside
+            inside?.title.isHidden = look.captions != .inside
+            if look.focus == .outline, ring == nil { ring = makeRing() }
+            ring?.layer.cornerRadius = look.cornerRadius + 7
+            ring?.isHidden = true
             image.adjustsImageWhenAncestorFocused = look.focus == .lift
             // Shapes the border; the lift and the outline leave the image's layer alone.
             image.layer.cornerRadius = look.focus == .border ? look.cornerRadius : 0
-            ring.layer.cornerRadius = look.cornerRadius + 7
             progress.progressTintColor = look.accent.uiColor
             image.transform = .identity
             title.transform = .identity
             image.layer.borderWidth = 0
-            ring.isHidden = true
         }
         title.textColor = Self.titleColor(look, focused: isFocused)
         title.text = item.name
-        insideTitle.text = item.name
+        inside?.title.text = item.name
         accessibilityLabel = item.name
         watched.isHidden = !item.userData.played
         progress.isHidden = item.progress == nil
