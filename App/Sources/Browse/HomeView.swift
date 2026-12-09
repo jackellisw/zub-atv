@@ -22,10 +22,11 @@ struct HomeView: View {
                     ForEach(rows) { row in
                         if row == .hero {
                             // Leading Home, the banner reaches up under the tab bar, and taking focus
-                            // brings Home back to the top, where the tab bar shows again.
+                            // brings Home back to the top, where the tab bar shows again. At once: an
+                            // animated scroll ends a held Up there, short of the tab bar.
                             let leads = row == rows.first
                             HeroBanner(reach: leads ? topInset : 0) {
-                                if leads { withAnimation { scroller.scrollTo(row, anchor: .top) } }
+                                if leads { scroller.scrollTo(row, anchor: .top) }
                             }
                         } else {
                             HomeRowView(row: row, items: home.items[row] ?? [])
