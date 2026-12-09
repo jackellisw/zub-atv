@@ -76,7 +76,7 @@ struct MainView: View {
                 SectionLabel(title: "Search", symbol: "magnifyingglass", menu: menu)
             }
             Tab(value: Section.settings) {
-                SettingsView().focusedValue(\.inSection, true)
+                SettingsView().section()
             } label: {
                 SectionLabel(title: "Settings", symbol: "gearshape", menu: menu)
             }
@@ -131,6 +131,81 @@ extension FocusedValues {
     @Entry var inSection: Bool?
 }
 
+private extension View {
+    /// A section's page: says when focus is in it, and quickens the cross-fade between sections.
+    func section() -> some View {
+        focusedValue(\.inSection, true).background(QuickTabFade())
+    }
+}
+
+/// tvOS cross-fades between tab bar sections for most of a second, which reads as sluggish while
+/// focus runs along the tab bar. UIKit asks the tab controller's delegate for the transition;
+/// SwiftUI's own delegate stays in place for everything else.
+private struct QuickTabFade: UIViewRepresentable {
+    func makeUIView(context: Context) -> Hook { Hook() }
+    func updateUIView(_ view: Hook, context: Context) {}
+
+    final class Hook: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let tabs = owningController?.tabBarController, !(tabs.delegate is Fade) else { return }
+            tabs.delegate = Fade(wrapping: tabs.delegate, of: tabs)
+        }
+    }
+
+    /// Stands in as the tab controller's delegate, answers for the transition and hands every
+    /// other call to the delegate it replaced.
+    final class Fade: NSObject, UITabBarControllerDelegate, UIViewControllerAnimatedTransitioning {
+        /// How long the old page takes to fade out.
+        static let duration: TimeInterval = 0.35
+        private weak var original: UITabBarControllerDelegate?
+
+        init(wrapping original: UITabBarControllerDelegate?, of tabs: UITabBarController) {
+            self.original = original
+            super.init()
+            // The tab controller holds its delegate weakly.
+            objc_setAssociatedObject(tabs, &Fade.key, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
+
+        nonisolated(unsafe) private static var key = 0
+
+        override func responds(to selector: Selector!) -> Bool {
+            super.responds(to: selector) || original?.responds(to: selector) == true
+        }
+
+        override func forwardingTarget(for selector: Selector!) -> Any? {
+            original?.responds(to: selector) == true ? original : nil
+        }
+
+        func tabBarController(_ tabs: UITabBarController, animationControllerForTransitionFrom from: UIViewController,
+                              to: UIViewController) -> UIViewControllerAnimatedTransitioning? {
+            self
+        }
+
+        /// The switch itself ends at once, since UIKit ignores the remote until it does; a picture
+        /// of the old page then fades out over the new one.
+        func transitionDuration(using context: UIViewControllerContextTransitioning?) -> TimeInterval { 0 }
+
+        func animateTransition(using context: UIViewControllerContextTransitioning) {
+            guard let to = context.view(forKey: .to), let toController = context.viewController(forKey: .to) else {
+                return context.completeTransition(true)
+            }
+            let old = context.view(forKey: .from)?.snapshotView(afterScreenUpdates: false)
+            to.frame = context.finalFrame(for: toController)
+            context.containerView.addSubview(to)
+            context.completeTransition(true)
+            guard let old else { return }
+            old.isUserInteractionEnabled = false
+            context.containerView.addSubview(old)
+            UIView.animate(withDuration: Self.duration, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                old.alpha = 0
+            } completion: { _ in
+                old.removeFromSuperview()
+            }
+        }
+    }
+}
+
 private extension UIView {
     /// The view controller whose view this view is in.
     var owningController: UIViewController? {
@@ -175,7 +250,7 @@ private struct BrowseStack<Root: View>: View {
                     page(PersonView(person: person))
                 }
         }
-        .focusedValue(\.inSection, true)
+        .section()
     }
 
     /// Each page gets the action itself: under the side menu, tvOS gives pushed pages the
