@@ -24,9 +24,10 @@ SIM_NAME="${ZEN_UI_SIM:-Zen ATV UI}"
 WORKERS=${ZEN_UI_WORKERS:-4}
 SERVER=scripts/test-server
 OUT=build/ui-tests
-# The tests that change or read data every user sees (a movie's TMDB id, Seerr requests and
-# sign-ins, which Seerr only takes from zen): one job, as zen, one run at a time.
-SHARED="DiscoverUITests HeroUITests/testTrendingTitlesTakeTurnsAndOpen LibrarySectionsUITests/testMoviesAndShowsPages"
+# The tests that change data every user sees (Plain MP4's TMDB id, which marks a Discover title
+# as in the library, and Seerr requests, which only an admin like zen can clear): one job, as zen,
+# one run at a time. Seerr takes any Jellyfin user, so other Seerr tests run on workers.
+SHARED="DiscoverUITests HeroUITests/testTrendingTitlesTakeTurnsAndOpen"
 [[ -f $SERVER/.env ]] || { echo "no $SERVER/.env; run scripts/test-server/up.sh" >&2; exit 1; }
 started=$SECONDS
 
