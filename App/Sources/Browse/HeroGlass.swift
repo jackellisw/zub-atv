@@ -105,8 +105,9 @@ private struct GlassLayer: View {
                 .mask {
                     LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 0.85)], startPoint: .top, endPoint: .bottom)
                 }
+            // Some of the deep tone even at the top, so white text reads on a bright picture's glass.
             LinearGradient(
-                stops: [.init(color: .clear, location: 0.35), .init(color: deep.opacity(0.75), location: 0.75), .init(color: deep, location: 1)],
+                stops: [.init(color: deep.opacity(0.4), location: 0), .init(color: deep.opacity(0.8), location: 0.7), .init(color: deep, location: 1)],
                 startPoint: .top, endPoint: .bottom
             )
         }
