@@ -79,42 +79,34 @@ final class RemoteImageCache: Sendable {
     }
 }
 
-/// A TMDB title's poster with its badge; opens the title, which is the server's details
-/// page when the server has it.
-struct TMDBPosterCard: View {
+/// A TMDB title in the look's card shape, with its badge; opens the title, which is the
+/// server's details page when the server has it.
+struct TMDBCard: View {
     let title: DiscoverTitle
     let badge: TitleBadge?
+    var kind = RowKind.titles
 
     @Environment(\.displayScale) private var scale
-    @Environment(\.theme) private var theme
     @Environment(\.look) private var look
 
     var body: some View {
-        let width = look.posterSize.homePosterWidth
+        let style = CardStyle(look, kind)
+        let image = style.shape == .poster ? title.poster?.url(.w342) : (title.backdrop ?? title.poster)?.url(.w780)
         NavigationLink(value: title) {
-            VStack(alignment: .leading, spacing: 14) {
-                RemoteImage(url: title.poster?.url(.w342), pixels: Int(width * 1.5 * scale))
-                    .frame(width: width, height: width * 1.5)
+            CardFace(style: style, title: title.title) {
+                RemoteImage(url: image, pixels: Int(max(style.width, style.height) * scale))
                     .overlay {
-                        if title.poster == nil {
+                        if title.poster == nil, title.backdrop == nil {
                             Text(title.title).font(.system(size: 24, weight: .semibold)).multilineTextAlignment(.center).padding(16)
                         }
                     }
-                    .overlay(alignment: .topTrailing) {
-                        if let badge { BadgeView(badge: badge).padding(10) }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .hoverEffect(.highlight)
-                if look.showsTitles {
-                    Text(title.title)
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(theme.secondaryText)
-                        .lineLimit(1)
-                        .frame(width: width, alignment: .leading)
+            } badges: {
+                if let badge {
+                    BadgeView(badge: badge).padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
             }
         }
-        .buttonStyle(.borderless)
+        .cardButtonStyle(style)
         .accessibilityLabel(title.title)
         .accessibilityValue(badge?.label ?? "")
     }

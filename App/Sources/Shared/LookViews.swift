@@ -4,15 +4,20 @@ import ZenCache
 import ZenCore
 import ZenLook
 
-/// Behind every screen: the theme's dark colour, or a wash of the accent over it.
-/// Home's focused-backdrop mode draws its own layer on top (`FocusedBackdropView`).
+/// Behind every screen: the palette's background, solid or fading across the screen, with a
+/// wash of the accent over it when the look asks. Home's focused-backdrop mode draws its own
+/// layer on top (`FocusedBackdropView`).
 struct LookBackground: View {
     @Environment(\.look) private var look
     @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
-            theme.background
+            if let end = theme.backgroundEnd {
+                LinearGradient(colors: [theme.background, end], startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else {
+                theme.background
+            }
             if look.background == .accentGradient {
                 LinearGradient(
                     stops: [.init(color: theme.accent.opacity(0.45), location: 0), .init(color: theme.accent.opacity(0.08), location: 0.6), .init(color: .clear, location: 1)],
@@ -24,22 +29,70 @@ struct LookBackground: View {
     }
 }
 
-extension PosterSize {
-    /// Poster card width in Home's rows.
-    var homePosterWidth: CGFloat {
-        switch self {
-        case .small: 160
-        case .medium: 200
-        case .large: 250
-        }
+extension View {
+    /// Put on a section's root scroll view. Under the side menu, tvOS answers Back on a scrolled
+    /// page by scrolling to the top and leaving focus where it was; a lazy stack then drops the
+    /// focused row, focus is lost, and the next Back leaves the app instead of opening the menu.
+    /// So while the page is scrolled, Back scrolls it to the top and moves focus to its first
+    /// control; at the top, Back is tvOS's own and opens the menu.
+    func backReachesSideMenu() -> some View {
+        modifier(BackReachesSideMenu())
+    }
+}
+
+private struct BackReachesSideMenu: ViewModifier {
+    @Environment(\.look) private var look
+    @Environment(\.resetFocus) private var resetFocus
+    @Namespace private var page
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 1
+            } action: { _, value in
+                scrolled = value
+            }
+            .focusScope(page)
+            .onExitCommand(perform: back)
     }
 
-    /// Continue Watching and Next Up card width.
-    var homeLandscapeWidth: CGFloat {
+    /// Nil hands Back to tvOS.
+    private var back: (() -> Void)? {
+        guard look.navigation == .sideMenu, scrolled else { return nil }
+        return {
+            withAnimation { position.scrollTo(edge: .top) }
+            resetFocus(in: page)
+        }
+    }
+}
+
+extension PosterSize {
+    /// Points wide of a card of `shape` in a row.
+    func cardWidth(_ shape: CardShape) -> CGFloat {
+        switch (shape, self) {
+        case (.poster, .small): 160
+        case (.poster, .medium): 200
+        case (.poster, .large): 250
+        case (.landscape, .small): 340
+        case (.landscape, .medium): 420
+        case (.landscape, .large): 520
+        case (.wide, .small): 425
+        case (.wide, .medium): 525
+        case (.wide, .large): 650
+        }
+    }
+}
+
+extension CardShape {
+    /// Width over height.
+    var aspect: CGFloat {
         switch self {
-        case .small: 340
-        case .medium: 420
-        case .large: 520
+        case .poster: 2 / 3
+        case .landscape: 16 / 9
+        case .wide: 2
         }
     }
 }

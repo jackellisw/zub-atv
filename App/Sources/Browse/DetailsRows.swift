@@ -2,36 +2,24 @@ import SwiftUI
 import ZenCore
 import ZenLook
 
-/// A titled horizontal row under the details hero, like Home's rows. While its content
-/// is on the way it holds `placeholders` blank cards, so nothing below moves when it lands.
+/// A titled row of cards under the details hero, like Home's rows. While its content
+/// is on the way it holds blank `placeholder` cards, so nothing below moves when it lands.
 struct Shelf<Content: View, Placeholder: View>: View {
     let title: String
     let id: String
     var loading = false
     @ViewBuilder var content: Content
     @ViewBuilder var placeholder: Placeholder
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 32, weight: .semibold))
-                .foregroundStyle(theme.secondaryText)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 44) {
-                    if loading {
-                        ForEach(0..<6, id: \.self) { _ in placeholder }
-                    } else {
-                        content
-                    }
-                }
-                .padding(.vertical, 28)
+        CardRow(title: title, id: id) {
+            if loading {
+                ForEach(0..<6, id: \.self) { _ in placeholder }
+            } else {
+                content
             }
-            .scrollClipDisabled()
         }
         .focusSection()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(id)
     }
 }
 
@@ -105,16 +93,16 @@ struct PersonPlaceholder: View {
     }
 }
 
-/// The blank card a loading poster row holds, the same size as a `PosterCard`.
+/// The blank card a loading row of titles holds, the same size as an `ItemCard`.
 struct PosterPlaceholder: View {
     @Environment(\.theme) private var theme
     @Environment(\.look) private var look
 
     var body: some View {
-        let width = look.posterSize.homePosterWidth
+        let style = CardStyle(look, .titles)
         VStack(alignment: .leading, spacing: 14) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surface).frame(width: width, height: width * 1.5)
-            if look.showsTitles { Text(" ").font(.system(size: 24)).hidden() }
+            RoundedRectangle(cornerRadius: style.radius, style: .continuous).fill(theme.surface).frame(width: style.width, height: style.height)
+            if style.captions == .under { Text(" ").font(.system(size: 24)).hidden() }
         }
     }
 }
@@ -161,7 +149,6 @@ struct PersonView: View {
     let person: Person
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
-    @Environment(\.look) private var look
 
     var body: some View {
         let titles = session.extras.titles[person.id]
@@ -188,7 +175,7 @@ struct PersonView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
-        .background(theme.background.ignoresSafeArea())
+        .background { LookBackground() }
         .toolbar(.hidden, for: .tabBar)
         .task(id: person.id) { await session.extras.loadTitles(featuring: person.id) }
     }
@@ -198,7 +185,7 @@ struct PersonView: View {
         let items = titles?.filter { $0.kind == kind } ?? []
         if titles == nil || !items.isEmpty {
             Shelf(title: title, id: "person.\(kind.rawValue)", loading: titles == nil) {
-                ForEach(items) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
+                ForEach(items) { ItemCard(item: $0) }
             } placeholder: {
                 PosterPlaceholder()
             }

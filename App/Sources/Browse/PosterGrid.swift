@@ -37,13 +37,21 @@ struct PosterGrid: UIViewControllerRepresentable {
 struct GridLook: Equatable {
     var style: GridStyle
     var size: PosterSize
-    var showsTitles: Bool
+    var captions: Captions
+    var focus: FocusEffect
+    var cornerRadius: CGFloat
+    var spacing: Spacing
+    var palette: Palette
     var accent: Accent
 
     init(_ look: Preset, library: Library) {
         style = look.grids.style(for: library)
         size = look.posterSize
-        showsTitles = look.showsTitles
+        captions = look.captions
+        focus = look.focus
+        cornerRadius = look.corners.radius
+        spacing = look.spacing
+        palette = look.palette
         accent = look.accent
     }
 
@@ -60,6 +68,10 @@ struct GridLook: Equatable {
     }
 
     var columnSpacing: CGFloat {
+        baseColumnSpacing * spacing.gridScale
+    }
+
+    private var baseColumnSpacing: CGFloat {
         switch (style, size) {
         case (.poster, .small): 40
         case (.poster, .medium): 56
@@ -92,7 +104,7 @@ struct GridLook: Equatable {
     var cellHeight: CGFloat {
         let artwork = artworkWidth * aspect
         switch style {
-        case .poster, .landscape: return artwork + (showsTitles ? 50 : 0)
+        case .poster, .landscape: return artwork + (captions == .under ? 50 : 0)
         case .list: return artwork + 32
         }
     }
@@ -119,8 +131,6 @@ struct GridLook: Equatable {
 }
 
 final class PosterGridController: UICollectionViewController, UICollectionViewDataSourcePrefetching {
-    static let cornerRadius: CGFloat = 12
-
     var select: (MediaItem) -> Void = { _ in }
     var isFocusable = true
     private let artwork: ArtworkCache
@@ -136,8 +146,9 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     private var rendition: ArtworkRendition {
         let scale = traitCollection.displayScale
         return ArtworkRendition(
-            width: Int(look.artworkWidth * scale), cornerRadius: Int(Self.cornerRadius * scale),
-            size: CGSize(width: look.artworkWidth, height: look.artworkWidth * look.aspect)
+            width: Int(look.artworkWidth * scale), cornerRadius: Int(look.cornerRadius * scale),
+            size: CGSize(width: look.artworkWidth, height: look.artworkWidth * look.aspect),
+            pointRadius: look.cornerRadius, placeholder: look.palette.surface.uiColor
         )
     }
 
@@ -260,6 +271,9 @@ struct ArtworkRendition: Equatable {
     var width: Int
     var cornerRadius: Int
     var size: CGSize
+    /// The corner radius in points, and the colour, of the card drawn until the artwork lands.
+    var pointRadius: CGFloat
+    var placeholder: UIColor
 }
 
 /// Loads artwork into an image view: a memory hit at once, otherwise a rounded
@@ -282,7 +296,7 @@ private final class ArtworkLoader {
         self.rendition = rendition
         self.artwork = artwork
         pause()
-        let placeholder = Self.placeholder(rendition.size)
+        let placeholder = Self.placeholder(rendition)
         view.image = ref.flatMap { artwork.cachedImage($0, width: rendition.width, cornerRadius: rendition.cornerRadius) }
             .map { UIImage(cgImage: $0) } ?? placeholder
         showsArtwork = view.image !== placeholder || ref == nil
@@ -311,40 +325,48 @@ private final class ArtworkLoader {
     private static var placeholders: [String: UIImage] = [:]
 
     /// A rounded, faint card the size of the artwork.
-    private static func placeholder(_ size: CGSize) -> UIImage {
-        let key = "\(size.width)x\(size.height)"
+    private static func placeholder(_ rendition: ArtworkRendition) -> UIImage {
+        let size = rendition.size
+        let key = "\(size.width)x\(size.height)r\(rendition.pointRadius)c\(rendition.placeholder.hash)"
         if let image = placeholders[key] { return image }
         let image = UIGraphicsImageRenderer(size: size).image { _ in
-            UIColor.white.withAlphaComponent(0.08).setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: PosterGridController.cornerRadius).fill()
+            rendition.placeholder.setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: rendition.pointRadius).fill()
         }
         placeholders[key] = image
         return image
     }
 }
 
-/// tvOS's standard poster, or a 16:9 card: the image lifts and tilts with the cell's
-/// focus, and the title, pinned under the image's focused frame, moves out of its way.
-/// The corners are cut into the pixels by ArtworkCache, because clipping the view would
-/// clip the lift. Measured on the simulator: TVPosterView, or masksFocusEffectToContents
-/// on these rounded images, each made scrolling late on several times more frames.
+/// tvOS's standard poster, or a 16:9 card, marked on focus as the look says. With the lift the
+/// image lifts and tilts with the cell's focus, and the title, pinned under the image's focused
+/// frame, moves out of its way; with a border the image grows inside a bright border; with an
+/// outline a ring appears round it. The corners are cut into the pixels by ArtworkCache, because
+/// clipping the view would clip the lift. Measured on the simulator: TVPosterView, or
+/// masksFocusEffectToContents on these rounded images, each made scrolling late on several
+/// times more frames.
 final class PosterCell: UICollectionViewCell, ArtworkCell {
     private let image = UIImageView()
     private let title = UILabel()
+    /// The title over a fade at the foot of the artwork, and the ring an outline focus shows:
+    /// built the first time a look asks for them, so a cell that never needs them costs nothing more.
+    private var inside: (fade: UIImageView, title: UILabel)?
+    private var ring: UIView?
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let progress = UIProgressView(progressViewStyle: .default)
     fileprivate lazy var loader = ArtworkLoader(image)
     private var aspect: NSLayoutConstraint!
+    private var look: GridLook?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isAccessibilityElement = true
         accessibilityTraits = .button
 
-        image.adjustsImageWhenAncestorFocused = true
         image.contentMode = .scaleAspectFill
         title.font = .systemFont(ofSize: 24, weight: .medium)
-        title.textColor = Self.titleColor(focused: false)
+        image.layer.cornerCurve = .continuous
+        image.layer.borderColor = UIColor.white.cgColor
         watched.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 30)
             .applying(UIImage.SymbolConfiguration(paletteColors: [.black, .white]))
         progress.trackTintColor = UIColor.black.withAlphaComponent(0.45)
@@ -374,24 +396,105 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
 
     required init?(coder: NSCoder) { fatalError("not used from a storyboard") }
 
-    private static func titleColor(focused: Bool) -> UIColor {
-        focused ? .white : UIColor.white.withAlphaComponent(0.6)
+    private func makeInside() -> (fade: UIImageView, title: UILabel) {
+        let fade = UIImageView(image: Self.fadeImage)
+        fade.contentMode = .scaleToFill
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 25, weight: .bold)
+        label.textColor = .white
+        label.numberOfLines = 2
+        let overlay = image.overlayContentView
+        for view in [fade, label] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            overlay.insertSubview(view, belowSubview: watched)
+        }
+        NSLayoutConstraint.activate([
+            fade.leadingAnchor.constraint(equalTo: overlay.leadingAnchor),
+            fade.trailingAnchor.constraint(equalTo: overlay.trailingAnchor),
+            fade.bottomAnchor.constraint(equalTo: overlay.bottomAnchor),
+            fade.heightAnchor.constraint(equalTo: overlay.heightAnchor, multiplier: 0.55),
+            label.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 16),
+            label.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -16),
+            label.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -14),
+        ])
+        return (fade, label)
+    }
+
+    private func makeRing() -> UIView {
+        let ring = UIView()
+        ring.isHidden = true
+        ring.layer.borderWidth = 4
+        ring.layer.borderColor = UIColor.white.cgColor
+        ring.layer.cornerCurve = .continuous
+        ring.translatesAutoresizingMaskIntoConstraints = false
+        contentView.insertSubview(ring, belowSubview: image)
+        NSLayoutConstraint.activate([
+            ring.topAnchor.constraint(equalTo: image.topAnchor, constant: -9),
+            ring.bottomAnchor.constraint(equalTo: image.bottomAnchor, constant: 9),
+            ring.leadingAnchor.constraint(equalTo: image.leadingAnchor, constant: -9),
+            ring.trailingAnchor.constraint(equalTo: image.trailingAnchor, constant: 9),
+        ])
+        return ring
+    }
+
+    /// Clear to black, drawn once and stretched under every inside caption.
+    private static let fadeImage = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 64)).image { context in
+        let colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.8).cgColor] as CFArray
+        let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
+        context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 64), options: [])
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        let color = Self.titleColor(focused: isFocused)
-        coordinator.addCoordinatedAnimations { self.title.textColor = color }
+        guard let look else { return }
+        let focused = isFocused
+        let color = Self.titleColor(look, focused: focused)
+        coordinator.addCoordinatedAnimations {
+            self.title.textColor = color
+            switch look.focus {
+            case .lift:
+                break
+            case .border:
+                let growth: CGFloat = 1.08
+                self.image.transform = focused ? CGAffineTransform(scaleX: growth, y: growth) : .identity
+                self.image.layer.borderWidth = focused ? 4 : 0
+                let push = self.image.bounds.height * (growth - 1) / 2
+                self.title.transform = focused ? CGAffineTransform(translationX: 0, y: push) : .identity
+            case .outline:
+                self.ring?.isHidden = !focused
+            }
+        }
+    }
+
+    private static func titleColor(_ look: GridLook, focused: Bool) -> UIColor {
+        focused ? look.palette.text.uiColor : look.palette.secondaryText.uiColor
     }
 
     func show(_ item: MediaItem, ref: ImageRef?, artwork: ArtworkCache, rendition: ArtworkRendition, look: GridLook) {
+        if self.look != look {
+            self.look = look
+            title.isHidden = look.captions != .under
+            if look.captions == .inside, inside == nil { inside = makeInside() }
+            inside?.fade.isHidden = look.captions != .inside
+            inside?.title.isHidden = look.captions != .inside
+            if look.focus == .outline, ring == nil { ring = makeRing() }
+            ring?.layer.cornerRadius = look.cornerRadius + 7
+            ring?.isHidden = true
+            image.adjustsImageWhenAncestorFocused = look.focus == .lift
+            // Shapes the border; the lift and the outline leave the image's layer alone.
+            image.layer.cornerRadius = look.focus == .border ? look.cornerRadius : 0
+            progress.progressTintColor = look.accent.uiColor
+            image.transform = .identity
+            title.transform = .identity
+            image.layer.borderWidth = 0
+        }
+        title.textColor = Self.titleColor(look, focused: isFocused)
         title.text = item.name
-        title.isHidden = !look.showsTitles
+        inside?.title.text = item.name
         accessibilityLabel = item.name
         watched.isHidden = !item.userData.played
         progress.isHidden = item.progress == nil
         progress.progress = Float(item.progress ?? 0)
-        progress.progressTintColor = look.accent.uiColor
         if aspect.multiplier != look.aspect {
             aspect.isActive = false
             aspect = image.heightAnchor.constraint(equalTo: image.widthAnchor, multiplier: look.aspect)
@@ -479,6 +582,8 @@ final class ListCell: UICollectionViewCell, ArtworkCell {
     }
 
     func show(_ item: MediaItem, artwork: ArtworkCache, rendition: ArtworkRendition, look: GridLook) {
+        card.layer.cornerRadius = look.cornerRadius + 4
+        facts.textColor = look.palette.secondaryText.uiColor
         title.text = item.name
         accessibilityLabel = item.name
         var parts: [String] = []

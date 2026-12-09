@@ -15,7 +15,34 @@ private func scratch() -> UserDefaults {
 @MainActor @Test func startsOnZen() {
     let presets = store()
     #expect(presets.look == .zen)
-    #expect(presets.presets.map(\.name) == ["Zen", "Cinema", "Compact"])
+    #expect(presets.presets.map(\.name) == ["Zen", "Cinema", "Compact", "Netflix Style", "Apple TV Style", "Max Style", "Paramount+ Style"])
+}
+
+@MainActor @Test func aServiceStyleCopiesAndEditsLikeAnyPreset() {
+    let defaults = scratch()
+    let presets = store(defaults)
+    presets.apply(Preset.netflixStyle.id)
+    #expect(presets.look.navigation == .sideMenu)
+    presets.edit { $0.navigation = .tabBar }
+    #expect(presets.look.navigation == .tabBar)
+    #expect(presets.active == .netflixStyle, "built-ins are read-only")
+    let copy = presets.saveAsNew(named: "My Netflix")
+    #expect(presets.look.hero == .billboard)
+    #expect(presets.look.navigation == .tabBar)
+    #expect(store(defaults).preset(copy)?.cards.numbersRanked == true)
+}
+
+@MainActor @Test func aStoreSavedByVersion2Opens() {
+    let defaults = scratch()
+    let saved = #"{"v":2,"id":"p1","name":"Mine","posterSize":"small","showsTitles":false}"#
+    let edits = saved.replacingOccurrences(of: "small", with: "large")
+    defaults.set(Data(#"{"v":2,"active":"p1","custom":[\#(saved)],"edits":\#(edits)}"#.utf8), forKey: "look")
+    let presets = store(defaults)
+    #expect(presets.activeID == "p1")
+    #expect(presets.active.captions == .hidden)
+    #expect(presets.look.posterSize == .large, "unsaved edits survive the upgrade")
+    #expect(presets.look.captions == .hidden)
+    #expect(presets.look.navigation == .tabBar)
 }
 
 @MainActor @Test func applyingABuiltInShowsItAsIs() {

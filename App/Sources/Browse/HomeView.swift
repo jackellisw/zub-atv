@@ -18,7 +18,7 @@ struct HomeView: View {
         let rows = home.rows(in: look.home).filter { $0 == .hero || !(home.items[$0] ?? []).isEmpty }
         ScrollViewReader { scroller in
             ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 44) {
+                LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
                     ForEach(rows) { row in
                         if row == .hero {
                             // Leading Home, the banner reaches up under the tab bar, and taking focus
@@ -35,6 +35,7 @@ struct HomeView: View {
                 .padding(.bottom, 60)
             }
             .scrollClipDisabled()
+            .backReachesSideMenu()
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
         }
         .background {
@@ -80,35 +81,22 @@ struct HomeView: View {
 private struct HomeRowView: View {
     let row: HomeRow
     let items: [MediaItem]
-    @Environment(\.theme) private var theme
-    @Environment(\.look) private var look
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(row.title)
-                .font(.system(size: 32, weight: .semibold))
-                .foregroundStyle(theme.secondaryText)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 44) {
-                    switch row {
-                    case .recentlyAdded:
-                        ForEach(RecentlyAdded.group(items, limit: 20)) { card in
-                            PosterCard(item: card.item, width: look.posterSize.homePosterWidth, newEpisodes: card.newEpisodes)
-                        }
-                    case .continueWatching, .nextUp:
-                        ForEach(items) { LandscapeCard(item: $0, width: look.posterSize.homeLandscapeWidth) }
-                    case .library:
-                        ForEach(items) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
-                    case .hero:
-                        // HeroBanner draws the banner; it has no cards.
-                        EmptyView()
-                    }
+        CardRow(title: row.title, id: "home.\(row.title)") {
+            switch row {
+            case .recentlyAdded:
+                ForEach(RecentlyAdded.group(items, limit: 20)) { card in
+                    ItemCard(item: card.item, newEpisodes: card.newEpisodes)
                 }
-                .padding(.vertical, 28)
+            case .continueWatching, .nextUp:
+                ForEach(items) { ResumeCard(item: $0) }
+            case .library:
+                ForEach(items) { ItemCard(item: $0) }
+            case .hero:
+                // HeroBanner draws the banner; it has no cards.
+                EmptyView()
             }
-            .scrollClipDisabled()
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home.\(row.title)")
     }
 }

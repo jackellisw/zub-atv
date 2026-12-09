@@ -12,6 +12,7 @@ struct LibraryView: View {
     let library: Library
 
     @Environment(Session.self) private var session
+    @Environment(\.theme) private var theme
     @Environment(\.look) private var look
     @State private var recent: [MediaItem] = []
     @State private var resuming: [MediaItem] = []
@@ -29,9 +30,12 @@ struct LibraryView: View {
         let filled = Set([LibrarySection.recentlyAdded, .continueWatching].filter { !items($0).isEmpty })
         let shown = LibrarySection.shown(page, filled: filled, titles: discover.pages.mapValues(\.titles))
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: 44) {
+            LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
                 HStack {
-                    Text(library.name).font(.title3.bold())
+                    // The side menu's pill already names the section.
+                    if look.navigation == .tabBar {
+                        Text(library.name).font(.title3.bold())
+                    }
                     Spacer()
                     AllTitlesLink(library: library)
                         .buttonStyle(CompactButtonStyle())
@@ -45,13 +49,13 @@ struct LibraryView: View {
                         let title = section.title(in: library)
                         Shelf(title: title, id: "library.\(library.name).\(title)") {
                             ForEach(RecentlyAdded.group(recent, limit: 20)) { card in
-                                PosterCard(item: card.item, width: look.posterSize.homePosterWidth, newEpisodes: card.newEpisodes)
+                                ItemCard(item: card.item, newEpisodes: card.newEpisodes)
                             }
                         } placeholder: {}
                     case .continueWatching:
                         let title = section.title(in: library)
                         Shelf(title: title, id: "library.\(library.name).\(title)") {
-                            ForEach(resuming) { LandscapeCard(item: $0, width: look.posterSize.homeLandscapeWidth) }
+                            ForEach(resuming) { ResumeCard(item: $0) }
                         } placeholder: {}
                     case .discover(let row):
                         let title = section.title(in: library)
@@ -66,6 +70,7 @@ struct LibraryView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .backReachesSideMenu()
         .task(id: Source(rows: rows, session: session.seerr.client?.session)) {
             if !rows.isEmpty { discover.load(rows, from: session.seerr) }
         }
@@ -127,7 +132,7 @@ private struct AllTitlesCardStyle: ButtonStyle {
             .font(.system(size: 34, weight: .semibold))
             .labelStyle(.titleAndIcon)
             .frame(maxWidth: .infinity, minHeight: 150)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.cornerRadius + 8, style: .continuous))
             .hoverEffect(.highlight)
             .padding(.vertical, 12)
     }

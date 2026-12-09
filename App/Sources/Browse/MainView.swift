@@ -1,9 +1,12 @@
 import SeerrKit
 import SwiftUI
 import ZenCore
+import ZenLook
 
-/// The signed-in app: a top tab bar with Home, Discover (once Seerr is signed in), one tab
-/// per library, Search, and Settings.
+/// The signed-in app: Home, Discover (once Seerr is signed in), one section per library,
+/// Search, and Settings, reached through the look's navigation. A top tab bar, or tvOS's side
+/// menu: Back from a page opens it, Select on a section opens that section, Right goes back
+/// into the page and closes it.
 struct MainView: View {
     let session: Session
 
@@ -16,38 +19,16 @@ struct MainView: View {
     }
 
     @State private var section = Section.home
+    @Environment(\.look) private var look
 
     var body: some View {
         @Bindable var playback = session.playback
-        TabView(selection: $section) {
-            Tab(value: Section.home) {
-                BrowseStack { HomeView() }
-            } label: {
-                Text("Home")
-            }
-            if session.seerr.client != nil {
-                Tab(value: Section.discover) {
-                    BrowseStack { DiscoverView() }
-                } label: {
-                    Text("Discover")
-                }
-            }
-            ForEach(session.libraries) { library in
-                Tab(value: Section.library(library.id)) {
-                    BrowseStack { LibraryView(library: library) }
-                } label: {
-                    Text(library.name)
-                }
-            }
-            Tab(value: Section.search) {
-                BrowseStack { SearchView(session: session) }
-            } label: {
-                Text("Search")
-            }
-            Tab(value: Section.settings) {
-                SettingsView()
-            } label: {
-                Text("Settings")
+        // tvOS cannot move a tab view's tabs between the bar and the side menu, so a change of
+        // navigation draws a new tab view. Each section reopens at its root; the one shown stays.
+        Group {
+            switch look.navigation {
+            case .tabBar: sections(menu: false)
+            case .sideMenu: sections(menu: true).tabViewStyle(.sidebarAdaptable)
             }
         }
         .environment(session)
@@ -63,6 +44,55 @@ struct MainView: View {
             PlaybackView(request: request, coordinator: session.playback)
         }
     }
+
+    /// The tabs. In the side menu each has an icon beside its name; the tab bar shows names alone.
+    private func sections(menu: Bool) -> some View {
+        TabView(selection: $section) {
+            Tab(value: Section.home) {
+                BrowseStack { HomeView() }
+            } label: {
+                SectionLabel(title: "Home", symbol: "house", menu: menu)
+            }
+            if session.seerr.client != nil {
+                Tab(value: Section.discover) {
+                    BrowseStack { DiscoverView() }
+                } label: {
+                    SectionLabel(title: "Discover", symbol: "sparkles", menu: menu)
+                }
+            }
+            ForEach(session.libraries) { library in
+                Tab(value: Section.library(library.id)) {
+                    BrowseStack { LibraryView(library: library) }
+                } label: {
+                    SectionLabel(title: library.name, symbol: library.kind == .movies ? "film" : "tv", menu: menu)
+                }
+            }
+            Tab(value: Section.search) {
+                BrowseStack { SearchView(session: session) }
+            } label: {
+                SectionLabel(title: "Search", symbol: "magnifyingglass", menu: menu)
+            }
+            Tab(value: Section.settings) {
+                SettingsView()
+            } label: {
+                SectionLabel(title: "Settings", symbol: "gearshape", menu: menu)
+            }
+        }
+    }
+}
+
+private struct SectionLabel: View {
+    let title: String
+    let symbol: String
+    let menu: Bool
+
+    var body: some View {
+        if menu {
+            Label(title, systemImage: symbol)
+        } else {
+            Text(title)
+        }
+    }
 }
 
 /// A tab's navigation: a library pushes its full grid, items their details page, TMDB titles
@@ -74,20 +104,25 @@ private struct BrowseStack<Root: View>: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            root
+            page(root)
                 .navigationDestination(for: Library.self) { library in
-                    LibraryGridView(library: library)
+                    page(LibraryGridView(library: library))
                 }
                 .navigationDestination(for: MediaItem.self) { item in
-                    DetailsView(item: item, store: session.store)
+                    page(DetailsView(item: item, store: session.store))
                 }
                 .navigationDestination(for: DiscoverTitle.self) { title in
-                    TitleRoute(title: title)
+                    page(TitleRoute(title: title))
                 }
                 .navigationDestination(for: Person.self) { person in
-                    PersonView(person: person)
+                    page(PersonView(person: person))
                 }
         }
-        .environment(\.showDetails, ShowDetailsAction { [$path] value in $path.wrappedValue.append(value) })
+    }
+
+    /// Each page gets the action itself: under the side menu, tvOS gives pushed pages the
+    /// tab's environment rather than this stack's, so an action set on the stack never reaches them.
+    private func page(_ content: some View) -> some View {
+        content.environment(\.showDetails, ShowDetailsAction { [$path] value in $path.wrappedValue.append(value) })
     }
 }

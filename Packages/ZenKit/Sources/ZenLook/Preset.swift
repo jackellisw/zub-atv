@@ -3,23 +3,42 @@ import ZenCore
 
 public struct PresetID: StringID { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 
-/// A named look: every built-in customisation option in one value. Saved
-/// presets decode leniently, so data written by an older or newer version
-/// still opens: a missing or unrecognised field takes its default.
+/// A named look: every built-in customisation option in one value, from how the app is
+/// navigated down to the colour of a progress bar. Saved presets decode leniently, so data
+/// written by an older or newer version still opens: a missing or unrecognised field takes
+/// its default, and every default is how the app looked before that option existed.
 public struct Preset: Identifiable, Hashable, Sendable {
     /// Written with every preset. Bump it when a field changes meaning, not when one is added.
     /// 2: Home gained the hero banner, which leads Home in presets saved before it.
-    public static let version = 2
+    /// 3: `captions` replaced `showsTitles`; looks gained navigation, hero, card, focus,
+    ///    corner, palette, row-title and spacing options.
+    public static let version = 3
 
     public var id: PresetID
     public var name: String
+
+    // Layout
+    public var navigation = Navigation.tabBar
+    public var hero = HeroStyle.banner
     public var home = HomeLayout()
     public var grids = GridStyles()
-    public var posterSize = PosterSize.medium
-    public var showsTitles = true
     public var details = DetailsStyle.backdrop
+
+    // Cards
+    public var cards = CardStyles()
+    public var posterSize = PosterSize.medium
+    public var captions = Captions.under
+    public var focus = FocusEffect.lift
+    public var corners = Corners.rounded
+
+    // Colour
+    public var palette = Palette.graphite
     public var accent = Accent.magenta
     public var background = BackgroundMode.solid
+
+    // Type and spacing
+    public var rowTitles = RowTitleStyle.quiet
+    public var spacing = Spacing.standard
 
     public init(id: PresetID, name: String) {
         self.id = id
@@ -46,9 +65,91 @@ extension Preset {
         return preset
     }()
 
-    public static let builtIns = [zen, cinema, compact]
+    /// Black, red, a side menu, a billboard with Play, small landscape cards named inside the
+    /// artwork, Top 10 numbers on ranked rows, and a border that grows round the focused card.
+    public static let netflixStyle: Preset = {
+        var preset = Preset(id: "netflix-style", name: "Netflix Style")
+        preset.navigation = .sideMenu
+        preset.hero = .billboard
+        preset.grids = GridStyles(movies: .landscape, shows: .landscape)
+        preset.cards = CardStyles(titles: .landscape, resume: .landscape, numbersRanked: true)
+        preset.posterSize = .small
+        preset.captions = .inside
+        preset.focus = .border
+        preset.corners = .square
+        preset.palette = .black
+        preset.accent = .crimson
+        preset.rowTitles = .bold
+        preset.spacing = .tight
+        return preset
+    }()
+
+    /// The tvOS TV app: top tabs, a full-bleed banner, landscape rows with a larger Up Next,
+    /// white focus, the system lift, round corners and room between everything.
+    public static let appleTVStyle: Preset = {
+        var preset = Preset(id: "appletv-style", name: "Apple TV Style")
+        preset.cards = CardStyles(titles: .landscape, resume: .wide)
+        preset.corners = .round
+        preset.palette = .black
+        preset.accent = .white
+        preset.rowTitles = .large
+        preset.spacing = .roomy
+        return preset
+    }()
+
+    /// A navy-to-purple wash, a side menu, the banner, landscape cards with an outline on focus,
+    /// and a deep blue accent.
+    public static let maxStyle: Preset = {
+        var preset = Preset(id: "max-style", name: "Max Style")
+        preset.navigation = .sideMenu
+        preset.grids = GridStyles(movies: .landscape, shows: .landscape)
+        preset.cards = CardStyles(titles: .landscape, resume: .landscape)
+        preset.focus = .outline
+        preset.palette = .midnight
+        preset.accent = .cobalt
+        preset.rowTitles = .bold
+        return preset
+    }()
+
+    /// Dark blue with a bright blue accent, top tabs, a billboard, wide cards and square corners.
+    public static let paramountStyle: Preset = {
+        var preset = Preset(id: "paramount-style", name: "Paramount+ Style")
+        preset.hero = .billboard
+        preset.grids = GridStyles(movies: .landscape, shows: .landscape)
+        preset.cards = CardStyles(titles: .wide, resume: .wide)
+        preset.posterSize = .small
+        preset.focus = .border
+        preset.corners = .square
+        preset.palette = .navy
+        preset.accent = .blue
+        preset.rowTitles = .bold
+        preset.spacing = .tight
+        return preset
+    }()
+
+    public static let builtIns = [zen, cinema, compact, netflixStyle, appleTVStyle, maxStyle, paramountStyle]
 
     public var isBuiltIn: Bool { Self.builtIns.contains { $0.id == id } }
+}
+
+// MARK: Layout
+
+/// How the app's sections (Home, Discover, each library, Search, Settings) are reached.
+public enum Navigation: String, Codable, Sendable, CaseIterable {
+    /// tvOS's tab bar across the top.
+    case tabBar
+    /// A menu down the left edge. Back from a page opens it; moving right into the page closes it.
+    case sideMenu
+}
+
+/// How Home's banner of trending titles presents them.
+public enum HeroStyle: String, Codable, Sendable, CaseIterable {
+    /// A full-bleed backdrop with the title, overview, More Info and page dots. Left and right
+    /// on More Info move between titles.
+    case banner
+    /// Taller, with a larger title, Play for titles the server has, and More Info. Left and right
+    /// move between the buttons.
+    case billboard
 }
 
 /// One row on Home, as a preset names it. Stored as a string such as `nextUp` or `library:<id>`.
@@ -151,10 +252,6 @@ public struct GridStyles: Hashable, Sendable {
     }
 }
 
-public enum PosterSize: String, Codable, Sendable, CaseIterable {
-    case small, medium, large
-}
-
 public enum DetailsStyle: String, Codable, Sendable, CaseIterable {
     /// Full-bleed backdrop behind the text.
     case backdrop
@@ -164,39 +261,156 @@ public enum DetailsStyle: String, Codable, Sendable, CaseIterable {
     case minimal
 }
 
+// MARK: Cards
+
+/// What a row of cards holds, which decides the cards it gets.
+public enum RowKind: Sendable {
+    /// Movies and shows to open: Recently Added, a library's newest, TMDB lists, More Like This.
+    case titles
+    /// Things to carry on with, which play on Select: Continue Watching and Next Up.
+    case resume
+    /// A list in rank order: Trending.
+    case ranked
+}
+
+/// The artwork a card shows and its proportions.
+public enum CardShape: String, Codable, Sendable, CaseIterable {
+    /// 2:3 poster.
+    case poster
+    /// 16:9 backdrop or still.
+    case landscape
+    /// 2:1 backdrop, larger than a landscape card.
+    case wide
+}
+
+/// The card shape for each kind of row.
+public struct CardStyles: Hashable, Sendable {
+    public var titles: CardShape
+    public var resume: CardShape
+    /// Ranked rows show their first ten as posters beside large numbers, instead of as title cards.
+    public var numbersRanked: Bool
+
+    public init(titles: CardShape = .poster, resume: CardShape = .landscape, numbersRanked: Bool = false) {
+        self.titles = titles
+        self.resume = resume
+        self.numbersRanked = numbersRanked
+    }
+
+    public func shape(for kind: RowKind) -> CardShape {
+        switch kind {
+        case .titles: titles
+        case .resume: resume
+        case .ranked: numbersRanked ? .poster : titles
+        }
+    }
+}
+
+/// How wide cards are. The name is older than the other card shapes; it sizes them all.
+public enum PosterSize: String, Codable, Sendable, CaseIterable {
+    case small, medium, large
+}
+
+/// Where a card names its title.
+public enum Captions: String, Codable, Sendable, CaseIterable {
+    /// Under the artwork.
+    case under
+    /// Over the foot of the artwork, on a dark fade.
+    case inside
+    /// Not at all. Continue Watching and Next Up still caption their cards, under the artwork.
+    case hidden
+}
+
+/// What happens to a card when it takes focus.
+public enum FocusEffect: String, Codable, Sendable, CaseIterable {
+    /// tvOS's own: the artwork lifts, casts a shadow and tilts with the remote.
+    case lift
+    /// The card grows and a bright border appears round the artwork.
+    case border
+    /// A ring appears round the artwork, a little away from it; the card keeps its size.
+    case outline
+}
+
+public enum Corners: String, Codable, Sendable, CaseIterable {
+    case square, rounded, round
+}
+
+// MARK: Colour
+
+/// The colours behind and on every screen: background, surfaces and text. The accent is separate.
+public enum Palette: String, Codable, Sendable, CaseIterable {
+    /// Near-black with a cool tint.
+    case graphite
+    /// Pure black.
+    case black
+    /// Navy into purple, corner to corner.
+    case midnight
+    /// Dark blue.
+    case navy
+}
+
 public enum Accent: String, Codable, Sendable, CaseIterable {
-    case magenta, blue, teal, green, amber, orange, red, white
+    case magenta, blue, cobalt, teal, green, amber, orange, red, crimson, white
 }
 
 public enum BackgroundMode: String, Codable, Sendable, CaseIterable {
+    /// The palette's background.
     case solid
+    /// A wash of the accent over the palette's background.
     case accentGradient
     /// Home shows the focused item's backdrop, blurred. Other screens stay solid.
     case focusedBackdrop
+}
+
+// MARK: Type and spacing
+
+/// How the titles over rows of cards read.
+public enum RowTitleStyle: String, Codable, Sendable, CaseIterable {
+    /// Semibold, in the secondary text colour.
+    case quiet
+    /// Bold, in the primary text colour.
+    case bold
+    /// Larger and semibold, in the primary text colour.
+    case large
+}
+
+/// Room between cards and between rows.
+public enum Spacing: String, Codable, Sendable, CaseIterable {
+    case tight, standard, roomy
 }
 
 // MARK: Coding
 
 extension Preset: Codable {
     private enum CodingKeys: String, CodingKey {
-        case version = "v", id, name, home, grids, posterSize, showsTitles, details, accent, background
+        case version = "v", id, name, navigation, hero, home, grids, details
+        case cards, posterSize, captions, focus, corners, palette, accent, background, rowTitles, spacing
+        /// Version 2 and earlier: true for `captions` under, false for hidden.
+        case showsTitles
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(PresetID.self, forKey: .id)
         name = c.lenient(.name) ?? "Untitled"
+        navigation = c.lenient(.navigation) ?? .tabBar
+        hero = c.lenient(.hero) ?? .banner
         home = c.lenient(.home) ?? HomeLayout()
         // Rows a preset has not placed follow the placed ones, which would put the banner last.
         if (c.lenient(.version) ?? 1) < 2, !home.order.isEmpty, !home.order.contains(.hero) {
             home.order.insert(.hero, at: 0)
         }
         grids = c.lenient(.grids) ?? GridStyles()
-        posterSize = c.lenient(.posterSize) ?? .medium
-        showsTitles = c.lenient(.showsTitles) ?? true
         details = c.lenient(.details) ?? .backdrop
+        cards = c.lenient(.cards) ?? CardStyles()
+        posterSize = c.lenient(.posterSize) ?? .medium
+        captions = c.lenient(.captions) ?? (c.lenient(.showsTitles) == false ? .hidden : .under)
+        focus = c.lenient(.focus) ?? .lift
+        corners = c.lenient(.corners) ?? .rounded
+        palette = c.lenient(.palette) ?? .graphite
         accent = c.lenient(.accent) ?? .magenta
         background = c.lenient(.background) ?? .solid
+        rowTitles = c.lenient(.rowTitles) ?? .quiet
+        spacing = c.lenient(.spacing) ?? .standard
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -204,13 +418,21 @@ extension Preset: Codable {
         try c.encode(Self.version, forKey: .version)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
+        try c.encode(navigation, forKey: .navigation)
+        try c.encode(hero, forKey: .hero)
         try c.encode(home, forKey: .home)
         try c.encode(grids, forKey: .grids)
-        try c.encode(posterSize, forKey: .posterSize)
-        try c.encode(showsTitles, forKey: .showsTitles)
         try c.encode(details, forKey: .details)
+        try c.encode(cards, forKey: .cards)
+        try c.encode(posterSize, forKey: .posterSize)
+        try c.encode(captions, forKey: .captions)
+        try c.encode(focus, forKey: .focus)
+        try c.encode(corners, forKey: .corners)
+        try c.encode(palette, forKey: .palette)
         try c.encode(accent, forKey: .accent)
         try c.encode(background, forKey: .background)
+        try c.encode(rowTitles, forKey: .rowTitles)
+        try c.encode(spacing, forKey: .spacing)
     }
 }
 
@@ -249,6 +471,17 @@ extension GridStyles: Codable {
         try c.encode(movies, forKey: .movies)
         try c.encode(shows, forKey: .shows)
         try c.encode(Dictionary(uniqueKeysWithValues: libraries.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: .libraries)
+    }
+}
+
+extension CardStyles: Codable {
+    private enum CodingKeys: String, CodingKey { case titles, resume, numbersRanked }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        titles = c.lenient(.titles) ?? .poster
+        resume = c.lenient(.resume) ?? .landscape
+        numbersRanked = c.lenient(.numbersRanked) ?? false
     }
 }
 
