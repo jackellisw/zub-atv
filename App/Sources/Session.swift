@@ -16,6 +16,7 @@ final class Session {
     let store: LibraryStore
     let sync: LibrarySync
     let artwork: ArtworkCache
+    let themes: ThemeMusic
     let playback: PlaybackCoordinator
     let home: HomeModel
     let extras: DetailsExtras
@@ -52,7 +53,9 @@ final class Session {
         sync = LibrarySync(server: server, store: store)
         artwork = ArtworkCache(directory: directory, server: server)
         addonProgress = AddonProgressStore(backing: UserDefaults.standard, key: Self.addonProgressKey)
-        playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress)
+        let themes = ThemeMusic(cache: ThemeSongCache(directory: directory))
+        self.themes = themes
+        playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress, themes: themes)
         extras = DetailsExtras(server: server)
         var approve: (@Sendable (String) async throws -> Void)?
         if let jellyfin = server as? JellyfinServer {

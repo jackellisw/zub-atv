@@ -39,12 +39,14 @@ final class PlaybackCoordinator {
     private let server: any MediaServer
     private let store: LibraryStore
     private let reporter: PlaybackRouter
+    private let themes: ThemeMusic
     @ObservationIgnored private var resolving: Task<Void, Never>?
     @ObservationIgnored private var saves: Task<Void, Never>?
 
-    init(server: any MediaServer, store: LibraryStore, addonProgress: AddonProgressStore) {
+    init(server: any MediaServer, store: LibraryStore, addonProgress: AddonProgressStore, themes: ThemeMusic) {
         self.server = server
         self.store = store
+        self.themes = themes
         let (saved, save) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         reporter = PlaybackRouter(server: server, addonProgress: addonProgress) { save.yield() }
         saves = Task { [weak self] in
@@ -67,6 +69,7 @@ final class PlaybackCoordinator {
     /// Shows the wait while `resolve` finds the source, then the player, or the error in plain words.
     func play(_ title: Title, resolve: @escaping @Sendable () async throws -> (PlaybackSource, NextUp?)) {
         resolving?.cancel()
+        themes.silence()
         request = .resolving(title)
         let reporter = reporter
         resolving = Task {

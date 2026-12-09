@@ -1,0 +1,115 @@
+import AVFoundation
+import os
+import SwiftUI
+import ZenCache
+
+/// A TV show's theme song while a page for that show is on screen, the way Plex plays one.
+/// Pages `want` a show's TVDB id as they appear and `release` it as they go; the song plays
+/// once, faded in, while at least one page wants it. A short grace before it stops means going
+/// from a show to its episode or season and back never restarts or cuts it. Another show's page
+/// fades it out and its own theme in. Playback and leaving the app fade it out for good: it does
+/// not start again until every page for that show has gone.
+///
+/// The audio session is left alone: the theme plays in whatever category is current, and the
+/// video players set their own when they start, after the theme has faded.
+@MainActor
+final class ThemeMusic {
+    static let enabledKey = "themeMusic"
+    private static let volume: Float = 0.5
+    private static let fade: TimeInterval = 1
+    private static let grace = Duration.milliseconds(400)
+    private static let log = Logger(subsystem: "io.github.jackellisw.zenmedia", category: "theme")
+
+    private let cache: ThemeSongCache
+    /// How many pages on screen want each show's theme.
+    private var wants: [String: Int] = [:]
+    /// The show whose theme has the stage: loading, playing, finished or silenced.
+    private var current: String?
+    private var player: AVAudioPlayer?
+    private var loading: Task<Void, Never>?
+
+    init(cache: ThemeSongCache) {
+        self.cache = cache
+    }
+
+    static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+
+    func want(_ id: String) {
+        wants[id, default: 0] += 1
+        guard current != id, Self.isEnabled else { return }
+        fadeOut()
+        current = id
+        loading = Task { [cache] in
+            guard let file = await cache.file(tvdbID: id), !Task.isCancelled, current == id else { return }
+            start(file, id)
+        }
+    }
+
+    func release(_ id: String) {
+        guard let count = wants[id] else { return }
+        wants[id] = count > 1 ? count - 1 : nil
+        guard count == 1 else { return }
+        Task {
+            try? await Task.sleep(for: Self.grace)
+            guard wants[id] == nil, current == id else { return }
+            fadeOut()
+            current = nil
+        }
+    }
+
+    /// Playback is starting, the app is leaving the screen, or the setting went off.
+    func silence() {
+        fadeOut()
+    }
+
+    private func start(_ file: URL, _ id: String) {
+        guard let player = try? AVAudioPlayer(contentsOf: file) else { return }
+        player.volume = 0
+        player.play()
+        player.setVolume(Self.volume, fadeDuration: Self.fade)
+        self.player = player
+        Self.log.notice("theme \(id, privacy: .public) started: isPlaying \(player.isPlaying), duration \(player.duration, format: .fixed(precision: 1)) s")
+    }
+
+    private func fadeOut() {
+        loading?.cancel()
+        loading = nil
+        guard let player else { return }
+        self.player = nil
+        Self.log.notice("theme \(self.current ?? "?", privacy: .public) fading out: isPlaying \(player.isPlaying), currentTime \(player.currentTime, format: .fixed(precision: 1)) s")
+        player.setVolume(0, fadeDuration: Self.fade)
+        Task {
+            try? await Task.sleep(for: .seconds(Self.fade))
+            player.stop()
+        }
+    }
+}
+
+extension View {
+    /// Plays the show's theme, by its TVDB id, while this page is on screen. Nil plays nothing.
+    func themeSong(_ tvdbID: String?) -> some View {
+        modifier(ThemeSongModifier(id: tvdbID))
+    }
+}
+
+private struct ThemeSongModifier: ViewModifier {
+    let id: String?
+    @Environment(Session.self) private var session
+    @State private var visible = false
+    /// The id this page holds a want on.
+    @State private var held: String?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { visible = true; hold(id) }
+            .onDisappear { visible = false; hold(nil) }
+            .onChange(of: id) { hold(visible ? id : nil) }
+    }
+
+    private func hold(_ id: String?) {
+        guard id != held else { return }
+        if let held { session.themes.release(held) }
+        held = id
+        if let id { session.themes.want(id) }
+    }
+}
