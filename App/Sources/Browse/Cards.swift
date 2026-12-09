@@ -38,7 +38,11 @@ struct ArtworkView: View {
         }
         .task(id: ref) {
             guard let ref else { return }
-            if session.artwork.cachedImage(ref, width: pixelWidth) != nil { return shown() }
+            if let hit = session.artwork.cachedImage(ref, width: pixelWidth) {
+                // Another view may have loaded it after this body drew the placeholder.
+                if loaded?.ref != ref { loaded = Loaded(ref: ref, image: hit) }
+                return shown()
+            }
             guard let image = try? await session.artwork.image(ref, width: pixelWidth) else { return }
             loaded = Loaded(ref: ref, image: image)
             shown()
