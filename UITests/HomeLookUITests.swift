@@ -47,14 +47,17 @@ final class HomeLookUITests: XCTestCase {
                 remote.press(.right)
                 settle(1)
             }
+            // Home's rows are all built at once, so the row is there before focus goes near it.
             let recent = homeRow("Recently Added", in: app)
             _ = waitUntil(recent.buttons.count >= 3, timeout: 10)
+            let first = recent.buttons.allElementsBoundByIndex.min { $0.frame.minX < $1.frame.minX }
+            focus(recent.buttons[try XCTUnwrap(first?.label)], in: app)
             settle(1.5)
             snapshot("home-look-\(name)-rows")
             let posters = recent.buttons.allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }
             XCTAssertGreaterThanOrEqual(posters.count, 3, "\(name): Recently Added should hold at least three cards")
             XCTAssert(posters.allSatisfy { $0.height > $0.width }, "\(name): Recently Added should be posters, not \(posters)")
-            // The second and third cards: the first may have focus and be lifted.
+            // The second and third cards: the first has focus and may have grown.
             gaps[name] = posters[2].minX - posters[1].maxX
             expectSharp(name)
         }
