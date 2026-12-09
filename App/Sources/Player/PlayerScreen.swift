@@ -150,13 +150,22 @@ final class PlayerViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let unhandled = presses.filter { input(for: $0.type) == nil }
+        let unhandled = released(presses)
         if !unhandled.isEmpty { super.pressesEnded(unhandled, with: event) }
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let unhandled = presses.filter { input(for: $0.type) == nil }
+        let unhandled = released(presses)
         if !unhandled.isEmpty { super.pressesCancelled(unhandled, with: event) }
+    }
+
+    /// Left and right act on release: a click skips, a hold commits its scrub. Returns the presses left to UIKit.
+    private func released(_ presses: Set<UIPress>) -> Set<UIPress> {
+        presses.filter { press in
+            let input = input(for: press.type)
+            if input == .left || input == .right { controller.handle(.released) }
+            return input == nil
+        }
     }
 
     /// Nil leaves the press to the focus engine. Menu is always ours: left to UIKit it

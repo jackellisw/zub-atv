@@ -24,7 +24,7 @@ extension PlayerStats {
             StatsRow(label: "Audio", value: join([audioCodec.map(Codec.name)])),
             StatsRow(label: "Network", value: join([networkSpeed.map { Self.megabits($0 * 8) }])),
             StatsRow(label: "Buffer", value: join([bufferSeconds.map { String(format: "%.1f s ahead", $0) }])),
-            StatsRow(label: "Timing", value: join([startupTime.map { "start \(Self.ms($0))" }, lastSeekTime.map { "seek \(Self.ms($0))" }])),
+            StatsRow(label: "Timing", value: join([startupTime.map { "start \(Self.ms($0))" }, lastSeekTime.map { "seek \(Self.ms($0))" }, seeks > 0 ? "\(seeks) seeks" : nil])),
         ]
     }
 

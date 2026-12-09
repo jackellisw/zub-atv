@@ -40,6 +40,8 @@ public struct PlayerStats: Hashable, Sendable {
     public var startupTime: Duration?
     /// From the last seek request to playback restarting at the target.
     public var lastSeekTime: Duration?
+    /// Seeks asked of the engine since `load`.
+    public var seeks = 0
 
     public init() {}
 }
@@ -60,7 +62,7 @@ extension PlayerStats: CustomStringConvertible {
             "net=\(networkSpeed.map { String(format: "%.1fMB/s", Double($0) / 1_000_000) } ?? "-")",
             "buffer=\(bufferSeconds.map { String(format: "%.1fs", $0) } ?? "-")",
             "color=\(color)", "range=\(range)",
-            "startup=\(ms(startupTime))", "seek=\(ms(lastSeekTime))",
+            "startup=\(ms(startupTime))", "seek=\(ms(lastSeekTime))", "seeks=\(seeks)",
         ].joined(separator: " ")
     }
 }

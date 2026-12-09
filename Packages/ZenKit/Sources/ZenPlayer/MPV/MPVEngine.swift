@@ -135,12 +135,14 @@ public final class MPVEngine: PlayerEngine {
 
     public func seek(to time: TimeInterval) {
         seekStart = .now
+        stats.seeks += 1
         currentTime = max(0, time)
         mpv?.command(["seek", String(time), "absolute"])
     }
 
     public func seek(by offset: TimeInterval) {
         seekStart = .now
+        stats.seeks += 1
         currentTime = max(0, currentTime + offset)
         mpv?.command(["seek", String(offset), "relative"])
     }
@@ -308,6 +310,7 @@ public final class MPVEngine: PlayerEngine {
         var next = props.stats
         next.startupTime = stats.startupTime
         next.lastSeekTime = stats.lastSeekTime
+        next.seeks = stats.seeks
         stats = next
         bufferedRange = props.bufferedRange(at: currentTime)
     }

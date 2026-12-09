@@ -30,6 +30,9 @@ public final class PlayerController {
     @ObservationIgnored private var schedule = ProgressSchedule()
     @ObservationIgnored private var nextLookup: Task<Void, Never>?
     @ObservationIgnored private var previewLookup: Task<Void, Never>?
+    @ObservationIgnored private var previewTarget: TimeInterval?
+    /// Moves a held scrub on while left or right is down.
+    @ObservationIgnored private var holdTicker: Task<Void, Never>?
     @ObservationIgnored private var lastInput = ContinuousClock.now
     @ObservationIgnored private var started = false
     @ObservationIgnored private let reports: AsyncStream<Report>.Continuation
@@ -115,16 +118,26 @@ public final class PlayerController {
         guard end == nil else { return }
         lastInput = now
         let context = PlayerControls.Context(
-            position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil
+            position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil, now: now
         )
         for command in controls.handle(input, context) {
             apply(command, at: now)
         }
         if case .scrubbing(let scrub) = controls.mode {
-            showPreview(at: scrub.target)
+            if scrub.target != previewTarget { showPreview(at: scrub.target) }
         } else {
             previewLookup?.cancel()
+            previewTarget = nil
             preview = nil
+        }
+        if controls.hold != nil, holdTicker == nil {
+            holdTicker = Task {
+                while controls.hold != nil, end == nil, !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(30))
+                    handle(.holdTick)
+                }
+                holdTicker = nil
+            }
         }
     }
 
@@ -223,6 +236,7 @@ public final class PlayerController {
         schedule = ProgressSchedule()
         thumbnails = next.trickplay.map(makeThumbnails)
         previewLookup?.cancel()
+        previewTarget = nil
         preview = nil
         engine.load(next)
         guard let selection = preferences.preferences.pick(for: next) else { return }
@@ -277,6 +291,7 @@ public final class PlayerController {
     private func showPreview(at time: TimeInterval) {
         guard let thumbnails else { return }
         previewLookup?.cancel()
+        previewTarget = time
         previewLookup = Task {
             let image = await thumbnails.thumbnail(at: time)
             guard !Task.isCancelled else { return }
