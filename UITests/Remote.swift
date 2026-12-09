@@ -13,7 +13,7 @@ extension XCTestCase {
     /// Presses arrows toward `element` until it has focus: up or down first, then
     /// sideways, and sideways at once when an up or down press went nowhere.
     func focus(_ element: XCUIElement, in app: XCUIApplication, maxPresses: Int = 40, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssert(element.waitForExistence(timeout: 15), "\(element) never appeared", file: file, line: line)
+        XCTAssert(element.appears(within: 15), "\(element) never appeared", file: file, line: line)
         var stuck: CGRect?
         for _ in 0..<maxPresses {
             if element.hasFocus { return }
@@ -43,7 +43,7 @@ extension XCTestCase {
     /// Types into a text field through the tvOS keyboard, then returns to the form.
     func type(_ text: String, into field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         select(field, in: app, file: file, line: line)
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard", file: file, line: line)
+        XCTAssert(app.keyboards.firstMatch.appears(within: 5), "no keyboard", file: file, line: line)
         app.typeText(text)
         remote.press(.menu)
     }
@@ -52,7 +52,7 @@ extension XCTestCase {
     /// the tab once focus rests on it (`content` appears), then moves back down into it.
     func openTab(_ name: String, showing content: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         focus(app.tabBars.buttons[name], in: app, file: file, line: line)
-        XCTAssert(content.waitForExistence(timeout: 5), "tab \(name) did not open", file: file, line: line)
+        XCTAssert(content.appears(within: 5), "tab \(name) did not open", file: file, line: line)
         remote.press(.down)
     }
 
@@ -68,7 +68,7 @@ extension XCTestCase {
             remote.press(.down)
         } else {
             select(all, in: app, file: file, line: line)
-            XCTAssert(grid.waitForExistence(timeout: 10), "All did not open the \(name) grid", file: file, line: line)
+            XCTAssert(grid.appears(within: 10), "All did not open the \(name) grid", file: file, line: line)
         }
         return grid
     }
@@ -92,15 +92,25 @@ extension XCTestCase {
     /// with the password instead. `atSetup` runs once the address is typed.
     func signInWithPassword(to server: TestServer, in app: XCUIApplication, atSetup: () -> Void = {}) {
         let address = app.textFields["setup.address"]
-        XCTAssert(address.waitForExistence(timeout: 10), "setup did not show")
+        XCTAssert(address.appears(within: 10), "setup did not show")
         type(server.url, into: address, in: app)
         atSetup()
         select(app.buttons["setup.connect"], in: app)
-        XCTAssert(app.staticTexts["quickConnect.code"].waitForExistence(timeout: 15), "Quick Connect did not start")
+        XCTAssert(app.staticTexts["quickConnect.code"].appears(within: 15), "Quick Connect did not start")
         select(app.buttons["setup.usePassword"], in: app)
         type(server.user, into: app.textFields["signIn.username"], in: app)
         type(server.password, into: app.secureTextFields["signIn.password"], in: app)
         select(app.buttons["signIn.submit"], in: app)
+    }
+
+    /// Launches the app signed in to `server` (`-ZenAccount`), past setup: for the tests that
+    /// are not about signing in.
+    func launchSignedIn(_ app: XCUIApplication, to server: TestServer, file: StaticString = #filePath, line: UInt = #line) {
+        guard let account = server.account else {
+            return XCTFail("the server's .env has no JELLYFIN_SERVER_ID; run scripts/test-server/up.sh", file: file, line: line)
+        }
+        app.launchArguments += ["-ZenAccount", account]
+        app.launch()
     }
 
     /// The player is up and playing `title`: Select shows its transport bar.
@@ -111,7 +121,7 @@ extension XCTestCase {
             if transport.exists { break }
             remote.press(.select)
         }
-        XCTAssert(transport.waitForExistence(timeout: 5), "the player never showed its transport bar", file: file, line: line)
+        XCTAssert(transport.appears(within: 5), "the player never showed its transport bar", file: file, line: line)
         if let title {
             let shown = app.descendants(matching: .any)["player.title"].label
             XCTAssert(shown.contains(title), "expected the player on \(title), got \(shown)", file: file, line: line)
@@ -145,6 +155,20 @@ extension XCTestCase {
     }
 }
 
+extension XCUIElement {
+    /// Waits up to `timeout` for the element to exist. Use it instead of `waitForExistence`, which
+    /// checks about once a second, so even an element already on screen costs a second.
+    @MainActor
+    func appears(within timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !exists {
+            guard Date() < deadline else { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return true
+    }
+}
+
 /// A local Jellyfin or Emby from scripts/test-server. The run scripts pass its .env files
 /// as TEST_RUNNER_ variables, which reach the test process without that prefix.
 struct TestServer: Sendable {
@@ -155,8 +179,11 @@ struct TestServer: Sendable {
     let password: String
     let userID: String?
     let token: String?
+    var serverID: String?
+    var serverName: String?
 
-    /// The main test server (scripts/test-server/up.sh).
+    /// The main test server (scripts/test-server/up.sh), signed in as this run's user: zen, or
+    /// zen-wN on the Nth of scripts/ui-test.sh's parallel workers.
     static var main: TestServer? { load(.jellyfin, prefix: "JELLYFIN_") }
     /// The 425-movie server (scripts/test-server/bulk-up.sh).
     static var bulk: TestServer? { load(.jellyfin, prefix: "BULK_JELLYFIN_") }
@@ -166,7 +193,20 @@ struct TestServer: Sendable {
     private static func load(_ kind: Kind, prefix: String) -> TestServer? {
         let env = ProcessInfo.processInfo.environment
         guard let url = env[prefix + "URL"], let user = env[prefix + "USER"], let password = env[prefix + "PASSWORD"] else { return nil }
-        return TestServer(kind: kind, url: url, user: user, password: password, userID: env[prefix + "USER_ID"], token: env[prefix + "TOKEN"])
+        return TestServer(
+            kind: kind, url: url, user: user, password: password, userID: env[prefix + "USER_ID"], token: env[prefix + "TOKEN"],
+            serverID: env[prefix + "SERVER_ID"], serverName: env[prefix + "SERVER_NAME"]
+        )
+    }
+
+    /// The app's stored `Account` for this user, as JSON for `-ZenAccount`.
+    var account: String? {
+        guard let serverID, let userID, let token else { return nil }
+        let account: [String: String] = [
+            "kind": kind == .jellyfin ? "jellyfin" : "emby", "server": serverID, "serverName": serverName ?? "",
+            "baseURL": url, "user": userID, "userName": user, "token": token,
+        ]
+        return String(decoding: try! JSONSerialization.data(withJSONObject: account), as: UTF8.self)
     }
 
     /// Approves a Quick Connect code as the signed-in admin, as the Jellyfin web app would.

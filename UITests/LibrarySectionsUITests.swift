@@ -15,13 +15,12 @@ final class LibrarySectionsUITests: XCTestCase {
     func testMoviesAndShowsPages() async throws {
         let server = try XCTUnwrap(TestServer.main, "run through scripts/ui-test.sh, which passes scripts/test-server/.env")
         _ = try await SeerrTestServer.ready()
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         homeRow("Recently Added", in: app)
 
         // Signed out of Seerr: the library's own rows and All, no TMDB rows.
         openTab("Movies", showing: app.buttons["library.Movies.all"], in: app)
-        XCTAssert(row("Movies", "Recently Added").waitForExistence(timeout: 10), "no Recently Added on the Movies page")
+        XCTAssert(row("Movies", "Recently Added").appears(within: 10), "no Recently Added on the Movies page")
         XCTAssert(app.buttons["library.Movies.allRow"].exists, "no All Movies row")
         XCTAssertFalse(row("Movies", "Trending").exists, "TMDB rows need Seerr")
 
@@ -29,9 +28,9 @@ final class LibrarySectionsUITests: XCTestCase {
 
         // Movies: Recently Added, then TMDB's rows for movies, ending with All Movies.
         openTab("Movies", showing: row("Movies", "Recently Added"), in: app)
-        XCTAssert(row("Movies", "Trending").waitForExistence(timeout: 20), "Trending never loaded on the Movies page")
+        XCTAssert(row("Movies", "Trending").appears(within: 20), "Trending never loaded on the Movies page")
         XCTAssertLessThan(row("Movies", "Recently Added").frame.minY, row("Movies", "Trending").frame.minY)
-        XCTAssert(row("Movies", "Trending").buttons.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(row("Movies", "Trending").buttons.firstMatch.appears(within: 10))
         settle()
         snapshot("sections-movies")
 
@@ -55,14 +54,14 @@ final class LibrarySectionsUITests: XCTestCase {
 
         // Shows: the same rows for TV.
         openTab("Shows", showing: app.buttons["library.Shows.all"], in: app)
-        XCTAssert(row("Shows", "Trending").waitForExistence(timeout: 20), "Trending never loaded on the Shows page")
-        XCTAssert(row("Shows", "Trending").buttons.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(row("Shows", "Trending").appears(within: 20), "Trending never loaded on the Shows page")
+        XCTAssert(row("Shows", "Trending").buttons.firstMatch.appears(within: 10))
         settle()
         snapshot("sections-shows")
 
         // All Movies, top right, opens the full grid.
         let grid = openGrid("Movies", in: app)
-        XCTAssert(grid.cells["Test Pattern"].waitForExistence(timeout: 10), "the grid should list Test Pattern")
+        XCTAssert(grid.cells["Test Pattern"].appears(within: 10), "the grid should list Test Pattern")
     }
 
     func testRailJumpsTheGridByLetter() async throws {
@@ -70,9 +69,8 @@ final class LibrarySectionsUITests: XCTestCase {
             throw XCTSkip("no 425-movie server; run scripts/test-server/bulk-up.sh")
         }
         let firsts = try await Self.firstTitleByLetter(on: server)
-        app.launch()
-        signInWithPassword(to: server, in: app)
-        XCTAssert(app.tabBars.buttons["Movies"].waitForExistence(timeout: 30))
+        launchSignedIn(app, to: server)
+        XCTAssert(app.tabBars.buttons["Movies"].appears(within: 30))
         let grid = openGrid("Movies", in: app)
         XCTAssert(waitUntil(app.staticTexts["grid.count"].label == "425", timeout: 120), "sync never reached 425 movies")
 
@@ -134,8 +132,8 @@ final class LibrarySectionsUITests: XCTestCase {
     private func signInToSeerr() {
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)
         select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].waitForExistence(timeout: 30), "Seerr never signed in")
-        XCTAssert(app.buttons["seerr.region"].waitForExistence(timeout: 5), "no streaming region in Settings → Requests")
+        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr never signed in")
+        XCTAssert(app.buttons["seerr.region"].appears(within: 5), "no streaming region in Settings → Requests")
         XCTAssert(app.buttons["seerr.region"].label.contains("United Kingdom"), "the region should start as the UK, reads \(app.buttons["seerr.region"].label)")
         let settings = app.tabBars.buttons["Settings"]
         for _ in 0..<3 where !settings.hasFocus {
@@ -158,7 +156,10 @@ final class LibrarySectionsUITests: XCTestCase {
             return parts.count == 2 ? (parts[0], parts[1]) : nil
         }, uniquingKeysWith: { $1 })
         guard let url = env["JELLYFIN_URL"], let user = env["JELLYFIN_USER"], let password = env["JELLYFIN_PASSWORD"] else { return nil }
-        return TestServer(kind: .jellyfin, url: url, user: user, password: password, userID: nil, token: nil)
+        return TestServer(
+            kind: .jellyfin, url: url, user: user, password: password, userID: env["JELLYFIN_USER_ID"], token: env["JELLYFIN_TOKEN"],
+            serverID: env["JELLYFIN_SERVER_ID"], serverName: env["JELLYFIN_SERVER_NAME"]
+        )
     }
 
     /// Each first letter's first movie by sort name, as the server sorts them.

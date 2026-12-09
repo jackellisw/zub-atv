@@ -24,11 +24,21 @@ final class AppModel {
     func start() {
         guard case .launching = phase else { return }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-reset") {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-reset") {
             accounts.clear()
             presets.reset()
             Keychain.deleteAll()
             for key in [Session.addonProgressKey, SeerrAccount.addressKey] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        // -ZenAccount <Account JSON>: starts signed in, as if that sign-in had just finished. UI tests
+        // pass the test server's user and token, so only the sign-in tests go through setup.
+        if let index = arguments.firstIndex(of: "-ZenAccount"), arguments.indices.contains(index + 1) {
+            do {
+                try accounts.save(JSONDecoder().decode(Account.self, from: Data(arguments[index + 1].utf8)))
+            } catch {
+                Logger.app.error("-ZenAccount: \(error)")
+            }
         }
         #endif
         if let account = accounts.load() { open(account) } else { phase = .setup(makeSetup()) }

@@ -23,14 +23,14 @@ final class PlayerUITests: XCTestCase {
 
         // The fake intro runs from 5 to 20 s; select on its card skips to 20 s.
         let skip = element("player.card.skip")
-        XCTAssert(skip.waitForExistence(timeout: 40), "Skip Intro never showed")
+        XCTAssert(skip.appears(within: 40), "Skip Intro never showed")
         shot("skip-intro")
         remote.press(.select)
         XCTAssert(waitUntil(!skip.exists, timeout: 5), "Skip Intro stayed after select")
 
         // Select shows the transport bar.
         remote.press(.select)
-        XCTAssert(element("player.transport").waitForExistence(timeout: 5), "no transport bar")
+        XCTAssert(element("player.transport").appears(within: 5), "no transport bar")
         settle()
         shot("transport-bar")
 
@@ -38,7 +38,7 @@ final class PlayerUITests: XCTestCase {
         remote.press(.playPause)
         for _ in 0..<3 { remote.press(.right) }
         let preview = element("player.preview")
-        XCTAssert(preview.waitForExistence(timeout: 5), "no scrub preview")
+        XCTAssert(preview.appears(within: 5), "no scrub preview")
         XCTAssert(waitUntil(preview.label == "Preview", timeout: 10), "the trickplay thumbnail never loaded")
         settle()
         shot("scrub-trickplay")
@@ -55,7 +55,7 @@ final class PlayerUITests: XCTestCase {
         let stats = element("player.button.stats")
         focus(stats)
         remote.press(.select)
-        XCTAssert(element("player.stats").waitForExistence(timeout: 5), "Stats did not show the overlay")
+        XCTAssert(element("player.stats").appears(within: 5), "Stats did not show the overlay")
         XCTAssert(stats.hasFocus && stats.isSelected, "Stats should keep focus and show as on")
         hold(2.5)
         shot("stats")
@@ -105,9 +105,9 @@ final class PlayerUITests: XCTestCase {
         remote.press(.down)
         XCTAssert(waitUntil(subtitles.hasFocus, timeout: 5), "down did not focus Subtitles; focused: \(focusedDescription)")
         remote.press(.select)
-        XCTAssert(menu.waitForExistence(timeout: 5), "Subtitles did not open its menu")
+        XCTAssert(menu.appears(within: 5), "Subtitles did not open its menu")
         let shown = app.buttons.matching(shownSubtitle).firstMatch
-        XCTAssert(shown.waitForExistence(timeout: 15), "no subtitle showed")
+        XCTAssert(shown.appears(within: 15), "no subtitle showed")
         XCTAssert(waitUntil(shown.hasFocus, timeout: 3), "the menu opened without focus on the shown subtitle; focused: \(focusedDescription)")
         settle()
         shot("subtitles-menu")
@@ -125,7 +125,7 @@ final class PlayerUITests: XCTestCase {
 
         // The fake outro starts 20 s before the end: Next Episode counts down from there.
         let upNext = element("player.card.upNext")
-        XCTAssert(upNext.waitForExistence(timeout: 40), "Next Episode never showed")
+        XCTAssert(upNext.appears(within: 40), "Next Episode never showed")
         hold(2)
         shot("up-next")
 
@@ -134,7 +134,7 @@ final class PlayerUITests: XCTestCase {
         hold(3)
         remote.press(.select)
         let title = element("player.title")
-        XCTAssert(title.waitForExistence(timeout: 5), "no transport bar on the next episode")
+        XCTAssert(title.appears(within: 5), "no transport bar on the next episode")
         XCTAssert(title.label.contains("Third Signal"), "expected S1E3, got \(title.label)")
         remote.press(.down)
         XCTAssert(waitUntil(subtitles.hasFocus, timeout: 5), "down did not focus Subtitles; focused: \(focusedDescription)")
@@ -156,14 +156,14 @@ final class PlayerUITests: XCTestCase {
         let ended = element("debug.ended")
 
         let skip = element("player.card.skip")
-        XCTAssert(skip.waitForExistence(timeout: 40), "Skip Intro never showed")
+        XCTAssert(skip.appears(within: 40), "Skip Intro never showed")
         remote.press(.menu)
         XCTAssert(waitUntil(!skip.exists, timeout: 5), "Back did not put away Skip Intro")
         expectStillPlaying(ended, "Back on Skip Intro left the player")
 
         remote.press(.playPause)
         remote.press(.right)
-        XCTAssert(element("player.scrubTime").waitForExistence(timeout: 5), "no scrub")
+        XCTAssert(element("player.scrubTime").appears(within: 5), "no scrub")
         remote.press(.menu)
         XCTAssert(waitUntil(!self.element("player.scrubTime").exists, timeout: 5), "Back did not cancel the scrub")
         expectStillPlaying(ended, "Back on a scrub left the player")
@@ -175,7 +175,7 @@ final class PlayerUITests: XCTestCase {
         focus(audio)
         remote.press(.select)
         let menu = element("player.menu.audio")
-        XCTAssert(menu.waitForExistence(timeout: 5), "Audio did not open its menu")
+        XCTAssert(menu.appears(within: 5), "Audio did not open its menu")
         XCTAssert(waitUntil(self.element("player.audio.1").hasFocus, timeout: 3),
                   "the menu opened without focus on the playing track; focused: \(focusedDescription)")
         settle()
@@ -194,7 +194,7 @@ final class PlayerUITests: XCTestCase {
 
         // Nothing left to close: Back leaves.
         remote.press(.menu)
-        XCTAssert(ended.waitForExistence(timeout: 10), "the player did not close")
+        XCTAssert(ended.appears(within: 10), "the player did not close")
     }
 
     /// Nine more subtitles and two more audio tracks than the file has, some with long titles:
@@ -212,7 +212,7 @@ final class PlayerUITests: XCTestCase {
         XCTAssert(waitUntil(self.element("player.button.subtitles").hasFocus, timeout: 5), "down did not focus Subtitles")
         remote.press(.select)
         let menu = element("player.menu.subtitles")
-        XCTAssert(menu.waitForExistence(timeout: 5), "Subtitles did not open its menu")
+        XCTAssert(menu.appears(within: 5), "Subtitles did not open its menu")
         settle()
         shot("subtitles-menu-long")
         expectRowsLineUp(in: menu, prefix: "player.subtitle.", count: 12)
@@ -225,7 +225,7 @@ final class PlayerUITests: XCTestCase {
         focus(element("player.button.audio"))
         remote.press(.select)
         let audioMenu = element("player.menu.audio")
-        XCTAssert(audioMenu.waitForExistence(timeout: 5), "Audio did not open its menu")
+        XCTAssert(audioMenu.appears(within: 5), "Audio did not open its menu")
         settle()
         shot("audio-menu-long")
         expectRowsLineUp(in: audioMenu, prefix: "player.audio.", count: 4)
@@ -254,7 +254,7 @@ final class PlayerUITests: XCTestCase {
         hold(2)
         XCTAssertFalse(ended.exists, message, file: file, line: line)
         if !element("player.transport").exists { remote.press(.select) }
-        XCTAssert(element("player.transport").waitForExistence(timeout: 5), message, file: file, line: line)
+        XCTAssert(element("player.transport").appears(within: 5), message, file: file, line: line)
     }
 
     /// The elapsed time on the bar moves on.
