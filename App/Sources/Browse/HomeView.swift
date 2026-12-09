@@ -18,7 +18,10 @@ struct HomeView: View {
         let rows = home.rows(in: look.home).filter { $0 == .hero || !(home.items[$0] ?? []).isEmpty }
         ScrollViewReader { scroller in
             ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
+                // Not lazy: a lazy stack stands in for rows it has let go with placeholders, and
+                // moves focus itself once it builds the row, which ends a held Up partway. Home
+                // has a handful of rows, and each row's cards stay lazy.
+                VStack(alignment: .leading, spacing: theme.rowSpacing) {
                     ForEach(rows) { row in
                         if row == .hero {
                             // Leading Home, the banner reaches up under the tab bar, and taking focus
