@@ -114,7 +114,7 @@ struct PosterPlaceholder: View {
         let width = look.posterSize.homePosterWidth
         VStack(alignment: .leading, spacing: 14) {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surface).frame(width: width, height: width * 1.5)
-            if look.showsTitles { Text(" ").font(.system(size: 24)).hidden() }
+            if look.captions != .hidden { Text(" ").font(.system(size: 24)).hidden() }
         }
     }
 }

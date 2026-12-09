@@ -105,7 +105,7 @@ struct TMDBPosterCard: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .hoverEffect(.highlight)
-                if look.showsTitles {
+                if look.captions != .hidden {
                     Text(title.title)
                         .font(.system(size: 24, weight: .medium))
                         .foregroundStyle(theme.secondaryText)

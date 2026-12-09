@@ -179,8 +179,8 @@ struct LookEditor: View {
                 presets.edit { $0.posterSize = $0.posterSize.next }
             }
             .focused($focus, equals: .posterSize)
-            OptionRow(title: "Titles Under Posters", value: look.showsTitles ? "On" : "Off", id: "look.option.titles") {
-                presets.edit { $0.showsTitles.toggle() }
+            OptionRow(title: "Titles", value: look.captions.title, id: "look.option.titles") {
+                presets.edit { $0.captions = $0.captions.next }
             }
             .focused($focus, equals: .titles)
             Text("Rows")
@@ -478,6 +478,16 @@ extension PosterSize {
 
 extension DetailsStyle {
     var title: String { rawValue.capitalized }
+}
+
+extension Captions {
+    var title: String {
+        switch self {
+        case .under: "Under"
+        case .inside: "Inside"
+        case .hidden: "Off"
+        }
+    }
 }
 
 extension BackgroundMode {

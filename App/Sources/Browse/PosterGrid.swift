@@ -43,7 +43,7 @@ struct GridLook: Equatable {
     init(_ look: Preset, library: Library) {
         style = look.grids.style(for: library)
         size = look.posterSize
-        showsTitles = look.showsTitles
+        showsTitles = look.captions != .hidden
         accent = look.accent
     }
 

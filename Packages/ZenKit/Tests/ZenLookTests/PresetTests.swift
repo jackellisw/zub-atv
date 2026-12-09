@@ -14,18 +14,58 @@ private func decode(_ json: String) throws -> Preset {
     #expect(preset.name == "Mine")
     #expect(preset.accent == .teal)
     #expect(preset.posterSize == .medium)
-    #expect(preset.showsTitles)
+    #expect(preset.captions == .under)
     #expect(preset.details == .backdrop)
     #expect(preset.background == .solid)
     #expect(preset.grids == GridStyles())
     #expect(preset.home == HomeLayout())
 }
 
+/// A preset as version 2 wrote it: every field it had, none of version 3's.
+private let savedByVersion2 = """
+{"v":2,"id":"p1","name":"Old","home":{"order":[],"hidden":["nextUp"]},
+ "grids":{"movies":"landscape","shows":"poster","libraries":{}},
+ "posterSize":"large","showsTitles":false,"details":"poster","accent":"amber","background":"accentGradient"}
+"""
+
+@Test func aVersion2PresetLooksAsItDidBefore() throws {
+    let preset = try decode(savedByVersion2)
+    var expected = Preset(id: "p1", name: "Old")
+    expected.home = HomeLayout(hidden: [.nextUp])
+    expected.grids = GridStyles(movies: .landscape, shows: .poster)
+    expected.posterSize = .large
+    expected.captions = .hidden
+    expected.details = .poster
+    expected.accent = .amber
+    expected.background = .accentGradient
+    #expect(preset == expected)
+    // Every option version 3 added takes the value that draws the app as version 2 did.
+    #expect(preset.navigation == .tabBar)
+    #expect(preset.hero == .banner)
+    #expect(preset.cards == CardStyles(titles: .poster, resume: .landscape, numbersRanked: false))
+    #expect(preset.focus == .lift)
+    #expect(preset.corners == .rounded)
+    #expect(preset.palette == .graphite)
+    #expect(preset.rowTitles == .quiet)
+    #expect(preset.spacing == .standard)
+}
+
+@Test func titlesUnderPostersBecomeCaptionsUnder() throws {
+    #expect(try decode(#"{"v": 2, "id": "p1", "showsTitles": true}"#).captions == .under)
+    #expect(try decode(#"{"v": 2, "id": "p1", "showsTitles": false}"#).captions == .hidden)
+    #expect(try decode(#"{"v": 2, "id": "p1"}"#).captions == .under)
+    // A version 3 preset says where captions go; a stray old flag does not override it.
+    #expect(try decode(#"{"v": 3, "id": "p1", "captions": "inside", "showsTitles": false}"#).captions == .inside)
+}
+
 @Test func presetFromANewerVersionIgnoresWhatItDoesNotKnow() throws {
     let preset = try decode("""
     {"v": 7, "id": "p1", "name": "Future", "posterSize": "huge", "details": "poster", "sparkles": true,
      "grids": {"movies": "carousel", "shows": "list", "libraries": {"lib1": "list", "lib2": "wall"}},
-     "home": {"order": ["discover", "library:lib1", "nextUp"], "hidden": ["nextUp", "trending"]}}
+     "home": {"order": ["discover", "library:lib1", "nextUp"], "hidden": ["nextUp", "trending"]},
+     "navigation": "floating", "hero": "billboard", "palette": "sepia", "focus": "glow",
+     "cards": {"titles": "square", "resume": "wide", "numbersRanked": "yes"}, "captions": "beside",
+     "corners": "round", "rowTitles": "caps", "spacing": "roomy", "accent": "gold"}
     """)
     #expect(preset.posterSize == .medium, "an unknown size falls back to the default")
     #expect(preset.details == .poster)
@@ -34,6 +74,16 @@ private func decode(_ json: String) throws -> Preset {
     #expect(preset.grids.libraries == ["lib1": .list])
     #expect(preset.home.order == [.library("lib1"), .nextUp])
     #expect(preset.home.hidden == [.nextUp])
+    #expect(preset.navigation == .tabBar)
+    #expect(preset.hero == .billboard)
+    #expect(preset.palette == .graphite)
+    #expect(preset.focus == .lift)
+    #expect(preset.cards == CardStyles(titles: .poster, resume: .wide, numbersRanked: false))
+    #expect(preset.captions == .under)
+    #expect(preset.corners == .round)
+    #expect(preset.rowTitles == .quiet)
+    #expect(preset.spacing == .roomy)
+    #expect(preset.accent == .magenta)
 }
 
 @Test func presetRoundTrips() throws {
@@ -43,19 +93,39 @@ private func decode(_ json: String) throws -> Preset {
     preset.accent = .amber
     preset.home = HomeLayout(order: [.library("lib1"), .continueWatching], hidden: [.nextUp])
     preset.grids.libraries["lib9"] = .landscape
+    preset.navigation = .sideMenu
+    preset.hero = .billboard
+    preset.cards = CardStyles(titles: .wide, resume: .poster, numbersRanked: true)
+    preset.captions = .inside
+    preset.focus = .outline
+    preset.corners = .square
+    preset.palette = .midnight
+    preset.rowTitles = .large
+    preset.spacing = .tight
     let data = try JSONEncoder().encode(preset)
     let decoded = try JSONDecoder().decode(Preset.self, from: data)
     #expect(decoded == preset)
-    #expect(String(decoding: data, as: UTF8.self).contains(#""v":2"#))
+    let json = String(decoding: data, as: UTF8.self)
+    #expect(json.contains(#""v":3"#))
+    #expect(!json.contains("showsTitles"))
 }
 
 @Test func presetWithoutAnIDDoesNotDecode() {
     #expect(throws: DecodingError.self) { try decode(#"{"name": "Nameless"}"#) }
 }
 
+@Test func everyBuiltInRoundTrips() throws {
+    for preset in Preset.builtIns {
+        #expect(try JSONDecoder().decode(Preset.self, from: JSONEncoder().encode(preset)) == preset)
+    }
+}
+
+// MARK: Built-ins
+
 @Test func builtInsMatchTheirDescriptions() {
     let movies = Library(id: "m", name: "Movies", kind: .movies)
     let shows = Library(id: "s", name: "Shows", kind: .shows)
+    #expect(Preset.zen == Preset(id: "zen", name: "Zen"), "Zen is the defaults")
     #expect(Preset.zen.grids.style(for: movies) == .poster)
     #expect(Preset.cinema.grids.style(for: movies) == .landscape)
     #expect(Preset.cinema.details == .poster)
@@ -65,6 +135,98 @@ private func decode(_ json: String) throws -> Preset {
     #expect(Preset.compact.grids.style(for: movies) == .poster)
     #expect(Preset.compact.details == .minimal)
     #expect(Preset.builtIns.allSatisfy { $0.isBuiltIn })
+}
+
+@Test func netflixStyle() {
+    let look = Preset.netflixStyle
+    #expect(look.name == "Netflix Style")
+    #expect(look.navigation == .sideMenu)
+    #expect(look.hero == .billboard)
+    #expect(look.cards == CardStyles(titles: .landscape, resume: .landscape, numbersRanked: true))
+    #expect(look.posterSize == .small)
+    #expect(look.captions == .inside)
+    #expect(look.focus == .border)
+    #expect(look.corners == .square)
+    #expect(look.palette == .black)
+    #expect(look.accent == .crimson)
+    #expect(look.background == .solid)
+    #expect(look.rowTitles == .bold)
+    #expect(look.spacing == .tight)
+    #expect(look.grids == GridStyles(movies: .landscape, shows: .landscape))
+    #expect(look.details == .backdrop)
+}
+
+@Test func appleTVStyle() {
+    let look = Preset.appleTVStyle
+    #expect(look.name == "Apple TV Style")
+    #expect(look.navigation == .tabBar)
+    #expect(look.hero == .banner)
+    #expect(look.cards == CardStyles(titles: .landscape, resume: .wide, numbersRanked: false))
+    #expect(look.posterSize == .medium)
+    #expect(look.captions == .under)
+    #expect(look.focus == .lift)
+    #expect(look.corners == .round)
+    #expect(look.palette == .black)
+    #expect(look.accent == .white)
+    #expect(look.rowTitles == .large)
+    #expect(look.spacing == .roomy)
+    #expect(look.grids == GridStyles())
+}
+
+@Test func maxStyle() {
+    let look = Preset.maxStyle
+    #expect(look.name == "Max Style")
+    #expect(look.navigation == .sideMenu)
+    #expect(look.hero == .banner)
+    #expect(look.cards == CardStyles(titles: .landscape, resume: .landscape, numbersRanked: false))
+    #expect(look.captions == .under)
+    #expect(look.focus == .outline)
+    #expect(look.corners == .rounded)
+    #expect(look.palette == .midnight)
+    #expect(look.accent == .cobalt)
+    #expect(look.rowTitles == .bold)
+    #expect(look.spacing == .standard)
+    #expect(look.grids == GridStyles(movies: .landscape, shows: .landscape))
+}
+
+@Test func paramountStyle() {
+    let look = Preset.paramountStyle
+    #expect(look.name == "Paramount+ Style")
+    #expect(look.navigation == .tabBar)
+    #expect(look.hero == .billboard)
+    #expect(look.cards == CardStyles(titles: .wide, resume: .wide, numbersRanked: false))
+    #expect(look.posterSize == .small)
+    #expect(look.captions == .under)
+    #expect(look.focus == .border)
+    #expect(look.corners == .square)
+    #expect(look.palette == .navy)
+    #expect(look.accent == .blue)
+    #expect(look.rowTitles == .bold)
+    #expect(look.spacing == .tight)
+    #expect(look.grids == GridStyles(movies: .landscape, shows: .landscape))
+}
+
+@Test func builtInsHaveTheirOwnIDsNamesAndLooks() {
+    let all = Preset.builtIns
+    #expect(Set(all.map(\.id)).count == all.count)
+    #expect(Set(all.map(\.name)).count == all.count)
+    // No built-in is another under a new name.
+    let looks = all.map { preset in
+        var look = preset
+        look.id = "same"
+        look.name = "Same"
+        return look
+    }
+    #expect(Set(looks).count == all.count)
+}
+
+@Test func rankedRowsTakeNumbersOrTheTitleShape() {
+    var cards = CardStyles(titles: .landscape, resume: .wide)
+    #expect(cards.shape(for: .ranked) == .landscape)
+    cards.numbersRanked = true
+    #expect(cards.shape(for: .ranked) == .poster, "numbered cards are posters")
+    #expect(cards.shape(for: .titles) == .landscape)
+    #expect(cards.shape(for: .resume) == .wide)
 }
 
 @Test func aLibraryChoiceOverridesItsKind() {

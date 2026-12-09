@@ -42,11 +42,13 @@ extension Accent {
         switch self {
         case .magenta: (0.753, 0.149, 0.827)
         case .blue: (0.231, 0.510, 0.965)
+        case .cobalt: (0.153, 0.275, 1)
         case .teal: (0.078, 0.722, 0.651)
         case .green: (0.133, 0.773, 0.369)
         case .amber: (0.961, 0.620, 0.043)
         case .orange: (0.976, 0.451, 0.086)
         case .red: (0.937, 0.267, 0.267)
+        case .crimson: (0.898, 0.035, 0.078)
         case .white: (1, 1, 1)
         }
     }

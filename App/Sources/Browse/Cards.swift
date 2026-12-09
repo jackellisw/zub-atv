@@ -84,7 +84,7 @@ struct PosterCard: View {
                     .overlay(alignment: .bottom) { ProgressBar(progress: item.progress).padding(12) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .hoverEffect(.highlight)
-                if look.showsTitles {
+                if look.captions != .hidden {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
                             .font(.system(size: 24, weight: .medium))
