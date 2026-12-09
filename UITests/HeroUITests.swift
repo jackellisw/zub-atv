@@ -9,7 +9,7 @@ final class HeroUITests: XCTestCase {
     private var server: TestServer!
     private var hero: XCUIElement { app.buttons["home.hero"] }
     /// The test library's movies and shows: what the banner shows with Seerr signed out.
-    private static let library: Set<String> = ["Test Pattern", "Plain MP4", "HDR Demo", "Test Show", "Other Show"]
+    private static let library: Set<String> = ["Test Pattern", "Plain MP4", "HDR Demo", "Test Show", "Other Show", "Long Saga"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false

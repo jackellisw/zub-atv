@@ -2,9 +2,9 @@ import SwiftUI
 import ZenCore
 
 /// A show's season tabs, each name on one line: a long one shrinks a little, then ends in an
-/// ellipsis. The row scrolls sideways when the tabs outgrow the screen. Moving focus onto a tab
-/// selects it, and focus coming down into the row lands on the selected tab. `menu` fills a
-/// tab's long-press menu.
+/// ellipsis. The row scrolls sideways when the tabs outgrow the screen. Focus coming into the
+/// row, from above or below, lands on the selected tab; moving it along the row selects each
+/// tab it reaches. `menu` fills a tab's long-press menu.
 struct SeasonTabs<ID: Hashable, Menu: View>: View {
     let seasons: [(id: ID, name: String)]
     @Binding var selected: ID?
@@ -29,9 +29,11 @@ struct SeasonTabs<ID: Hashable, Menu: View>: View {
             .onAppear { if let selected { scroller.scrollTo(selected, anchor: .center) } }
         }
         .focusSection()
-        .defaultFocus($focused, selected, priority: .userInitiated)
-        .onChange(of: focused) { _, season in
-            if let season { selected = season }
+        // Focus enters on whichever tab is nearest, then moves on to the selected one. (defaultFocus
+        // would say this directly, but it also takes the page's first focus away from Play.)
+        .onChange(of: focused) { old, new in
+            guard let new else { return }
+            if old == nil, let selected, new != selected { focused = selected } else { selected = new }
         }
     }
 }
@@ -69,6 +71,7 @@ private struct SeasonTabStyle: ButtonStyle {
             .padding(.vertical, 12)
             .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
             .background(Capsule().fill(isFocused ? theme.accent : isSelected ? theme.surface.opacity(1.6) : .clear))
+            .contentShape(Capsule())
             .scaleEffect(isFocused ? 1.06 : 1)
             .animation(.easeOut(duration: 0.16), value: isFocused)
         }

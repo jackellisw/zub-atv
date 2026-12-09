@@ -47,7 +47,7 @@ changed_classes() { # ref
         App/Sources/Setup/* | App/Sources/AppModel.swift | Packages/ZenKit/Sources/MediaBrowserKit/*)
           echo BrowseUITests EmbyUITests ;;
         Packages/ZenKit/Sources/EmbyKit/*) echo EmbyUITests ;;
-        App/Sources/Browse/Details* | App/Sources/Browse/Cards.swift) echo DetailsUITests LookUITests ;;
+        App/Sources/Browse/Details* | App/Sources/Browse/Cards.swift) echo DetailsUITests DetailsActionsUITests LookUITests ;;
         App/Sources/Browse/HomeView.swift | App/Sources/Browse/HeroBanner.swift) echo BrowseUITests LookUITests HeroUITests ;;
         App/Sources/Browse/LookSettings.swift | App/Sources/Shared/LookViews.swift | App/Sources/Shared/Theme.swift | \
           Packages/ZenKit/Sources/ZenLook/*) echo LookUITests DetailsUITests HeroUITests ;;

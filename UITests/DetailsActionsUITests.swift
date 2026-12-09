@@ -8,7 +8,7 @@ import XCTest
 final class DetailsActionsUITests: XCTestCase {
     private let app = XCUIApplication()
     private var server: TestServer!
-    private var seasons: XCUIElement { app.otherElements["details.seasons"] }
+    private var seasons: XCUIElement { app.descendants(matching: .any)["details.seasons"] }
     private var episodes: XCUIElement { app.otherElements["details.episodes"] }
 
     override func setUpWithError() throws {
@@ -24,18 +24,25 @@ final class DetailsActionsUITests: XCTestCase {
         homeRow("Recently Added", in: app)
 
         for preset in ["Zen", "Cinema", "Compact", "Netflix Style", "Apple TV Style", "Max Style", "Paramount+ Style"] {
-            openTab("Settings", showing: app.buttons["look.customize"], in: app)
+            go(to: "Settings", showing: app.buttons["look.customize"])
             select(app.buttons["look.preset.\(preset)"], in: app)
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
             openLongSaga()
+            XCTAssert(waitUntil(self.app.buttons["details.play"].hasFocus), "\(preset): the page did not open on Play")
 
+            // One line high: no taller than Season 1's tab, and only a little shorter where a long name shrank.
             let tabs = seasons.buttons.allElementsBoundByIndex
             XCTAssertEqual(tabs.count, 17, "\(preset): expected Specials and 16 seasons")
             let oneLine = try XCTUnwrap(tabs.first { $0.label == "Season 1" }).frame.height
             for tab in tabs {
-                XCTAssertEqual(tab.frame.height, oneLine, accuracy: 1, "\(preset): \(tab.label) is not one line high")
+                XCTAssertLessThanOrEqual(tab.frame.height, oneLine + 1, "\(preset): \(tab.label) is taller than one line")
+                XCTAssertGreaterThanOrEqual(tab.frame.height, oneLine * 0.8, "\(preset): \(tab.label) shrank too far")
                 XCTAssertLessThan(tab.frame.width, 620, "\(preset): \(tab.label) is wider than a tab may be")
             }
-            focus(seasons.buttons["Season 2: The Long Name of the Arc"], in: app)
+            // The row starts at the season Play is in (S2, after up.sh's seed), so Down lands there.
+            remote.press(.down)
+            let next = seasons.buttons["Season 2: The Long Name of the Arc"]
+            XCTAssert(waitUntil(next.hasFocus), "\(preset): Down did not land on the next episode's season")
             snapshot("seasons-\(preset.lowercased().filter(\.isLetter))")
 
             // The row scrolls to the last season, and focusing a tab shows its episodes.
@@ -91,10 +98,7 @@ final class DetailsActionsUITests: XCTestCase {
 
         let button = app.buttons["details.watched"]
         select(button, in: app)
-        let confirm = app.buttons["Mark Every Episode Watched"]
-        XCTAssert(confirm.appears(within: 5), "marking a whole show did not ask first")
-        snapshot("show-confirm")
-        select(confirm, in: app)
+        confirm("Mark Every Episode Watched")
         XCTAssert(waitUntil(button.label.contains("Mark Unwatched"), timeout: 5), "the show did not show as watched")
         focus(seasons.buttons["Season 12: An Exceptionally Long Season Title That Keeps Going and Going"], in: app)
         XCTAssert(waitUntil(self.episodes.buttons["Chapter 12"].value as? String == "Watched"), "Season 12's episode is not watched")
@@ -102,7 +106,7 @@ final class DetailsActionsUITests: XCTestCase {
         XCTAssert(showWatched, "the server did not mark the show watched")
 
         select(button, in: app)
-        select(app.buttons["Mark Every Episode Unwatched"], in: app)
+        confirm("Mark Every Episode Unwatched")
         XCTAssert(waitUntil(button.label.contains("Mark Watched"), timeout: 5), "the show did not show as unwatched")
         let firstWatched = try await server.isPlayed("Episode", named: "Chapter 1", in: "Long Saga")
         XCTAssertFalse(firstWatched, "the server still has an episode watched")
@@ -133,18 +137,61 @@ final class DetailsActionsUITests: XCTestCase {
         leavePlayer(returningTo: trailer, in: app)
     }
 
+    /// Long Saga's details, through the Shows page's full grid, by tab bar or side menu.
     private func openLongSaga() {
-        let shows = openGrid("Shows", in: app)
+        let all = app.buttons["library.Shows.all"]
+        let shows = app.collectionViews["grid.Shows"]
+        // The tab may still show the grid from the last visit.
+        go(to: "Shows") { all.exists || shows.exists }
+        if !shows.exists {
+            select(all, in: app)
+            XCTAssert(shows.appears(within: 10), "All did not open the Shows grid")
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
         select(shows.cells["Long Saga"], in: app)
         XCTAssert(waitUntil(self.app.staticTexts["details.title"].label == "Long Saga"), "Long Saga did not open")
         XCTAssert(seasons.appears(within: 10), "Long Saga has no season tabs")
     }
 
-    /// Holds Select on the focused element and picks `action` from its menu.
+    /// Opens a section through the tab bar, or through the side menu the Netflix and Max looks use.
+    private func go(to section: String, until shown: () -> Bool) {
+        let sidebar = app.collectionViews["Sidebar"]
+        guard sidebar.exists else {
+            focus(app.tabBars.buttons[section], in: app)
+            XCTAssert(waitUntil(shown(), timeout: 5), "tab \(section) did not open")
+            remote.press(.down)
+            return
+        }
+        let menuFocused = { sidebar.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists }
+        for _ in 0..<6 where !menuFocused() {
+            remote.press(.menu)
+            _ = waitUntil(menuFocused(), timeout: 2)
+        }
+        select(sidebar.cells.containing(NSPredicate(format: "label == %@", section)).firstMatch, in: app)
+        XCTAssert(waitUntil(shown(), timeout: 10), "\(section) did not open from the side menu")
+        if menuFocused() { remote.press(.right) }
+    }
+
+    private func go(to section: String, showing content: XCUIElement) {
+        go(to: section) { content.exists }
+    }
+
+    /// Picks `action` in the dialog a whole-show change asks first; tvOS focuses its first action.
+    private func confirm(_ action: String) {
+        XCTAssert(app.buttons[action].firstMatch.appears(within: 5), "marking a whole show did not ask first")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        snapshot("confirm-" + action.lowercased().replacingOccurrences(of: " ", with: "-"))
+        remote.press(.select)
+    }
+
+    /// Holds Select on the focused element and picks `action`, the menu's only item, which tvOS
+    /// focuses as the menu opens.
     private func longPressAndChoose(_ action: String) {
         remote.press(.select, forDuration: 1.5)
-        let button = app.buttons[action]
-        XCTAssert(button.appears(within: 5), "the long-press menu has no \(action)")
-        select(button, in: app)
+        let item = app.descendants(matching: .any)[action]
+        XCTAssert(item.appears(within: 5), "the long-press menu has no \(action); the screen has \(app.debugDescription)")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        snapshot("menu-" + action.lowercased().replacingOccurrences(of: " ", with: "-"))
+        remote.press(.select)
     }
 }
