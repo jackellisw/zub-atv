@@ -10,8 +10,8 @@ import ZenCache
 /// fades it out and its own theme in. Playback and leaving the app fade it out for good: it does
 /// not start again until every page for that show has gone.
 ///
-/// The audio session is left alone: the theme plays in whatever category is current, and the
-/// video players set their own when they start, after the theme has faded.
+/// The audio session is left alone, as the video players leave it, so the theme plays in the
+/// app's default category; it fades out as a player opens, so the two never play together.
 @MainActor
 final class ThemeMusic {
     static let enabledKey = "themeMusic"
