@@ -70,7 +70,7 @@ private struct SeasonTabStyle: ButtonStyle {
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
             .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
-            .background(Capsule().fill(isFocused ? theme.accent : isSelected ? theme.surface.opacity(1.6) : .clear))
+            .controlFill(isFocused ? theme.focusFill : isSelected ? .glass() : .none, in: .capsule)
             .contentShape(Capsule())
             .scaleEffect(isFocused ? 1.06 : 1)
             .animation(.easeOut(duration: 0.16), value: isFocused)

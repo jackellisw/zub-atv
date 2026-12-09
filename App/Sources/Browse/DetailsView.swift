@@ -236,6 +236,7 @@ struct DetailsView: View {
                 Button { session.playback.play(item: target) } label: {
                     Label(playTitle(target), systemImage: "play.fill")
                 }
+                .buttonStyle(CompactButtonStyle(prominent: true))
                 .accessibilityIdentifier("details.play")
                 if target.userData.isInProgress {
                     Button { session.playback.play(item: target, fromStart: true) } label: {
