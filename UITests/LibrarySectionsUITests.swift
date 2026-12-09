@@ -66,7 +66,9 @@ final class LibrarySectionsUITests: XCTestCase {
     }
 
     func testRailJumpsTheGridByLetter() async throws {
-        let server = try XCTUnwrap(Self.bulkServer, "no 425-movie server; run scripts/test-server/bulk-up.sh")
+        guard let server = Self.bulkServer else {
+            throw XCTSkip("no 425-movie server; run scripts/test-server/bulk-up.sh")
+        }
         let firsts = try await Self.firstTitleByLetter(on: server)
         app.launch()
         signInWithPassword(to: server, in: app)
