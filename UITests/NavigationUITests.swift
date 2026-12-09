@@ -193,6 +193,27 @@ final class NavigationUITests: XCTestCase {
         XCTAssert(waitUntil(card.hasFocus, timeout: 5), "Back should return to the Next Up card")
     }
 
+    /// Moving along the tab bar shows each section's page promptly, and only that page.
+    func testTabBarShowsTheFocusedSection() throws {
+        launchSignedIn(app, to: server)
+        XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
+        let pages: [(String, XCUIElement)] = [
+            ("Home", app.buttons["home.hero"]), ("Movies", app.buttons["library.Movies.all"]),
+            ("Shows", app.buttons["library.Shows.all"]), ("Search", app.descendants(matching: .any)["search.results"]),
+        ]
+        focus(app.tabBars.buttons["Home"], in: app)
+        for index in [1, 2, 3, 2, 1, 0, 1, 0] {
+            let (name, page) = pages[index]
+            remote.press(app.tabBars.buttons[name].frame.midX > focused(in: app)!.frame.midX ? .right : .left)
+            XCTAssert(waitUntil(self.app.tabBars.buttons[name].hasFocus, timeout: 2), "focus did not move to \(name); it is on \(focused(in: app)?.debugDescription ?? "nothing")")
+            XCTAssert(page.appears(within: 1), "\(name)'s page did not show within a second")
+            for (other, otherPage) in pages where other != name {
+                XCTAssert(waitUntil(!otherPage.exists, timeout: 1), "\(other)'s page still shows on \(name)")
+            }
+            snapshot("tab-\(name.lowercased())-\(index)")
+        }
+    }
+
     // MARK: Steps
 
     /// Holding an arrow, and pressing it again and again.
