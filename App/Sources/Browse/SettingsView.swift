@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
     @State private var confirmingSignOut = false
+    @AppStorage(ThemeMusic.enabledKey) private var themeMusic = true
 
     var body: some View {
         ScrollView(.vertical) {
@@ -18,6 +19,13 @@ struct SettingsView: View {
                 HStack(spacing: 24) {
                     Button("Sync Now") { session.refresh() }
                         .disabled(isSyncing)
+                    Button {
+                        themeMusic.toggle()
+                        if !themeMusic { session.themes.silence() }
+                    } label: {
+                        Label(themeMusic ? "Theme Music On" : "Theme Music Off", systemImage: themeMusic ? "music.note" : "speaker.slash")
+                    }
+                    .accessibilityIdentifier("settings.themeMusic")
                     Button("Sign Out") { confirmingSignOut = true }
                         .accessibilityIdentifier("settings.signOut")
                 }
