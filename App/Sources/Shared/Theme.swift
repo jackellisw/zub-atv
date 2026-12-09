@@ -88,7 +88,7 @@ extension Palette {
         self == .midnight ? RGB(red: 0.16, green: 0.06, blue: 0.30) : nil
     }
 
-    /// Unfocused buttons and cards whose artwork has not loaded.
+    /// Cards whose artwork has not loaded, and the All Titles card.
     var surface: RGB {
         switch self {
         case .graphite: RGB(red: 0.82, green: 0.9, blue: 1, alpha: 0.09)
@@ -184,9 +184,37 @@ extension RowTitleStyle {
     }
 }
 
+/// What a control is drawn on: Liquid Glass, tinted or not, an opaque colour, or nothing.
+/// Glass is for controls floating over content, never for the content itself.
+enum ControlFill {
+    case glass(tint: Color? = nil)
+    case solid(Color)
+    case none
+}
+
+extension Theme {
+    /// Every focused control in the look's chrome: the accent, so each preset keeps its colour.
+    var focusFill: ControlFill { .glass(tint: accent) }
+}
+
+extension View {
+    /// The glass sits behind the label, outside any `GlassEffectContainer`: a label inside the
+    /// glass, or glass a container draws, keeps the offset of a focus lift's `scaleEffect` but not
+    /// its scale (tvOS 27.2), so focused text slid off centre or went under the glass.
+    func controlFill(_ fill: ControlFill, in shape: some Shape) -> some View {
+        background {
+            switch fill {
+            case .glass(let tint): Color.clear.glassEffect(.regular.tint(tint), in: shape)
+            case .solid(let color): shape.fill(color)
+            case .none: EmptyView()
+            }
+        }
+    }
+}
+
 /// A small capsule button: the details page and setup screens use it instead of
-/// tvOS's full-width buttons. Focus fills it and lifts it slightly. A prominent one is
-/// filled in the text colour before it has focus, as a billboard's Play is.
+/// tvOS's full-width buttons. At rest it is glass; focus fills it with the accent and lifts it
+/// slightly. A prominent one is filled in the text colour before it has focus, as Apple's Play is.
 struct CompactButtonStyle: ButtonStyle {
     var prominent = false
 
@@ -208,9 +236,8 @@ struct CompactButtonStyle: ButtonStyle {
                 .padding(.horizontal, 30)
                 .padding(.vertical, 16)
                 .foregroundStyle(isFocused ? theme.onAccent : prominent ? .black : theme.text)
-                .background(Capsule().fill(isFocused ? theme.accent : prominent ? theme.text : theme.surface.opacity(1.6)))
+                .controlFill(isFocused ? theme.focusFill : prominent ? .solid(theme.text) : .glass(), in: .capsule)
                 .scaleEffect(isFocused ? (configuration.isPressed ? 1.02 : 1.08) : 1)
-                .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 18, y: 10)
                 .animation(.easeOut(duration: 0.16), value: isFocused)
                 .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
         }

@@ -108,7 +108,7 @@ final class PlaybackCoordinator {
     }
 }
 
-/// What the full-screen cover shows: the player, or the moment before it.
+/// What the full-screen cover shows: the player, or a glass card for the moment before it.
 struct PlaybackView: View {
     let request: PlaybackCoordinator.Request
     let coordinator: PlaybackCoordinator
@@ -120,24 +120,31 @@ struct PlaybackView: View {
             PlayerScreen(session: session) { end in coordinator.ended(end) }
                 .ignoresSafeArea()
         case .resolving(let title):
-            ZStack {
-                Color.black.ignoresSafeArea()
+            card {
                 ProgressView("Opening \(title.name)…")
             }
             .onExitCommand { coordinator.stop() }
         case .failed(let title, let message):
-            VStack(alignment: .leading, spacing: 24) {
-                Text(title.name).font(.title2.bold())
-                Text(message).foregroundStyle(theme.warning)
-                Button("Close") { coordinator.stop() }
-                    .buttonStyle(CompactButtonStyle())
+            card {
+                VStack(alignment: .leading, spacing: 24) {
+                    Text(title.name).font(.title2.bold())
+                    Text(message).foregroundStyle(theme.warning)
+                    Button("Close") { coordinator.stop() }
+                        .buttonStyle(CompactButtonStyle())
+                }
+                .frame(maxWidth: 1000, alignment: .leading)
             }
-            .padding(80)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(theme.background.ignoresSafeArea())
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("playback.failed")
             .onExitCommand { coordinator.stop() }
         }
+    }
+
+    private func card(@ViewBuilder content: () -> some View) -> some View {
+        content()
+            .padding(56)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 44, style: .continuous))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(LookBackground())
     }
 }

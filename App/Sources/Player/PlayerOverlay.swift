@@ -189,8 +189,8 @@ private struct SegmentCardView: View {
             .padding(.horizontal, 26)
             .padding(.vertical, 18)
             .frame(maxWidth: 560, alignment: .leading)
-            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.9), lineWidth: 2))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("player.card.upNext")
         }
@@ -348,7 +348,7 @@ private struct BarButton: View {
     }
 }
 
-/// A round button: white with a dark symbol under focus, brighter while its toggle is on.
+/// A round glass button: white with a dark symbol under focus, brighter while its toggle is on.
 private struct BarButtonStyle: ButtonStyle {
     let on: Bool
 
@@ -364,7 +364,7 @@ private struct BarButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .foregroundStyle(focused ? Color.black : Color.white)
-                .background(focused ? Color.white : Color.white.opacity(on ? 0.45 : 0.16), in: .circle)
+                .controlFill(focused ? .solid(.white) : .glass(tint: on ? .white.opacity(0.45) : nil), in: .circle)
                 .scaleEffect(focused ? (configuration.isPressed ? 1.04 : 1.12) : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
@@ -396,6 +396,10 @@ private struct TrackMenuView: View {
     /// More rows than this scroll, with half of the next one showing.
     private static let rowsShown = 7
     private static let inset: CGFloat = 20
+    private static let padding: CGFloat = 14
+    /// The panel's corners, and inside them the focused row's, share one centre.
+    private static let radius: CGFloat = 36
+    static let rowRadius = radius - padding
     private static let checkWidth: CGFloat = 28
     private static let gap: CGFloat = 16
 
@@ -403,7 +407,7 @@ private struct TrackMenuView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.7))
                 .padding(.leading, Self.inset + Self.checkWidth + Self.gap)
                 .padding(.top, 6)
             if rows.count > Self.rowsShown {
@@ -413,9 +417,10 @@ private struct TrackMenuView: View {
                 list
             }
         }
-        .padding(14)
+        .padding(Self.padding)
         .frame(width: Self.width)
-        .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
+        // Darkened a little, so a list of names reads over the brightest picture.
+        .glassEffect(.regular.tint(.black.opacity(0.35)), in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 
@@ -467,7 +472,7 @@ private struct MenuRowStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .foregroundStyle(focused ? Color.black : Color.white)
-                .background(focused ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                .background(focused ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: TrackMenuView.rowRadius, style: .continuous))
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
@@ -512,7 +517,7 @@ private struct PlaybackStatus: View {
             }
             .foregroundStyle(.white)
             .padding(36)
-            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 24))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
             .accessibilityIdentifier("player.error")
         default:
             EmptyView()

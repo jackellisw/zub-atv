@@ -382,7 +382,7 @@ private struct ScoreBadge: View {
     }
 }
 
-/// One dot per title, centred; the current one is a longer white bar.
+/// One dot per title, centred on a glass tray; the current one is a longer white bar.
 private struct PageDots: View {
     let index: Int
     let count: Int
@@ -396,7 +396,9 @@ private struct PageDots: View {
                         .frame(width: dot == index ? 28 : 9, height: 9)
                 }
             }
-            .shadow(color: .black.opacity(0.3), radius: 4)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .glassEffect(.regular, in: .capsule)
             .animation(.easeInOut(duration: 0.3), value: index)
             .accessibilityHidden(true)
         }
@@ -426,7 +428,7 @@ private struct Chevrons: View {
             .font(.system(size: 24, weight: .bold))
             .foregroundStyle(.white.opacity(0.9))
             .frame(width: 58, height: 58)
-            .background(Circle().fill(.black.opacity(0.35)))
+            .glassEffect(.regular, in: .circle)
     }
 }
 
