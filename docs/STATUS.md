@@ -59,7 +59,8 @@ These filled gaps the brief left open or changed a plan after measuring.
   Seerr request; artwork for a card shape not shown before loads like any
   first view. Changing navigation draws the sections again, so each opens at
   its root. Light palettes were left out: no look needs one, and the player
-  and setup screens assume dark. Screenshots in `docs/screenshots/themes/`.
+  and setup screens assume dark. Screenshots in `docs/screenshots/themes/`,
+  taken by `scripts/theme-ui-test.sh`.
 - **Hero banner** (asked for after the brief): Home opens on up to eight
   trending movies and shows from Seerr. A title the server has opens its
   details page and shows the server's backdrop and logo; the rest open the

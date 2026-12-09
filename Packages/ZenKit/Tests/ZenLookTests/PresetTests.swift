@@ -86,6 +86,13 @@ private let savedByVersion2 = """
     #expect(preset.accent == .magenta)
 }
 
+@Test func cardsSavedWithSomeFieldsTakeDefaultsForTheRest() throws {
+    let preset = try decode(#"{"v": 3, "id": "p1", "cards": {"titles": "wide"}}"#)
+    #expect(preset.cards == CardStyles(titles: .wide, resume: .landscape, numbersRanked: false))
+    let empty = try decode(#"{"v": 3, "id": "p1", "cards": {}}"#)
+    #expect(empty.cards == CardStyles())
+}
+
 @Test func presetRoundTrips() throws {
     var preset = Preset.compact
     preset.id = "p2"

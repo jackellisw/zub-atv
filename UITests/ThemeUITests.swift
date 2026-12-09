@@ -68,10 +68,11 @@ final class ThemeUITests: XCTestCase {
         }
     }
 
-    /// Netflix Style's side menu opens every section; Right closes it into the page, and Back
-    /// from deep in a page comes back to it. Signed out of Seerr, the billboard shows the
-    /// library's newest titles, so it offers Play.
-    func testSideMenuReachesEverySection() throws {
+    /// Netflix Style's side menu opens every section, Discover included once Seerr is signed in;
+    /// Right closes it into the page, and Back from deep in a page comes back to it. Signed out
+    /// of Seerr, the billboard shows the library's newest titles, so it offers Play.
+    func testSideMenuReachesEverySection() async throws {
+        _ = try await SeerrTestServer.ready()
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
         apply("Netflix Style")
@@ -85,8 +86,11 @@ final class ThemeUITests: XCTestCase {
         settle(2)
         snapshot("netflix-billboard-play")
 
+        signInToSeerr()
+        XCTAssert(menuItem("Discover").appears(within: 10), "no Discover in the side menu after the Seerr sign-in")
         let sections: [(String, XCUIElement)] = [
             ("Home", app.buttons["home.hero"]),
+            ("Discover", app.otherElements["discover.Trending"]),
             ("Movies", app.buttons["library.Movies.all"]),
             ("Shows", app.buttons["library.Shows.all"]),
             ("Search", app.descendants(matching: .any)["search.results"]),
@@ -237,7 +241,7 @@ final class ThemeUITests: XCTestCase {
 
     /// Seerr through Quick Connect, approved by the app's own Jellyfin session.
     private func signInToSeerr() {
-        openTab("Settings", showing: app.textFields["seerr.address"], in: app)
+        open("Settings", showing: app.textFields["seerr.address"])
         select(app.buttons["seerr.signIn"], in: app)
         XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
     }
