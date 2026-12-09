@@ -1,37 +1,131 @@
 #!/usr/bin/env bash
-# Runs the UI tests on their own tvOS simulator against the local Jellyfin test
-# server (and Emby, when .env.emby exists), then exports the screenshots they take
-# to build/ui-tests/screenshots/.
-#   scripts/ui-test.sh                                  # every UI test; PerfUITests skips (see scripts/perf-ui.sh)
+# Runs the UI tests against the local Jellyfin test server (and Emby, when .env.emby exists),
+# one test class at a time on each of a pool of tvOS simulators, then exports the screenshots
+# the tests take to build/ui-tests/screenshots/.
+#   scripts/ui-test.sh                         # every UI test class but OwnerSmoke and Perf (see their scripts)
+#   scripts/ui-test.sh PlayerUITests LookUITests/testCustomPresetPersists
 #   scripts/ui-test.sh -only-testing:ZenMediaUITests/BrowseUITests/testQuickConnectSignIn
-# Slow (minutes), so check.sh does not run it.
+#   scripts/ui-test.sh --changed               # the classes the changes since origin/main touch (--changed=<ref>)
+#   ZEN_UI_WORKERS=1 scripts/ui-test.sh        # one simulator; the default is 3
+# The app and tests build once (build-for-testing) and rebuild only when App/, Packages/ZenKit/,
+# UITests/, project.yml or Config/ change. The simulators ("$ZEN_UI_SIM", "$ZEN_UI_SIM 2", ...)
+# stay booted between runs; tests reset the app with -reset. Each worker signs in as its own
+# Jellyfin user (zen-wN from up.sh's .env.wN), so tests that change watched state or resume
+# points never meet. DiscoverUITests and HeroUITests change data every user sees (a movie's TMDB
+# id, Seerr requests), so they run one after the other, as zen, on whichever worker is free.
 set -euo pipefail
+# Bash reads a script as it runs it; the braces make it read this one whole first, so editing
+# it in a worktree never changes a run already going.
+{
 cd "$(dirname "$0")/.."
 
 SIM_NAME="${ZEN_UI_SIM:-Zen ATV UI}"
-ENV_FILE=scripts/test-server/.env
+WORKERS=${ZEN_UI_WORKERS:-3}
+SERVER=scripts/test-server
 OUT=build/ui-tests
-[[ -f "$ENV_FILE" ]] || { echo "no $ENV_FILE; run scripts/test-server/up.sh" >&2; exit 1; }
+SHARED=(DiscoverUITests HeroUITests)
+[[ -f $SERVER/.env ]] || { echo "no $SERVER/.env; run scripts/test-server/up.sh" >&2; exit 1; }
+started=$SECONDS
 
-# xcodebuild hands TEST_RUNNER_<name> to the test process as <name>.
-for file in "$ENV_FILE" scripts/test-server/.env.emby; do
-  [[ -f "$file" ]] || continue
-  while IFS='=' read -r key value; do
-    [[ -n "$key" ]] && export "TEST_RUNNER_$key=$value"
-  done <"$file"
+# The test classes worth running for the files changed since <ref>: the change's own tests,
+# the tests of the screens a source file draws, or every class for shared code.
+changed_classes() { # ref
+  local file
+  { git diff --name-only "$(git merge-base HEAD "$1")"; git ls-files -o --exclude-standard; } | sort -u |
+    while read -r file; do
+      case $file in
+        UITests/*UITests.swift) basename "$file" .swift ;;
+        App/Sources/Player/* | App/Sources/PlaybackCoordinator.swift | Packages/ZenKit/Sources/ZenPlayer/*)
+          echo PlayerUITests BrowseUITests ;;
+        App/Sources/Discover/* | App/Sources/Search/* | App/Sources/Addons/* | \
+          Packages/ZenKit/Sources/SeerrKit/* | Packages/ZenKit/Sources/AddonKit/* | Packages/ZenKit/Sources/ZenDiscover/*)
+          echo DiscoverUITests HeroUITests ;;
+        App/Sources/Setup/* | App/Sources/AppModel.swift | Packages/ZenKit/Sources/MediaBrowserKit/*)
+          echo BrowseUITests EmbyUITests ;;
+        Packages/ZenKit/Sources/EmbyKit/*) echo EmbyUITests ;;
+        App/Sources/Browse/Details* | App/Sources/Browse/Cards.swift) echo DetailsUITests LookUITests ;;
+        App/Sources/Browse/HomeView.swift) echo BrowseUITests LookUITests HeroUITests ;;
+        App/Sources/Browse/LookSettings.swift | App/Sources/Shared/LookViews.swift | App/Sources/Shared/Theme.swift | \
+          Packages/ZenKit/Sources/ZenLook/*) echo LookUITests DetailsUITests HeroUITests ;;
+        App/Sources/Browse/LibraryGridView.swift | App/Sources/Browse/PosterGrid.swift) echo BrowseUITests LookUITests ;;
+        App/Sources/Browse/SettingsView.swift) echo LookUITests EmbyUITests DiscoverUITests ;;
+        App/* | Packages/ZenKit/Sources/* | Packages/ZenKit/Package.* | UITests/* | project.yml | Config/* | \
+          scripts/ui-test.sh | scripts/test-server/up.sh) echo "${ALL[@]}" ;;
+      esac
+    done | tr ' ' '\n' | sort -u | { grep -Fx -f <(printf '%s\n' "${ALL[@]}") || true; }
+}
+
+# Every class but OwnerSmoke and Perf, which need their own scripts and skip without them.
+ALL=()
+for file in UITests/*UITests.swift; do
+  class=$(basename "$file" .swift)
+  [[ $class == OwnerSmokeUITests || $class == PerfUITests ]] || ALL+=("$class")
 done
 
-UDID=$(xcrun simctl list devices available -j |
-  python3 -c "import json,sys; print(next((d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name']=='$SIM_NAME'), ''))")
-if [[ -z "$UDID" ]]; then
-  UDID=$(xcrun simctl create "$SIM_NAME" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K)
-fi
+# Test selection: class names, Class/test or -only-testing:ZenMediaUITests/Class[/test].
+SELECTION=()
+for arg in "$@"; do
+  case $arg in
+    --changed) SELECTION+=($(changed_classes origin/main)) ;;
+    --changed=*) SELECTION+=($(changed_classes "${arg#--changed=}")) ;;
+    -only-testing:ZenMediaUITests/*) SELECTION+=("${arg#-only-testing:ZenMediaUITests/}") ;;
+    -only-testing:ZenMediaUITests) ;;
+    -*) echo "unknown option $arg" >&2; exit 2 ;;
+    *) SELECTION+=("$arg") ;;
+  esac
+done
+[[ $# -gt 0 ]] || SELECTION=("${ALL[@]}")
+if [[ ${#SELECTION[@]} -eq 0 ]]; then echo "no UI tests to run for these changes"; exit 0; fi
+echo "ui-test: ${SELECTION[*]}"
 
-FILTER=("$@")
-[[ ${#FILTER[@]} -eq 0 ]] && FILTER=(-only-testing:ZenMediaUITests)
+# 1. Build once: build-for-testing, skipped while the sources hash to what the last build saw.
+STAMP=build/ui-test-build.sha
+hash=$(git ls-files -z -co --exclude-standard -- App Packages/ZenKit/Sources 'Packages/ZenKit/Package.*' UITests project.yml Config |
+  xargs -0 shasum | sort | shasum | cut -d' ' -f1)
+XCTESTRUN=$(ls -t build/DerivedData/Build/Products/ZenMedia_*.xctestrun 2>/dev/null | head -1 || true)
+mkdir -p build
+if [[ -n $XCTESTRUN && "$(cat $STAMP 2>/dev/null)" == "$hash" ]]; then
+  echo "ui-test: build unchanged"
+else
+  xcodegen generate --quiet
+  xcodebuild -project ZenMedia.xcodeproj -scheme ZenMedia -destination 'generic/platform=tvOS Simulator' \
+    -derivedDataPath build/DerivedData build-for-testing >build/ui-test-build.log 2>&1 ||
+    { grep -E "error:" build/ui-test-build.log | head -20; echo "build failed: build/ui-test-build.log" >&2; exit 1; }
+  echo "$hash" >$STAMP
+  XCTESTRUN=$(ls -t build/DerivedData/Build/Products/ZenMedia_*.xctestrun | head -1)
+  echo "ui-test: built in $((SECONDS - started)) s"
+fi
+built=$SECONDS
+
+# 2. Jobs: one per class; the shared-data classes make one job together.
+classes=$(printf '%s\n' "${SELECTION[@]}" | cut -d/ -f1 | awk '!seen[$0]++')
+JOBS=()
+shared=""
+for class in $classes; do
+  if [[ " ${SHARED[*]} " == *" $class "* ]]; then shared+="$class "; else JOBS+=("$class"); fi
+done
+[[ -n $shared ]] && JOBS+=("shared:${shared% }")
+# Workers: each needs its own user from up.sh; without them, one worker as zen.
+[[ -f $SERVER/.env.w1 ]] || { WORKERS=1; echo "ui-test: no $SERVER/.env.w1, so one worker as zen; run up.sh for more"; }
+while ((WORKERS > 1)) && [[ ! -f $SERVER/.env.w$WORKERS ]]; do WORKERS=$((WORKERS - 1)); done
+((WORKERS > ${#JOBS[@]})) && WORKERS=${#JOBS[@]}
+
+# 3. The simulator pool: created once, kept booted.
+UDIDS=()
+devices=$(xcrun simctl list devices available -j)
+for ((n = 1; n <= WORKERS; n++)); do
+  name=$SIM_NAME
+  ((n > 1)) && name="$SIM_NAME $n"
+  udid=$(python3 -c "import json,sys; print(next((d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name']==sys.argv[1]), ''))" "$name" <<<"$devices")
+  [[ -n $udid ]] || udid=$(xcrun simctl create "$name" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K)
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  UDIDS+=("$udid")
+done
+for udid in "${UDIDS[@]}"; do xcrun simctl bootstatus "$udid" -b >/dev/null; done
+pooled=$SECONDS
 
 rm -rf "$OUT"
-mkdir -p "$OUT"
+mkdir -p "$OUT/logs" "$OUT/results"
 
 # The fake Stremio addon DiscoverUITests installs, unless one already answers. Those tests
 # also need Seerr (scripts/test-server/seerr-up.sh) and skip without it.
@@ -42,12 +136,82 @@ if ! curl -fsS -o /dev/null "$ADDON" 2>/dev/null; then
   for _ in {1..50}; do curl -fsS -o /dev/null "$ADDON" 2>/dev/null && break; sleep 0.1; done
 fi
 
-xcodegen generate --quiet
+# 4. Workers take the longest job left (by the last run's times), one at a time. xcodebuild hands
+# TEST_RUNNER_<name> to the test process as <name>: the worker's user, or zen for shared jobs.
 status=0
-xcodebuild -project ZenMedia.xcodeproj -scheme ZenMedia -destination "id=$UDID" \
-  -derivedDataPath build/DerivedData -resultBundlePath "$OUT/result.xcresult" \
-  test "${FILTER[@]}" >"$OUT/xcodebuild.log" 2>&1 || status=$?
-grep -E "^Test Case .*(passed|failed)|error:|Executed [0-9]+ test" "$OUT/xcodebuild.log" | grep -v "^\s*$" || true
+python3 - "$XCTESTRUN" "$OUT" "$SERVER" "$(printf '%s\n' "${SELECTION[@]}")" "${UDIDS[@]}" -- "${JOBS[@]}" <<'PY' || status=$?
+import json, os, queue, re, subprocess, sys, threading, time
+xctestrun, out, server, selection, *rest = sys.argv[1:]
+sep = rest.index("--")
+udids, jobs = rest[:sep], rest[sep + 1:]
+selection = selection.split("\n")
+times_file = "build/ui-test-times.json"
+try:
+    last = json.load(open(times_file))
+except (OSError, ValueError):
+    last = {}
+
+def env_file(path):
+    if not os.path.exists(path):
+        return {}
+    return dict(line.strip().split("=", 1) for line in open(path) if "=" in line)
+
+pending = queue.Queue()
+# Unknown jobs guess 300 s; the shared job, which several classes make, goes first.
+for job in sorted(jobs, key=lambda j: -last.get(j, 900 if j.startswith("shared:") else 300)):
+    pending.put(job)
+lock = threading.Lock()
+times, failed = {}, []
+
+def run(worker, udid):
+    while True:
+        try:
+            job = pending.get_nowait()
+        except queue.Empty:
+            return
+        classes = job.removeprefix("shared:").split()
+        filters = [f"-only-testing:ZenMediaUITests/{s}" for s in selection if s.split("/")[0] in classes]
+        user = env_file(f"{server}/.env") if job.startswith("shared:") or not os.path.exists(f"{server}/.env.w1") \
+            else env_file(f"{server}/.env.w{worker}")
+        env = dict(os.environ)
+        for key, value in {**env_file(f"{server}/.env.emby"), **user}.items():
+            env[f"TEST_RUNNER_{key}"] = value
+        name = "-".join(classes)
+        start = time.monotonic()
+        with open(f"{out}/logs/{name}.log", "w") as log:
+            code = subprocess.call(
+                ["xcodebuild", "test-without-building", "-xctestrun", xctestrun, "-destination", f"id={udid}",
+                 "-resultBundlePath", f"{out}/results/{name}.xcresult", *filters],
+                stdout=log, stderr=subprocess.STDOUT, env=env)
+        seconds = time.monotonic() - start
+        lines = [l.rstrip() for l in open(f"{out}/logs/{name}.log", errors="replace")
+                 if re.match(r"^Test Case .*(passed|failed|skipped)|.*error:|Executed [0-9]+ test", l)]
+        with lock:
+            times[job] = seconds
+            if code:
+                failed.append(name)
+            print(f"[w{worker} {user.get('JELLYFIN_USER', '?')}] {name}: {seconds:.0f} s{' FAILED' if code else ''}", flush=True)
+            for line in lines:
+                print("    " + line, flush=True)
+
+threads = [threading.Thread(target=run, args=(n + 1, udid)) for n, udid in enumerate(udids)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+json.dump({**last, **times}, open(times_file, "w"), indent=1)
+sys.exit(1 if failed else 0)
+PY
+tested=$SECONDS
+
+# One result bundle and one log, as a single xcodebuild run leaves them.
+results=("$OUT"/results/*.xcresult)
+if ((${#results[@]} == 1)); then
+  mv "${results[0]}" "$OUT/result.xcresult"
+else
+  xcrun xcresulttool merge "${results[@]}" --output-path "$OUT/result.xcresult" >/dev/null
+fi
+cat "$OUT"/logs/*.log >"$OUT/xcodebuild.log"
 
 # Screenshots, named after their attachment.
 xcrun xcresulttool export attachments --path "$OUT/result.xcresult" --output-path "$OUT/attachments" >/dev/null
@@ -64,4 +228,7 @@ for test in json.load(open(os.path.join(src, "manifest.json"))):
         shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(dst, name + ".png"))
         print("screenshot", os.path.join(dst, name + ".png"))
 PY
+echo "ui-test: $((SECONDS - started)) s: build $((built - started)) s, simulators $((pooled - built)) s," \
+  "tests $((tested - pooled)) s on $WORKERS worker(s), results $((SECONDS - tested)) s"
 exit $status
+}
