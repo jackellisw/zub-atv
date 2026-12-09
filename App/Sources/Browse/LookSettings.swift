@@ -392,26 +392,30 @@ private struct RowEditor: View {
     }
 }
 
-/// The accents as swatches; the chosen one is ringed.
+/// The accents as swatches on a glass row; the chosen one is ringed.
 private struct AccentPicker: View {
     let selected: Accent
     let choose: (Accent) -> Void
 
     var body: some View {
         HStack(spacing: 14) {
-            Text("Accent").font(.system(size: 29))
-            Spacer()
-            ForEach(Accent.allCases, id: \.self) { accent in
-                Button { choose(accent) } label: {
-                    Circle().fill(accent.color).frame(width: 44, height: 44)
+            Text("Accent").font(.system(size: 29)).fixedSize()
+            Spacer(minLength: 0)
+            // Eleven swatches and the label just fit the editor's width.
+            HStack(spacing: 6) {
+                ForEach(Accent.allCases, id: \.self) { accent in
+                    Button { choose(accent) } label: {
+                        Circle().fill(accent.color).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(SwatchStyle(isSelected: accent == selected))
+                    .accessibilityIdentifier("look.accent.\(accent.rawValue)")
+                    .accessibilityLabel(accent.rawValue.capitalized)
                 }
-                .buttonStyle(SwatchStyle(isSelected: accent == selected))
-                .accessibilityIdentifier("look.accent.\(accent.rawValue)")
-                .accessibilityLabel(accent.rawValue.capitalized)
             }
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 8)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: RowStyle.radius, style: .continuous))
         .focusSection()
     }
 }
@@ -419,6 +423,8 @@ private struct AccentPicker: View {
 // MARK: Styles
 
 private struct RowStyle: ButtonStyle {
+    static let radius: CGFloat = 14
+
     var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -439,7 +445,7 @@ private struct RowStyle: ButtonStyle {
                 .padding(.vertical, 18)
                 .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
                 .foregroundStyle(isFocused ? theme.onAccent : theme.text)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isFocused ? theme.accent : theme.surface))
+                .controlFill(isFocused ? theme.focusFill : .glass(), in: RoundedRectangle(cornerRadius: RowStyle.radius, style: .continuous))
                 .scaleEffect(isFocused ? 1.03 : 1)
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }
@@ -469,7 +475,7 @@ private struct ChipStyle: ButtonStyle {
             .padding(.horizontal, 28)
             .padding(.vertical, 14)
             .foregroundStyle(isFocused ? theme.onAccent : theme.text)
-            .background(Capsule().fill(isFocused ? theme.accent : theme.surface.opacity(isSelected ? 2.2 : 1.2)))
+            .controlFill(isFocused ? theme.focusFill : .glass(), in: .capsule)
             .overlay(Capsule().stroke(isSelected && !isFocused ? theme.accent : .clear, lineWidth: 3))
             .scaleEffect(isFocused ? 1.08 : 1)
             .animation(.easeOut(duration: 0.14), value: isFocused)
