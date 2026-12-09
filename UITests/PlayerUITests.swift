@@ -197,6 +197,54 @@ final class PlayerUITests: XCTestCase {
         XCTAssert(ended.appears(within: 10), "the player did not close")
     }
 
+    /// Holding left scrubs back faster the longer it is held; letting go seeks once and plays on.
+    /// Left, from near the end, because three seconds held carries a scrub past the whole file.
+    func testHoldingLeftScrubsFastAndSeeksOnce() async throws {
+        let movie = try await server.item(named: "Test Pattern")
+        let server = server!
+        addTeardownBlock { try await server.markUnplayed(movie.id) }
+        app.launchArguments = ["-ZenPlayItem", "Test Pattern", "-ZenShowStats", "YES", "-ZenPlayStart", "150"]
+        app.launch()
+
+        let stats = element("player.stats")
+        XCTAssert(stats.appears(within: 40), "no stats overlay")
+        let elapsed = element("player.elapsed")
+        XCTAssert(waitUntil(self.showBar() && self.seconds(elapsed.label) >= 151, timeout: 30),
+                  "never played on from 2:30; elapsed \(elapsed.label)")
+        let seeksBefore = seekCount(stats)
+        let from = seconds(elapsed.label)
+
+        remote.press(.left, forDuration: 3)
+        XCTAssert(elapsed.exists, "no transport bar after the hold")
+        let to = seconds(elapsed.label)
+        XCTAssertGreaterThan(from - to, 60, "a 3 s hold moved from \(from) s only to \(to) s")
+        // The overlay refreshes once a second.
+        hold(2.5)
+        XCTAssertEqual(seekCount(stats), seeksBefore + 1, "letting go should seek exactly once")
+        settle()
+        shot("hold-seek-released")
+        expectTimeMoving()
+        leavePlayer()
+    }
+
+    /// Shows the transport bar if it is hidden; true once it is up.
+    private func showBar() -> Bool {
+        if !element("player.transport").exists { remote.press(.select) }
+        return element("player.transport").waitForExistence(timeout: 2)
+    }
+
+    /// `1:02:03` or `2:30` in seconds.
+    private func seconds(_ clock: String) -> Int {
+        clock.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    /// The `seeks N` part of the stats overlay's Timing row, or 0 before the first seek.
+    private func seekCount(_ stats: XCUIElement) -> Int {
+        let row = stats.staticTexts.matching(NSPredicate(format: "label CONTAINS 'seeks '")).firstMatch
+        guard row.exists, let match = row.label.firstMatch(of: /seeks (\d+)/) else { return 0 }
+        return Int(match.1) ?? 0
+    }
+
     /// Nine more subtitles and two more audio tracks than the file has, some with long titles:
     /// the rows keep one left edge, width and height, and the list scrolls past seven.
     func testLongTrackMenusLineUp() async throws {
