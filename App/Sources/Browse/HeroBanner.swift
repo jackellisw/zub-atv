@@ -96,12 +96,15 @@ struct HeroBanner: View {
                     }
                     .padding(.bottom, 40)
                 } else {
-                    // The text alone takes focus, not the banner's full width, so Down lands on a
-                    // row's first card rather than whichever card sits under the middle.
+                    // The text takes focus, but laid out only 360 points wide, drawing on past
+                    // that: Down goes to the card below the focused frame's middle, which is then
+                    // the row's first card rather than whichever sits under the middle of the text.
                     Button { open(item) } label: {
                         HeroDetails(item: item)
                             .id(item.id)
                             .transition(.opacity)
+                            .frame(width: 1100, alignment: .leading)
+                            .frame(width: 360, alignment: .leading)
                     }
                     .buttonStyle(QuietPress())
                     .focused($focused, equals: .banner)
