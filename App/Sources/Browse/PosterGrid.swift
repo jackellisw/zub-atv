@@ -71,19 +71,17 @@ struct GridLook: Equatable {
         baseColumnSpacing * spacing.gridScale
     }
 
+    /// Close to the rows' gap on Home, and clear of a focused neighbour's lift (21 points a side).
     private var baseColumnSpacing: CGFloat {
         switch (style, size) {
-        case (.poster, .small): 40
-        case (.poster, .medium): 56
-        case (.poster, .large): 60
-        case (.landscape, .small): 40
-        case (.landscape, .medium): 48
-        case (.landscape, .large): 56
+        case (.poster, .small), (.landscape, .small): 28
+        case (.poster, .medium), (.landscape, .medium): 32
+        case (.poster, .large), (.landscape, .large): 36
         case (.list, _): 0
         }
     }
 
-    var rowSpacing: CGFloat { style == .list ? 20 : 48 }
+    var rowSpacing: CGFloat { style == .list ? 20 : 40 }
 
     /// Points wide of the artwork in each cell.
     var artworkWidth: CGFloat {

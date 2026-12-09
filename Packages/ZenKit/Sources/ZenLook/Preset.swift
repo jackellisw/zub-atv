@@ -12,7 +12,9 @@ public struct Preset: Identifiable, Hashable, Sendable {
     /// 2: Home gained the hero banner, which leads Home in presets saved before it.
     /// 3: `captions` replaced `showsTitles`; looks gained navigation, hero, card, focus,
     ///    corner, palette, row-title and spacing options.
-    public static let version = 3
+    /// 4: Continue Watching and Next Up are always landscape and every other row posters, so
+    ///    `cards` dropped its `titles` and `resume` shapes and the wide shape is gone.
+    public static let version = 4
 
     public var id: PresetID
     public var name: String
@@ -33,7 +35,7 @@ public struct Preset: Identifiable, Hashable, Sendable {
 
     // Colour
     public var palette = Palette.graphite
-    public var accent = Accent.magenta
+    public var accent = Accent.glacier
     public var background = BackgroundMode.solid
 
     // Type and spacing
@@ -65,14 +67,17 @@ extension Preset {
         return preset
     }()
 
-    /// Black, red, a side menu, a billboard with Play, small landscape cards named inside the
-    /// artwork, Top 10 numbers on ranked rows, and a border that grows round the focused card.
+    // Every built-in keeps the standard spacing, so cards sit the same distance apart whichever
+    // look is on.
+
+    /// Black, red, a side menu, a billboard with Play, small posters named inside the artwork,
+    /// Top 10 numbers on ranked rows, and a border that grows round the focused card.
     public static let netflixStyle: Preset = {
         var preset = Preset(id: "netflix-style", name: "Netflix Style")
         preset.navigation = .sideMenu
         preset.hero = .billboard
         preset.grids = GridStyles(movies: .landscape, shows: .landscape)
-        preset.cards = CardStyles(titles: .landscape, resume: .landscape, numbersRanked: true)
+        preset.cards = CardStyles(numbersRanked: true)
         preset.posterSize = .small
         preset.captions = .inside
         preset.focus = .border
@@ -80,30 +85,25 @@ extension Preset {
         preset.palette = .black
         preset.accent = .crimson
         preset.rowTitles = .bold
-        preset.spacing = .tight
         return preset
     }()
 
-    /// The tvOS TV app: top tabs, a full-bleed banner, landscape rows with a larger Up Next,
-    /// white focus, the system lift, round corners and room between everything.
+    /// The tvOS TV app: top tabs, a full-bleed banner, white focus, the system lift, round
+    /// corners and large row titles.
     public static let appleTVStyle: Preset = {
         var preset = Preset(id: "appletv-style", name: "Apple TV Style")
-        preset.cards = CardStyles(titles: .landscape, resume: .wide)
         preset.corners = .round
         preset.palette = .black
         preset.accent = .white
         preset.rowTitles = .large
-        preset.spacing = .roomy
         return preset
     }()
 
-    /// A navy-to-purple wash, a side menu, the banner, landscape cards with an outline on focus,
-    /// and a deep blue accent.
+    /// A navy-to-purple wash, a side menu, the banner, an outline on focus and a deep blue accent.
     public static let maxStyle: Preset = {
         var preset = Preset(id: "max-style", name: "Max Style")
         preset.navigation = .sideMenu
         preset.grids = GridStyles(movies: .landscape, shows: .landscape)
-        preset.cards = CardStyles(titles: .landscape, resume: .landscape)
         preset.focus = .outline
         preset.palette = .midnight
         preset.accent = .cobalt
@@ -111,19 +111,17 @@ extension Preset {
         return preset
     }()
 
-    /// Dark blue with a bright blue accent, top tabs, a billboard, wide cards and square corners.
+    /// Dark blue with a bright blue accent, top tabs, a billboard, small posters and square corners.
     public static let paramountStyle: Preset = {
         var preset = Preset(id: "paramount-style", name: "Paramount+ Style")
         preset.hero = .billboard
         preset.grids = GridStyles(movies: .landscape, shows: .landscape)
-        preset.cards = CardStyles(titles: .wide, resume: .wide)
         preset.posterSize = .small
         preset.focus = .border
         preset.corners = .square
         preset.palette = .navy
         preset.accent = .blue
         preset.rowTitles = .bold
-        preset.spacing = .tight
         return preset
     }()
 
@@ -271,6 +269,9 @@ public enum RowKind: Sendable {
     case resume
     /// A list in rank order: Trending.
     case ranked
+
+    /// Every look draws the same shapes: a still to carry on from, a poster for everything else.
+    public var shape: CardShape { self == .resume ? .landscape : .poster }
 }
 
 /// The artwork a card shows and its proportions.
@@ -279,29 +280,15 @@ public enum CardShape: String, Codable, Sendable, CaseIterable {
     case poster
     /// 16:9 backdrop or still.
     case landscape
-    /// 2:1 backdrop, larger than a landscape card.
-    case wide
 }
 
-/// The card shape for each kind of row.
+/// What a look changes about rows of cards beyond their shape, which `RowKind` fixes.
 public struct CardStyles: Hashable, Sendable {
-    public var titles: CardShape
-    public var resume: CardShape
-    /// Ranked rows show their first ten as posters beside large numbers, instead of as title cards.
+    /// Ranked rows show their first ten beside large numbers.
     public var numbersRanked: Bool
 
-    public init(titles: CardShape = .poster, resume: CardShape = .landscape, numbersRanked: Bool = false) {
-        self.titles = titles
-        self.resume = resume
+    public init(numbersRanked: Bool = false) {
         self.numbersRanked = numbersRanked
-    }
-
-    public func shape(for kind: RowKind) -> CardShape {
-        switch kind {
-        case .titles: titles
-        case .resume: resume
-        case .ranked: numbersRanked ? .poster : titles
-        }
     }
 }
 
@@ -349,6 +336,8 @@ public enum Palette: String, Codable, Sendable, CaseIterable {
 }
 
 public enum Accent: String, Codable, Sendable, CaseIterable {
+    /// Zen's: a pale, cool blue.
+    case glacier
     case magenta, blue, cobalt, teal, green, amber, orange, red, crimson, white
 }
 
@@ -407,7 +396,7 @@ extension Preset: Codable {
         focus = c.lenient(.focus) ?? .lift
         corners = c.lenient(.corners) ?? .rounded
         palette = c.lenient(.palette) ?? .graphite
-        accent = c.lenient(.accent) ?? .magenta
+        accent = c.lenient(.accent) ?? .glacier
         background = c.lenient(.background) ?? .solid
         rowTitles = c.lenient(.rowTitles) ?? .quiet
         spacing = c.lenient(.spacing) ?? .standard
@@ -475,12 +464,11 @@ extension GridStyles: Codable {
 }
 
 extension CardStyles: Codable {
-    private enum CodingKeys: String, CodingKey { case titles, resume, numbersRanked }
+    private enum CodingKeys: String, CodingKey { case numbersRanked }
 
+    /// Version 3's `titles` and `resume` shapes are left unread: every look now draws the same.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        titles = c.lenient(.titles) ?? .poster
-        resume = c.lenient(.resume) ?? .landscape
         numbersRanked = c.lenient(.numbersRanked) ?? false
     }
 }
