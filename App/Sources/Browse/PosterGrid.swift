@@ -13,18 +13,22 @@ struct PosterGrid: UIViewControllerRepresentable {
     let artwork: ArtworkCache
     let look: GridLook
     let accessibilityID: String
+    /// Shows the A–Z rail, for items sorted by name.
+    var indexed = false
     let select: (MediaItem) -> Void
 
-    func makeUIViewController(context: Context) -> PosterGridController {
-        PosterGridController(artwork: artwork, look: look, accessibilityID: accessibilityID)
+    func makeUIViewController(context: Context) -> IndexedGridController {
+        IndexedGridController(grid: PosterGridController(artwork: artwork, look: look, accessibilityID: accessibilityID))
     }
 
-    func updateUIViewController(_ controller: PosterGridController, context: Context) {
-        controller.select = select
+    func updateUIViewController(_ controller: IndexedGridController, context: Context) {
+        let grid = controller.grid
+        grid.select = select
         // A disabled grid (the Look editor's preview) takes no focus.
-        controller.isFocusable = context.environment.isEnabled
-        controller.apply(look)
-        controller.show(items)
+        grid.isFocusable = context.environment.isEnabled
+        grid.apply(look)
+        grid.show(items)
+        controller.index(indexed ? items.map(\.sortName) : nil)
     }
 }
 

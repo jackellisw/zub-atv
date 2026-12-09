@@ -51,6 +51,23 @@ These filled gaps the brief left open or changed a plan after measuring.
   in. The last list is kept in `hero.json` in the cache folder, so it shows
   at launch, and is refreshed after each sync. It is the Home row "Featured",
   so presets can hide or move it; presets saved before it get it first.
+- **Library pages** (asked for after the brief): each movie or TV library tab
+  opens a page, not the bare grid. Rows: Recently Added and Continue Watching
+  for that library (from the cache), then, with Seerr signed in, TMDB's
+  Trending and Popular for the library's media type and "Popular on" Netflix,
+  Apple TV+, HBO Max, Disney+, Prime Video and Paramount+ (TMDB discover by
+  watch provider, most popular first; TMDB has no top-10 charts). The region
+  is GB unless changed in Settings → Requests. A TMDB row is hidden while
+  empty, or when more than half of its first page already shows in a row above
+  it (on 2026-12-09 that hid Prime Video for movies and Disney+ for TV). "All
+  Movies" (top right, and the last row) opens the grid. TMDB posters the
+  server has wear "In Library" and open its details page. Screenshots in
+  `docs/screenshots/sections/`.
+- **A–Z rail** on the grid while it is sorted by name: the first letters of
+  the sort names present (`#` for digits and symbols), in the right margin.
+  Right from the last column enters it at the focused title's letter; each
+  move up or down scrolls the grid to that letter's first title; Select or
+  Left focuses that title. A jump scrolls only; nothing reloads.
 - **Secrets** (server token, Seerr session, addon links with debrid keys) live
   in the Keychain. Settings, presets and addon progress live in UserDefaults.
   The library and artwork live in Caches and rebuild from the server.
@@ -99,6 +116,8 @@ The simulator cannot show HDR, Dolby Vision, real decoding or real speed.
 ## Known gaps
 
 - Plex is parked.
+- Trakt rows on the library pages (the owner asked for them) wait for a Trakt
+  API client id from the owner.
 - The hero banner adds about 10 ms to warm launch in the simulator (Home's
   first frame, median of 18 interleaved launches, 157 to 167 ms from app
   code). About 6 ms is its More Info button, the cost of any focusable

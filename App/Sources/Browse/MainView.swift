@@ -34,7 +34,7 @@ struct MainView: View {
             }
             ForEach(session.libraries) { library in
                 Tab(value: Section.library(library.id)) {
-                    BrowseStack { LibraryGridView(library: library) }
+                    BrowseStack { LibraryView(library: library) }
                 } label: {
                     Text(library.name)
                 }
@@ -65,8 +65,8 @@ struct MainView: View {
     }
 }
 
-/// A tab's navigation: items push their details page, TMDB titles their title page,
-/// people the titles they are in.
+/// A tab's navigation: a library pushes its full grid, items their details page, TMDB titles
+/// their title page, people the titles they are in.
 private struct BrowseStack<Root: View>: View {
     @ViewBuilder var root: Root
     @Environment(Session.self) private var session
@@ -75,6 +75,9 @@ private struct BrowseStack<Root: View>: View {
     var body: some View {
         NavigationStack(path: $path) {
             root
+                .navigationDestination(for: Library.self) { library in
+                    LibraryGridView(library: library)
+                }
                 .navigationDestination(for: MediaItem.self) { item in
                     DetailsView(item: item, store: session.store)
                 }

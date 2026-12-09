@@ -14,9 +14,12 @@ struct SeerrSettingsSection: View {
                 Text("Signed in as \(name ?? session.account.userName)  ·  \(client.session.baseURL.absoluteString)")
                     .font(.system(size: 29))
                     .accessibilityIdentifier("seerr.status")
-                Button("Sign Out of Seerr") { seerr.signOut() }
-                    .buttonStyle(CompactButtonStyle())
-                    .accessibilityIdentifier("seerr.signOut")
+                HStack(spacing: 24) {
+                    Button("Sign Out of Seerr") { seerr.signOut() }
+                        .accessibilityIdentifier("seerr.signOut")
+                    RegionMenu()
+                }
+                .buttonStyle(CompactButtonStyle())
             case .signedOut(let step):
                 signedOut(step, seerr: seerr)
             }
@@ -84,6 +87,33 @@ struct SeerrSettingsSection: View {
             .autocorrectionDisabled()
             .frame(width: 760)
             .accessibilityIdentifier("seerr.address")
+    }
+}
+
+/// The country whose streaming catalogues the library pages' "Popular on …" rows read.
+private struct RegionMenu: View {
+    static let regions = ["GB", "IE", "US", "CA", "AU", "NZ", "DE", "FR", "ES", "IT", "NL", "SE", "NO", "DK"]
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        let discover = session.discover
+        Menu {
+            ForEach(Self.regions, id: \.self) { code in
+                Button(Self.name(code)) { discover.region = code }
+            }
+        } label: {
+            Text(label)
+        }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("seerr.region")
+    }
+
+    private var label: String {
+        "Streaming in \(Self.name(session.discover.region))"
+    }
+
+    private static func name(_ code: String) -> String {
+        Locale.current.localizedString(forRegionCode: code) ?? code
     }
 }
 

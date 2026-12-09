@@ -26,7 +26,7 @@ final class DetailsUITests: XCTestCase {
             select(app.buttons["look.preset.\(preset)"], in: app)
 
             let movies = app.collectionViews["grid.Movies"]
-            openTab("Movies", showing: movies, in: app)
+            openGrid("Movies", in: app)
             select(movies.cells["HDR Demo"], in: app)
             XCTAssert(waitUntil(app.staticTexts["details.title"].label == "HDR Demo"), "HDR Demo did not open")
             for badge in ["4K", "HDR10", "5.1"] {
@@ -76,7 +76,7 @@ final class DetailsUITests: XCTestCase {
 
         // A show: cast from the series, badges from the episode Play starts, its look-alike.
         let shows = app.collectionViews["grid.Shows"]
-        openTab("Shows", showing: shows, in: app)
+        openGrid("Shows", in: app)
         select(shows.cells["Test Show"], in: app)
         XCTAssert(waitUntil(app.staticTexts["details.title"].label == "Test Show"), "Test Show did not open")
         XCTAssert(app.staticTexts["details.badge.HD"].waitForExistence(timeout: 10), "Test Show has no HD badge from its episode")

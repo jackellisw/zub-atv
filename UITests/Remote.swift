@@ -56,6 +56,23 @@ extension XCTestCase {
         remote.press(.down)
     }
 
+    /// Opens library `name`'s tab and, unless the tab already shows it, its full grid through the
+    /// page's All button. Returns the grid.
+    @discardableResult
+    func openGrid(_ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let grid = app.collectionViews["grid.\(name)"]
+        let all = app.buttons["library.\(name).all"]
+        focus(app.tabBars.buttons[name], in: app, file: file, line: line)
+        XCTAssert(waitUntil(grid.exists || all.exists, timeout: 5), "tab \(name) did not open", file: file, line: line)
+        if grid.exists {
+            remote.press(.down)
+        } else {
+            select(all, in: app, file: file, line: line)
+            XCTAssert(grid.waitForExistence(timeout: 10), "All did not open the \(name) grid", file: file, line: line)
+        }
+        return grid
+    }
+
     /// Home's row `name`, once it is on screen. Home builds rows only as they near the screen
     /// and the hero banner fills the top of it, so this moves focus down Home until the row is built.
     @discardableResult
