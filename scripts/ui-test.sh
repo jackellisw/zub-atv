@@ -12,8 +12,8 @@
 # simulators ("$ZEN_UI_SIM", "$ZEN_UI_SIM 2", ...) stay booted between runs; tests reset the app
 # with -reset. Each worker signs in as a Jellyfin user of its own (zen-wN from up.sh's .env.wN,
 # leased so that runs from other checkouts take others), so tests that change watched state or
-# resume points never meet. DiscoverUITests and HeroUITests change data every user sees (a
-# movie's TMDB id, Seerr requests), so they run one after the other, as zen, one run at a time.
+# resume points never meet. The tests that change data every user sees (a movie's TMDB id,
+# Seerr requests; see SHARED) run one after the other, as zen, one run at a time.
 set -euo pipefail
 # Bash reads a script as it runs it; the braces make it read this one whole first, so editing
 # it in a worktree never changes a run already going.
@@ -24,7 +24,9 @@ SIM_NAME="${ZEN_UI_SIM:-Zen ATV UI}"
 WORKERS=${ZEN_UI_WORKERS:-4}
 SERVER=scripts/test-server
 OUT=build/ui-tests
-SHARED=(DiscoverUITests HeroUITests)
+# The tests that change or read data every user sees (a movie's TMDB id, Seerr requests and
+# sign-ins, which Seerr only takes from zen): one job, as zen, one run at a time.
+SHARED="DiscoverUITests HeroUITests/testTrendingTitlesTakeTurnsAndOpen LibrarySectionsUITests/testMoviesAndShowsPages"
 [[ -f $SERVER/.env ]] || { echo "no $SERVER/.env; run scripts/test-server/up.sh" >&2; exit 1; }
 started=$SECONDS
 
@@ -40,16 +42,17 @@ changed_classes() { # ref
           echo PlayerUITests BrowseUITests ;;
         App/Sources/Discover/* | App/Sources/Search/* | App/Sources/Addons/* | \
           Packages/ZenKit/Sources/SeerrKit/* | Packages/ZenKit/Sources/AddonKit/* | Packages/ZenKit/Sources/ZenDiscover/*)
-          echo DiscoverUITests HeroUITests ;;
+          echo DiscoverUITests HeroUITests LibrarySectionsUITests ;;
         App/Sources/Setup/* | App/Sources/AppModel.swift | Packages/ZenKit/Sources/MediaBrowserKit/*)
           echo BrowseUITests EmbyUITests ;;
         Packages/ZenKit/Sources/EmbyKit/*) echo EmbyUITests ;;
         App/Sources/Browse/Details* | App/Sources/Browse/Cards.swift) echo DetailsUITests LookUITests ;;
-        App/Sources/Browse/HomeView.swift) echo BrowseUITests LookUITests HeroUITests ;;
+        App/Sources/Browse/HomeView.swift | App/Sources/Browse/HeroBanner.swift) echo BrowseUITests LookUITests HeroUITests ;;
         App/Sources/Browse/LookSettings.swift | App/Sources/Shared/LookViews.swift | App/Sources/Shared/Theme.swift | \
           Packages/ZenKit/Sources/ZenLook/*) echo LookUITests DetailsUITests HeroUITests ;;
-        App/Sources/Browse/LibraryGridView.swift | App/Sources/Browse/PosterGrid.swift) echo BrowseUITests LookUITests ;;
-        App/Sources/Browse/SettingsView.swift) echo LookUITests EmbyUITests DiscoverUITests ;;
+        App/Sources/Browse/LibraryGridView.swift | App/Sources/Browse/LibraryView.swift | App/Sources/Browse/LetterRail.swift | \
+          App/Sources/Browse/PosterGrid.swift) echo BrowseUITests LookUITests LibrarySectionsUITests ;;
+        App/Sources/Browse/SettingsView.swift) echo LookUITests EmbyUITests DiscoverUITests LibrarySectionsUITests ;;
         App/* | Packages/ZenKit/Sources/* | Packages/ZenKit/Package.* | UITests/* | project.yml | Config/* | \
           scripts/ui-test.sh | scripts/test-server/up.sh) echo "${ALL[@]}" ;;
       esac
@@ -98,17 +101,11 @@ else
 fi
 built=$SECONDS
 
-# 2. Jobs: one per class; the shared-data classes make one job together.
-classes=$(printf '%s\n' "${SELECTION[@]}" | cut -d/ -f1 | awk '!seen[$0]++')
-JOBS=()
-shared=""
-for class in $classes; do
-  if [[ " ${SHARED[*]} " == *" $class "* ]]; then shared+="$class "; else JOBS+=("$class"); fi
-done
-[[ -n $shared ]] && JOBS+=("shared:${shared% }")
-# Workers: each needs its own user from up.sh; without them, one worker as zen.
+# 2. Workers: each needs its own user from up.sh; without them, one worker as zen. No more than
+# one per class, plus one for the shared job.
 [[ -f $SERVER/.env.w1 ]] || { WORKERS=1; echo "ui-test: no $SERVER/.env.w1, so one worker as zen; run up.sh for more"; }
-((WORKERS > ${#JOBS[@]})) && WORKERS=${#JOBS[@]}
+classes=$(printf '%s\n' "${SELECTION[@]}" | cut -d/ -f1 | sort -u | wc -l)
+((WORKERS > classes + 1)) && WORKERS=$((classes + 1))
 
 # 3. The simulator pool: created once, kept booted.
 UDIDS=()
@@ -137,15 +134,36 @@ if ! curl -fsS -o /dev/null "$ADDON" 2>/dev/null; then
   for _ in {1..50}; do curl -fsS -o /dev/null "$ADDON" 2>/dev/null && break; sleep 0.1; done
 fi
 
-# 4. Workers take the longest job left (by the last run's times), one at a time. xcodebuild hands
-# TEST_RUNNER_<name> to the test process as <name>: the worker's user, or zen for shared jobs.
+# 4. Jobs: one per class, and one for the shared tests. Workers take the longest job left (by the
+# last run's times), one at a time. xcodebuild hands TEST_RUNNER_<name> to the test process as
+# <name>: the worker's user, or zen for the shared job.
 status=0
-python3 - "$XCTESTRUN" "$OUT" "$SERVER" "$(printf '%s\n' "${SELECTION[@]}")" "${UDIDS[@]}" -- "${JOBS[@]}" <<'PY' || status=$?
+python3 - "$XCTESTRUN" "$OUT" "$SERVER" "$SHARED" "${UDIDS[@]}" -- "${SELECTION[@]}" <<'PY' || status=$?
 import glob, json, os, queue, re, subprocess, sys, threading, time, urllib.request
-xctestrun, out, server, selection, *rest = sys.argv[1:]
+xctestrun, out, server, shared, *rest = sys.argv[1:]
 sep = rest.index("--")
-udids, jobs = rest[:sep], rest[sep + 1:]
-selection = selection.split("\n")
+udids, selection = rest[:sep], rest[sep + 1:]
+shared = shared.split()
+
+# Job name -> (-only-testing, -skip-testing) selectors. A job that ran whole classes has a
+# time worth ordering the next run by.
+jobs, whole = {}, {}
+def add(name, only, skip=(), is_whole=True):
+    only_list, skip_list = jobs.setdefault(name, ([], []))
+    only_list.extend(only)
+    skip_list.extend(skip)
+    whole[name] = whole.get(name, True) and is_whole
+for sel in selection:
+    cls = sel.split("/")[0]
+    if sel in shared or cls in shared:
+        add("shared", [sel], is_whole="/" not in sel)
+    elif "/" in sel:
+        add(cls, [sel], is_whole=False)
+    else:
+        tests = [s for s in shared if s.startswith(cls + "/")]
+        add(cls, [cls], tests)
+        if tests:
+            add("shared", tests)
 times_file = "build/ui-test-times.json"
 try:
     last = json.load(open(times_file))
@@ -218,7 +236,7 @@ if stale:
 
 pending = queue.Queue()
 # Unknown jobs guess 300 s; the shared job, which several classes make, goes first.
-for job in sorted(jobs, key=lambda j: -last.get(j, 900 if j.startswith("shared:") else 300)):
+for job in sorted(jobs, key=lambda j: -last.get(j, 900 if j == "shared" else 300)):
     pending.put(job)
 lock = threading.Lock()
 times, failed = {}, []
@@ -229,15 +247,15 @@ def run(worker, udid, own_user):
             job = pending.get_nowait()
         except queue.Empty:
             return
-        classes = job.removeprefix("shared:").split()
-        filters = [f"-only-testing:ZenMediaUITests/{s}" for s in selection if s.split("/")[0] in classes]
-        if job.startswith("shared:"):
-            wait_for("shared", "Discover or Hero tests")
-        user = env_file(f"{server}/.env" if job.startswith("shared:") else own_user)
+        only, skip = jobs[job]
+        filters = [f"-only-testing:ZenMediaUITests/{s}" for s in only] + [f"-skip-testing:ZenMediaUITests/{s}" for s in skip]
+        if job == "shared":
+            wait_for("shared", "shared-data tests")
+        user = env_file(f"{server}/.env" if job == "shared" else own_user)
         env = dict(os.environ)
         for key, value in {**env_file(f"{server}/.env.emby"), **user}.items():
             env[f"TEST_RUNNER_{key}"] = value
-        name = "-".join(classes)
+        name = job
         start = time.monotonic()
         with open(f"{out}/logs/{name}.log", "w") as log:
             code = subprocess.call(
@@ -247,13 +265,13 @@ def run(worker, udid, own_user):
                  "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "300"],
                 stdout=log, stderr=subprocess.STDOUT, env=env)
         seconds = time.monotonic() - start
-        if job.startswith("shared:"):
+        if job == "shared":
             held.remove(f"{LOCKS}/shared")
             os.unlink(f"{LOCKS}/shared")
         lines = [l.rstrip() for l in open(f"{out}/logs/{name}.log", errors="replace")
                  if re.match(r"^Test Case .*(passed|failed|skipped)|.*error:|Executed [0-9]+ test", l) and "BLSXPC" not in l]
         with lock:
-            if all(f.count("/") == 1 for f in filters):  # whole classes: a time worth ordering by
+            if whole[job]:
                 times[job] = seconds
             if code:
                 failed.append(name)
