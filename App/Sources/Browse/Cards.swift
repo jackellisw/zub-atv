@@ -62,46 +62,204 @@ extension EnvironmentValues {
     @Entry var showDetails = ShowDetailsAction()
 }
 
-/// 2:3 poster with the title under it, unless the look hides titles; opens the details page.
-struct PosterCard: View {
+// MARK: Card style
+
+/// How the look draws one row's cards: the artwork's shape and size, where the title goes,
+/// the corners and what focus does. Every card on a row of cards draws through `CardFace`.
+struct CardStyle: Equatable {
+    var shape: CardShape
+    var width: CGFloat
+    var captions: Captions
+    var radius: CGFloat
+    var focus: FocusEffect
+    /// How far a growing card scales: as far as it can without reaching its neighbours.
+    var growth: CGFloat
+
+    init(_ look: Preset, shape: CardShape, width: CGFloat, captions: Captions) {
+        self.shape = shape
+        self.width = width
+        self.captions = captions
+        radius = look.corners.radius
+        focus = look.focus
+        growth = min(1.08, 1 + 2 * (look.spacing.cards - 6) / width)
+    }
+
+    /// The cards of `kind`'s rows. Continue Watching and Next Up always say what they are.
+    init(_ look: Preset, _ kind: RowKind) {
+        let shape = look.cards.shape(for: kind)
+        let captions = kind == .resume && look.captions == .hidden ? .under : look.captions
+        self.init(look, shape: shape, width: look.posterSize.cardWidth(shape), captions: captions)
+    }
+
+    var height: CGFloat { width / shape.aspect }
+}
+
+/// The artwork with its badges, title and focus effect, laid out as `style` says.
+struct CardFace<Artwork: View, Badges: View>: View {
+    let style: CardStyle
+    let title: String
+    var subtitle: String?
+    /// The title reads in the primary text colour, as on cards that play.
+    var prominent = false
+    @ViewBuilder var artwork: Artwork
+    @ViewBuilder var badges: Badges
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            artwork
+                .frame(width: style.width, height: style.height)
+                .overlay { badges }
+                .overlay(alignment: .bottomLeading) {
+                    if style.captions == .inside { inside }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: style.radius, style: .continuous))
+                .modifier(FocusMark(style: style, isFocused: isFocused))
+            if style.captions == .under { under }
+        }
+        .scaleEffect(style.focus == .border && isFocused ? style.growth : 1)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+
+    private var under: some View {
+        VStack(alignment: .leading, spacing: prominent ? 4 : 2) {
+            Text(title)
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(prominent ? theme.text : theme.secondaryText)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(size: 21))
+                    .foregroundStyle(prominent ? theme.secondaryText : theme.secondaryText.opacity(0.8))
+            }
+        }
+        .lineLimit(1)
+        .frame(width: style.width, alignment: .leading)
+    }
+
+    /// The title over a dark fade at the foot of the artwork.
+    private var inside: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: style.shape == .poster ? 22 : 25, weight: .bold))
+                .lineLimit(2)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 14)
+        .padding(.top, 40)
+        .frame(width: style.width, alignment: .leading)
+        .background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+    }
+}
+
+/// What focus does to a card's artwork: tvOS's lift, a border round it, or a ring a little away.
+private struct FocusMark: ViewModifier {
+    let style: CardStyle
+    let isFocused: Bool
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        switch style.focus {
+        case .lift:
+            content.hoverEffect(.highlight)
+        case .border:
+            content.overlay {
+                RoundedRectangle(cornerRadius: style.radius, style: .continuous)
+                    .strokeBorder(theme.text, lineWidth: isFocused ? 4 : 0)
+            }
+        case .outline:
+            content.overlay {
+                RoundedRectangle(cornerRadius: style.radius + 7, style: .continuous)
+                    .strokeBorder(theme.text, lineWidth: 4)
+                    .padding(-9)
+                    .opacity(isFocused ? 1 : 0)
+            }
+        }
+    }
+}
+
+extension View {
+    /// tvOS's borderless style for the lift, which draws it; a plain press otherwise, so the
+    /// card's own border or ring is the only mark of focus.
+    @ViewBuilder
+    func cardButtonStyle(_ style: CardStyle) -> some View {
+        if style.focus == .lift {
+            buttonStyle(.borderless)
+        } else {
+            buttonStyle(CardPress())
+        }
+    }
+}
+
+private struct CardPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+// MARK: Rows
+
+/// A titled row of cards that scrolls sideways, spaced and titled as the look says.
+struct CardRow<Content: View>: View {
+    let title: String
+    let id: String
+    @ViewBuilder var content: Content
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(theme.rowTitleFont)
+                .foregroundStyle(theme.rowTitleColor)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: theme.cardSpacing) {
+                    content
+                }
+                .padding(.vertical, 28)
+            }
+            .scrollClipDisabled()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: Cards
+
+/// A movie, show or episode on a row of titles, in the look's card shape; opens the details page.
+struct ItemCard: View {
     let item: MediaItem
-    var width: CGFloat = 240
+    var kind = RowKind.titles
     /// How many of a show's new episodes the card stands for, in Recently Added.
     /// Above one, the card is the show: captioned with the count, opening the show.
     var newEpisodes = 1
     @Environment(Session.self) private var session
     @Environment(\.showDetails) private var showDetails
     @Environment(\.displayScale) private var scale
-    @Environment(\.theme) private var theme
     @Environment(\.look) private var look
 
     var body: some View {
+        let style = CardStyle(look, kind)
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 14) {
-                ArtworkView(ref: item.posterRef, pixelWidth: Int(width * scale))
-                    .frame(width: width, height: width * 1.5)
-                    .overlay(alignment: .topTrailing) { WatchedBadge(item: item) }
-                    .overlay(alignment: .bottom) { ProgressBar(progress: item.progress).padding(12) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .hoverEffect(.highlight)
-                if look.captions != .hidden {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                            .font(.system(size: 24, weight: .medium))
-                            .foregroundStyle(theme.secondaryText)
-                        if let subtitle {
-                            Text(subtitle)
-                                .font(.system(size: 21))
-                                .foregroundStyle(theme.secondaryText.opacity(0.8))
-                        }
-                    }
-                    .lineLimit(1)
-                    .frame(width: width, alignment: .leading)
+            CardFace(style: style, title: title, subtitle: subtitle) {
+                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
+            } badges: {
+                ZStack {
+                    WatchedBadge(item: item).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    ProgressBar(progress: item.progress).padding(12).frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
             .background { FocusReporter(ref: item.backdropRef) }
         }
-        .buttonStyle(.borderless)
+        .cardButtonStyle(style)
         .accessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -118,37 +276,26 @@ struct PosterCard: View {
     }
 }
 
-/// 16:9 card for Continue Watching and Next Up. Selecting it plays at once;
+/// A card for Continue Watching and Next Up. Selecting it plays at once;
 /// the details page is one long press away.
-struct LandscapeCard: View {
+struct ResumeCard: View {
     let item: MediaItem
-    var width: CGFloat = 420
     @Environment(Session.self) private var session
     @Environment(\.showDetails) private var showDetails
     @Environment(\.displayScale) private var scale
-    @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     var body: some View {
+        let style = CardStyle(look, .resume)
         Button { session.playback.play(item: item) } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                ArtworkView(ref: item.landscapeRef, pixelWidth: Int(width * scale))
-                    .frame(width: width, height: width * 9 / 16)
-                    .overlay(alignment: .bottom) { ProgressBar(progress: item.progress).padding(14) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .hoverEffect(.highlight)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.episode?.seriesName ?? item.name)
-                        .font(.system(size: 24, weight: .medium))
-                    Text(subtitle)
-                        .font(.system(size: 21))
-                        .foregroundStyle(theme.secondaryText)
-                }
-                .lineLimit(1)
-                .frame(width: width, alignment: .leading)
+            CardFace(style: style, title: item.episode?.seriesName ?? item.name, subtitle: subtitle, prominent: true) {
+                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
+            } badges: {
+                ProgressBar(progress: item.progress).padding(14).frame(maxHeight: .infinity, alignment: .bottom)
             }
             .background { FocusReporter(ref: item.backdropRef) }
         }
-        .buttonStyle(.borderless)
+        .cardButtonStyle(style)
         .accessibilityLabel(item.name)
         .contextMenu {
             Button("Go to \(item.kind == .episode ? "Show" : "Details")") { openDetails() }
@@ -173,38 +320,55 @@ struct LandscapeCard: View {
 /// An episode in a series' list: still, number and title, runtime, progress. Selecting it plays.
 struct EpisodeCard: View {
     let episode: MediaItem
-    var width: CGFloat = 400
     @Environment(Session.self) private var session
     @Environment(\.displayScale) private var scale
-    @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     var body: some View {
+        let style = CardStyle(look, shape: .landscape, width: 400, captions: .under)
         Button { session.playback.play(item: episode) } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                ArtworkView(ref: episode.landscapeRef, pixelWidth: Int(width * scale))
-                    .frame(width: width, height: width * 9 / 16)
-                    .overlay(alignment: .topTrailing) { WatchedBadge(item: episode) }
-                    .overlay(alignment: .bottom) { ProgressBar(progress: episode.progress).padding(14) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .hoverEffect(.highlight)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text([episode.episode?.number.map { "\($0)." }, episode.name].compactMap { $0 }.joined(separator: " "))
-                        .font(.system(size: 24, weight: .medium))
-                    Text(episode.runtime.map(Format.runtime) ?? " ")
-                        .font(.system(size: 21))
-                        .foregroundStyle(theme.secondaryText)
+            CardFace(style: style, title: title, subtitle: episode.runtime.map(Format.runtime) ?? " ", prominent: true) {
+                ArtworkView(ref: episode.landscapeRef, pixelWidth: Int(style.width * scale))
+            } badges: {
+                ZStack {
+                    WatchedBadge(item: episode).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    ProgressBar(progress: episode.progress).padding(14).frame(maxHeight: .infinity, alignment: .bottom)
                 }
-                .lineLimit(1)
-                .frame(width: width, alignment: .leading)
             }
         }
-        .buttonStyle(.borderless)
+        .cardButtonStyle(style)
         .accessibilityLabel(episode.name)
         .contextMenu {
             Button(episode.userData.played ? "Mark as Unwatched" : "Mark as Watched") {
                 Task { try? await session.setPlayed(!episode.userData.played, episode) }
             }
         }
+    }
+
+    private var title: String {
+        [episode.episode?.number.map { "\($0)." }, episode.name].compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+/// A rank on a Top 10 row: a tall outlined numeral that the poster beside it overlaps.
+struct RankNumber: View {
+    let rank: Int
+    /// The poster's height; the numeral stands as tall.
+    let height: CGFloat
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let numeral = Text("\(rank)").font(.system(size: height * 0.92, weight: .heavy)).monospacedDigit()
+        let edge: CGFloat = 3
+        ZStack {
+            ForEach(Array([(-edge, 0), (edge, 0), (0, -edge), (0, edge), (-edge, -edge), (edge, edge), (-edge, edge), (edge, -edge)].enumerated()), id: \.offset) { _, offset in
+                numeral.foregroundStyle(theme.secondaryText).offset(x: offset.0, y: offset.1)
+            }
+            numeral.foregroundStyle(theme.background)
+        }
+        .frame(height: height, alignment: .bottom)
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }
 

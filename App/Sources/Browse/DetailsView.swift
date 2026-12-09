@@ -102,7 +102,7 @@ struct DetailsView: View {
         let similar = session.extras.similar[item.id]
         if hasSimilar, similar.map({ !$0.isEmpty }) ?? !extrasSettled {
             Shelf(title: "More Like This", id: "details.similar", loading: similar == nil) {
-                ForEach(similar ?? []) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
+                ForEach(similar ?? []) { ItemCard(item: $0) }
             } placeholder: {
                 PosterPlaceholder()
             }
@@ -137,7 +137,7 @@ struct DetailsView: View {
             HStack(alignment: .center, spacing: 72) {
                 ArtworkView(ref: item.posterRef, pixelWidth: Int(400 * scale))
                     .frame(width: 400, height: 600)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4, style: .continuous))
                     .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
                 heroText
             }
@@ -301,6 +301,7 @@ private struct SeasonsSection: View {
     let episodes: [MediaItem]
     @State private var selected: ItemID?
     @FocusState private var focused: ItemID?
+    @Environment(\.theme) private var theme
 
     init(seasons: [MediaItem], episodes: [MediaItem], initial: ItemID?) {
         self.seasons = seasons
@@ -322,7 +323,7 @@ private struct SeasonsSection: View {
                 if let season { selected = season }
             }
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 40) {
+                LazyHStack(alignment: .top, spacing: theme.cardSpacing) {
                     ForEach(episodes.filter { $0.episode?.seasonID == selected }) { episode in
                         EpisodeCard(episode: episode)
                     }

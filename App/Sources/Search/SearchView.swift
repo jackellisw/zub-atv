@@ -68,7 +68,6 @@ final class SearchModel {
 struct SearchView: View {
     @State private var model: SearchModel
     @Environment(\.theme) private var theme
-    @Environment(\.look) private var look
 
     init(session: Session) {
         _model = State(initialValue: SearchModel(session: session))
@@ -77,15 +76,15 @@ struct SearchView: View {
     var body: some View {
         let results = model.results
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 44) {
+            VStack(alignment: .leading, spacing: theme.rowSpacing) {
                 if !results.library.isEmpty {
                     section("In your library", id: "search.library") {
-                        ForEach(results.library) { PosterCard(item: $0, width: look.posterSize.homePosterWidth) }
+                        ForEach(results.library) { ItemCard(item: $0) }
                     }
                 }
                 if !results.elsewhere.isEmpty {
                     section("Not in your library", id: "search.elsewhere") {
-                        ForEach(results.elsewhere) { TMDBPosterCard(title: $0, badge: TitleBadge($0.availability)) }
+                        ForEach(results.elsewhere) { TMDBCard(title: $0, badge: TitleBadge($0.availability)) }
                     }
                 }
                 note
@@ -99,18 +98,7 @@ struct SearchView: View {
     }
 
     private func section(_ title: String, id: String, @ViewBuilder cards: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 32, weight: .semibold))
-                .foregroundStyle(theme.secondaryText)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 44) { cards() }
-                    .padding(.vertical, 28)
-            }
-            .scrollClipDisabled()
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(id)
+        CardRow(title: title, id: id, content: cards)
     }
 
     @ViewBuilder

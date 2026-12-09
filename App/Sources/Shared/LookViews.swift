@@ -4,15 +4,20 @@ import ZenCache
 import ZenCore
 import ZenLook
 
-/// Behind every screen: the theme's dark colour, or a wash of the accent over it.
-/// Home's focused-backdrop mode draws its own layer on top (`FocusedBackdropView`).
+/// Behind every screen: the palette's background, solid or fading across the screen, with a
+/// wash of the accent over it when the look asks. Home's focused-backdrop mode draws its own
+/// layer on top (`FocusedBackdropView`).
 struct LookBackground: View {
     @Environment(\.look) private var look
     @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
-            theme.background
+            if let end = theme.backgroundEnd {
+                LinearGradient(colors: [theme.background, end], startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else {
+                theme.background
+            }
             if look.background == .accentGradient {
                 LinearGradient(
                     stops: [.init(color: theme.accent.opacity(0.45), location: 0), .init(color: theme.accent.opacity(0.08), location: 0.6), .init(color: .clear, location: 1)],
@@ -25,21 +30,29 @@ struct LookBackground: View {
 }
 
 extension PosterSize {
-    /// Poster card width in Home's rows.
-    var homePosterWidth: CGFloat {
-        switch self {
-        case .small: 160
-        case .medium: 200
-        case .large: 250
+    /// Points wide of a card of `shape` in a row.
+    func cardWidth(_ shape: CardShape) -> CGFloat {
+        switch (shape, self) {
+        case (.poster, .small): 160
+        case (.poster, .medium): 200
+        case (.poster, .large): 250
+        case (.landscape, .small): 340
+        case (.landscape, .medium): 420
+        case (.landscape, .large): 520
+        case (.wide, .small): 425
+        case (.wide, .medium): 525
+        case (.wide, .large): 650
         }
     }
+}
 
-    /// Continue Watching and Next Up card width.
-    var homeLandscapeWidth: CGFloat {
+extension CardShape {
+    /// Width over height.
+    var aspect: CGFloat {
         switch self {
-        case .small: 340
-        case .medium: 420
-        case .large: 520
+        case .poster: 2 / 3
+        case .landscape: 16 / 9
+        case .wide: 2
         }
     }
 }

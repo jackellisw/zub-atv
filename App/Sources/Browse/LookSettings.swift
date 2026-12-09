@@ -65,7 +65,9 @@ struct LookEditor: View {
     @FocusState private var nameFocused: Bool
 
     fileprivate enum Control: Hashable {
-        case posterSize, titles, details, grid(Library)
+        /// An option that changes cards on Home and in the grids.
+        case cards
+        case details, grid(Library)
     }
 
     private enum Naming { case new, rename }
@@ -77,6 +79,8 @@ struct LookEditor: View {
                 VStack(alignment: .leading, spacing: 44) {
                     header
                     presetSection
+                    colourSection(look)
+                    cardsSection(look)
                     homeSection(look)
                     librariesSection(look)
                     section("Details Page") {
@@ -85,6 +89,7 @@ struct LookEditor: View {
                         }
                         .focused($focus, equals: .details)
                     }
+                    layoutSection(look)
                 }
                 .padding(.vertical, 40)
                 .frame(width: 880, alignment: .leading)
@@ -169,24 +174,66 @@ struct LookEditor: View {
         .focusSection()
     }
 
-    private func homeSection(_ look: Preset) -> some View {
-        section("Home") {
+    private func colourSection(_ look: Preset) -> some View {
+        section("Colour") {
+            OptionRow(title: "Palette", value: look.palette.title, id: "look.option.palette") {
+                presets.edit { $0.palette = $0.palette.next }
+            }
             OptionRow(title: "Background", value: look.background.title, id: "look.option.background") {
                 presets.edit { $0.background = $0.background.next }
             }
             AccentPicker(selected: look.accent) { accent in presets.edit { $0.accent = accent } }
-            OptionRow(title: "Poster Size", value: look.posterSize.title, id: "look.option.posterSize") {
-                presets.edit { $0.posterSize = $0.posterSize.next }
+        }
+    }
+
+    private func cardsSection(_ look: Preset) -> some View {
+        section("Cards") {
+            Group {
+                OptionRow(title: "Size", value: look.posterSize.title, id: "look.option.posterSize") {
+                    presets.edit { $0.posterSize = $0.posterSize.next }
+                }
+                OptionRow(title: "Titles", value: look.captions.title, id: "look.option.titles") {
+                    presets.edit { $0.captions = $0.captions.next }
+                }
+                OptionRow(title: "Rows of Titles", value: look.cards.titles.title, id: "look.option.cards.titles") {
+                    presets.edit { $0.cards.titles = $0.cards.titles.next }
+                }
+                OptionRow(title: "Continue Watching", value: look.cards.resume.title, id: "look.option.cards.resume") {
+                    presets.edit { $0.cards.resume = $0.cards.resume.next }
+                }
+                OptionRow(title: "Trending", value: look.cards.numbersRanked ? "Top 10" : "Like Other Rows", id: "look.option.cards.ranked") {
+                    presets.edit { $0.cards.numbersRanked.toggle() }
+                }
+                OptionRow(title: "Focus", value: look.focus.title, id: "look.option.focus") {
+                    presets.edit { $0.focus = $0.focus.next }
+                }
+                OptionRow(title: "Corners", value: look.corners.title, id: "look.option.corners") {
+                    presets.edit { $0.corners = $0.corners.next }
+                }
             }
-            .focused($focus, equals: .posterSize)
-            OptionRow(title: "Titles", value: look.captions.title, id: "look.option.titles") {
-                presets.edit { $0.captions = $0.captions.next }
+            .focused($focus, equals: .cards)
+        }
+    }
+
+    private func layoutSection(_ look: Preset) -> some View {
+        section("Layout") {
+            OptionRow(title: "Navigation", value: look.navigation.title, id: "look.option.navigation") {
+                presets.edit { $0.navigation = $0.navigation.next }
             }
-            .focused($focus, equals: .titles)
-            Text("Rows")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(theme.secondaryText)
-                .padding(.top, 12)
+            OptionRow(title: "Home Banner", value: look.hero.title, id: "look.option.hero") {
+                presets.edit { $0.hero = $0.hero.next }
+            }
+            OptionRow(title: "Row Titles", value: look.rowTitles.title, id: "look.option.rowTitles") {
+                presets.edit { $0.rowTitles = $0.rowTitles.next }
+            }
+            OptionRow(title: "Spacing", value: look.spacing.title, id: "look.option.spacing") {
+                presets.edit { $0.spacing = $0.spacing.next }
+            }
+        }
+    }
+
+    private func homeSection(_ look: Preset) -> some View {
+        section("Home Rows") {
             let available = session.home.rows.map(\.lookID)
             ForEach(look.home.ordered(available), id: \.self) { row in
                 RowEditor(
@@ -252,8 +299,8 @@ struct LookEditor: View {
             switch control {
             case .grid(let library): self = .grid(library)
             case .details: self = sample.map(PreviewSubject.details) ?? .home
-            // Size and titles change grids as well as Home: keep a grid preview showing.
-            case .posterSize, .titles: if case .grid = current { self = current } else { self = .home }
+            // Card options change grids as well as Home: keep a grid preview showing.
+            case .cards: if case .grid = current { self = current } else { self = .home }
             case nil: self = .home
             }
         }
@@ -349,18 +396,18 @@ private struct RowEditor: View {
     }
 }
 
-/// The eight accents as swatches; the chosen one is ringed.
+/// The accents as swatches; the chosen one is ringed.
 private struct AccentPicker: View {
     let selected: Accent
     let choose: (Accent) -> Void
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 14) {
             Text("Accent").font(.system(size: 29))
             Spacer()
             ForEach(Accent.allCases, id: \.self) { accent in
                 Button { choose(accent) } label: {
-                    Circle().fill(accent.color).frame(width: 52, height: 52)
+                    Circle().fill(accent.color).frame(width: 44, height: 44)
                 }
                 .buttonStyle(SwatchStyle(isSelected: accent == selected))
                 .accessibilityIdentifier("look.accent.\(accent.rawValue)")
@@ -477,6 +524,49 @@ extension PosterSize {
 }
 
 extension DetailsStyle {
+    var title: String { rawValue.capitalized }
+}
+
+extension Palette {
+    var title: String { rawValue.capitalized }
+}
+
+extension Navigation {
+    var title: String {
+        switch self {
+        case .tabBar: "Top Tabs"
+        case .sideMenu: "Side Menu"
+        }
+    }
+}
+
+extension HeroStyle {
+    var title: String { rawValue.capitalized }
+}
+
+extension CardShape {
+    var title: String { rawValue.capitalized }
+}
+
+extension FocusEffect {
+    var title: String {
+        switch self {
+        case .lift: "Lift"
+        case .border: "Grow with Border"
+        case .outline: "Outline"
+        }
+    }
+}
+
+extension Corners {
+    var title: String { rawValue.capitalized }
+}
+
+extension RowTitleStyle {
+    var title: String { rawValue.capitalized }
+}
+
+extension Spacing {
     var title: String { rawValue.capitalized }
 }
 

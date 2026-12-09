@@ -4,6 +4,7 @@ import SwiftUI
 import ZenCache
 import ZenCore
 import ZenDiscover
+import ZenLook
 
 /// Home's hero banner: its titles and which one shows. The last list is kept in a small file
 /// in the account's cache folder, so the banner is on the first frame after launch; `refresh`
@@ -51,43 +52,56 @@ final class HeroModel {
     }
 }
 
-/// The banner across the top of Home, laid out like the Apple TV app's: a full-bleed backdrop
-/// that fades into the rows, the title's logo or name, one line of facts, the overview, a compact
-/// More Info button and page dots. It moves on every eight seconds with a crossfade until More
-/// Info takes focus; then left and right move between titles and Select opens one.
+/// The banner across the top of Home, in the look's hero style. The banner, laid out like the
+/// Apple TV app's: a full-bleed backdrop that fades into the rows, the title's logo or name, one
+/// line of facts, the overview, a compact More Info button and page dots. Focused, left and right
+/// on More Info move between titles. The billboard: taller, with a larger title, Play for a title
+/// the server has beside More Info, and no dots; left and right move between the buttons.
+/// Either moves on every eight seconds with a crossfade until a button takes focus.
 struct HeroBanner: View {
     static let fade = Animation.easeInOut(duration: 0.8)
     private static let interval = Duration.seconds(8)
-    /// How much of the screen's height the banner takes.
-    private static let share = 0.6
 
     /// How far above the banner the backdrop reaches: up to the top of the screen, under the
     /// tab bar, when the banner leads Home; nothing when a preset moved it down among the rows.
     var reach: CGFloat = 0
-    /// More Info took focus.
+    /// A button took focus.
     var onFocus: () -> Void = {}
 
     @Environment(Session.self) private var session
     @Environment(\.showDetails) private var showDetails
-    @FocusState private var focused: Bool
+    @Environment(\.look) private var look
+    @FocusState private var focused: Control?
+
+    private enum Control { case play, info }
 
     var body: some View {
         let hero = session.hero
         let carousel = hero.carousel
+        let billboard = look.hero == .billboard
         if let item = carousel.current {
             VStack(alignment: .leading, spacing: 30) {
-                HeroDetails(item: item)
+                HeroDetails(item: item, large: billboard)
                     .id(item.id)
                     .transition(.opacity)
-                HStack(spacing: 34) {
+                HStack(spacing: billboard ? 22 : 34) {
+                    if billboard, let media = media(item) {
+                        Button { play(media) } label: {
+                            Label("Play", systemImage: "play.fill")
+                        }
+                        .buttonStyle(CompactButtonStyle(prominent: true))
+                        .focused($focused, equals: .play)
+                        .accessibilityIdentifier("home.hero.play")
+                    }
                     // The banner's one focusable control, so Down lands on a row's first card
                     // rather than whichever card sits under the middle of a full-width banner.
                     Button { open(item) } label: {
                         Label("More Info", systemImage: "info.circle")
                     }
                     .buttonStyle(CompactButtonStyle())
-                    .focused($focused)
+                    .focused($focused, equals: .info)
                     .onMoveCommand { direction in
+                        guard !billboard else { return }
                         switch direction {
                         case .left: withAnimation(Self.fade) { hero.carousel.move(by: -1) }
                         case .right: withAnimation(Self.fade) { hero.carousel.move(by: 1) }
@@ -97,11 +111,13 @@ struct HeroBanner: View {
                     .accessibilityIdentifier("home.hero")
                     .accessibilityLabel(item.title)
                     .accessibilityValue([item.badge?.label, "\(carousel.index + 1) of \(carousel.items.count)"].compactMap { $0 }.joined(separator: ", "))
-                    PageDots(index: carousel.index, count: carousel.items.count)
+                    if !billboard {
+                        PageDots(index: carousel.index, count: carousel.items.count)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .bottomLeading)
-            .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * Self.share }
+            .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * (billboard ? 0.76 : 0.6) }
             // Up from any card in the row below comes back to the banner.
             .focusSection()
             .background {
@@ -109,7 +125,7 @@ struct HeroBanner: View {
                     .padding(.top, -reach)
                     .ignoresSafeArea(edges: .horizontal)
             }
-            .onChange(of: focused, initial: true) { _, focused in
+            .onChange(of: focused != nil, initial: true) { _, focused in
                 hero.carousel.isFocused = focused
                 if focused { onFocus() }
             }
@@ -126,6 +142,19 @@ struct HeroBanner: View {
         }
     }
 
+    /// The server's copy of a title, which Play can start.
+    private func media(_ item: HeroItem) -> MediaItem? {
+        guard case .library(let id) = item.destination else { return nil }
+        return try? session.store.fetch(.item(id))
+    }
+
+    /// A movie or episode plays; a show plays its next episode, or opens when there is none.
+    private func play(_ media: MediaItem) {
+        guard media.kind == .series else { return session.playback.play(item: media) }
+        let episodes = (try? session.store.fetch(.episodes(ofSeries: media.id))) ?? []
+        if let next = episodes.nextToPlay { session.playback.play(item: next) } else { showDetails(media) }
+    }
+
     private func open(_ item: HeroItem) {
         switch item.destination {
         case .library(let id):
@@ -139,6 +168,8 @@ struct HeroBanner: View {
 /// Logo or name, the facts line and the overview of one title.
 private struct HeroDetails: View {
     let item: HeroItem
+    /// The billboard's larger title and narrower, shorter overview.
+    var large = false
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
     /// The logo that has loaded; until then the title is text.
@@ -157,8 +188,8 @@ private struct HeroDetails: View {
                 Text(item.overview)
                     .font(.system(size: 26))
                     .foregroundStyle(theme.text.opacity(0.85))
-                    .lineLimit(3)
-                    .frame(maxWidth: 980, alignment: .leading)
+                    .lineLimit(large ? 2 : 3)
+                    .frame(maxWidth: large ? 860 : 980, alignment: .leading)
             }
         }
         .shadow(color: .black.opacity(0.35), radius: 12)
@@ -168,10 +199,10 @@ private struct HeroDetails: View {
     private var title: some View {
         if let logo = item.logo, shownLogo == logo || session.artwork.cachedImage(logo, width: Self.logoPixels) != nil {
             ArtworkView(ref: logo, pixelWidth: Self.logoPixels, contentMode: .fit, label: item.title)
-                .frame(maxWidth: 560, maxHeight: 150, alignment: .bottomLeading)
+                .frame(maxWidth: large ? 760 : 560, maxHeight: large ? 240 : 150, alignment: .bottomLeading)
         } else {
             Text(item.title)
-                .font(.system(size: 64, weight: .bold))
+                .font(.system(size: large ? 88 : 64, weight: large ? .heavy : .bold))
                 .lineLimit(2)
                 .frame(maxWidth: 1100, alignment: .leading)
                 .task(id: item.logo) {
