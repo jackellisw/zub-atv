@@ -25,12 +25,12 @@ final class ImageQualityUITests: XCTestCase {
             openTab("Settings", showing: app.buttons["look.customize"], in: app)
             select(app.buttons["look.preset.\(preset)"], in: app)
 
-            // Home: a focused card on Next Up (landscape in most looks) and on Recently Added.
+            // Home: a focused card on Next Up (stills) and on Recently Added (posters).
             focus(app.tabBars.buttons["Home"], in: app)
-            focus(homeRow("Next Up", in: app).buttons.element(boundBy: 1), in: app)
+            focus(secondCard(of: homeRow("Next Up", in: app)), in: app)
             settle()
             snapshot("\(name)-home-next-up")
-            focus(homeRow("Recently Added", in: app).buttons.element(boundBy: 1), in: app)
+            focus(secondCard(of: homeRow("Recently Added", in: app)), in: app)
             settle()
             snapshot("\(name)-home")
             expectSharp("\(preset) Home")
@@ -100,6 +100,14 @@ final class ImageQualityUITests: XCTestCase {
         print("image-check after \(screen): \(report.label)")
         XCTAssertGreaterThan(counts[0], 0, "no images checked by \(screen)", file: file, line: line)
         XCTAssertEqual(counts[1], 0, "undersized images by \(screen):\n\(report.value as? String ?? "")", file: file, line: line)
+    }
+
+    /// The row's second card from the left, by its name. Not `element(boundBy: 1)`: a card that
+    /// grows on focus starts higher, which puts it first in the order, so "second" would change
+    /// each time focus moved.
+    private func secondCard(of row: XCUIElement) -> XCUIElement {
+        let cards = row.buttons.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+        return cards.count > 1 ? row.buttons[cards[1].label] : row.buttons.firstMatch
     }
 
     private func settle(_ seconds: TimeInterval = 1.5) {
