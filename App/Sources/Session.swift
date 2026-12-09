@@ -36,6 +36,7 @@ final class Session {
     @ObservationIgnored var onUnauthorized: () -> Void = {}
     @ObservationIgnored private var watchers: [Task<Void, Never>] = []
     @ObservationIgnored private var refreshing: Task<Void, Never>?
+    @ObservationIgnored private var refreshAgain = false
 
     init(account: Account, device: ClientDevice) throws {
         let directory = CacheDirectory(account: account.key)
@@ -71,28 +72,43 @@ final class Session {
     }
 
     /// Syncs the library and Next Up, then the hero banner. Runs on launch, on return to the
-    /// foreground and from Settings; a call while one runs joins it.
+    /// foreground, from Settings and after a watched-state change. A call while one runs queues
+    /// one more, since the running sync may have read the server before the change.
     func refresh() {
-        guard refreshing == nil else { return }
+        guard refreshing == nil else { refreshAgain = true; return }
         refreshing = Task {
-            async let library: Void? = try? sync.sync()
-            async let nextUp: Void = home.refreshNextUp()
-            _ = await (library, nextUp)
-            // After the sync, so a trending title the server just got opens the server's copy.
-            await hero.refresh(from: seerr)
+            repeat {
+                refreshAgain = false
+                async let library: Void? = try? sync.sync()
+                async let nextUp: Void = home.refreshNextUp()
+                _ = await (library, nextUp)
+                // After the sync, so a trending title the server just got opens the server's copy.
+                await hero.refresh(from: seerr)
+            } while refreshAgain
             refreshing = nil
         }
     }
 
+    /// Marks a movie, an episode, a season or a whole series watched or unwatched. The cache
+    /// changes first, with the show's counts worked out the way the server will, so every page
+    /// shows it at once; then the server, then a sync that brings in the server's own values.
+    /// A failed call puts the rows back.
     func setPlayed(_ played: Bool, _ item: MediaItem) async throws {
-        try await server.setPlayed(played, item: item.id)
-        // Show the change now; the refresh below brings in what the server
-        // changed with it (a series' episodes, Next Up).
-        var updated = item
-        updated.userData.played = played
-        updated.userData.position = 0
-        if played { updated.userData.lastPlayed = Date() }
-        try await store.upsert([updated])
+        let show: ItemID = switch item.placement {
+        case .standalone: item.id
+        case .season(let series, _): series
+        case .episode(let episode): episode.seriesID
+        }
+        let rows = (try? store.fetch(.show(show))).flatMap { $0.isEmpty ? nil : $0 } ?? [item]
+        let changed = rows.markingPlayed(played, item.id, at: Date())
+        let before = rows.filter { row in changed.contains { $0.id == row.id } }
+        try await store.upsert(changed)
+        do {
+            try await server.setPlayed(played, item: item.id)
+        } catch {
+            try? await store.upsert(before)
+            throw error
+        }
         refresh()
     }
 

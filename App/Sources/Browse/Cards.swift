@@ -340,6 +340,7 @@ struct EpisodeCard: View {
         }
         .cardButtonStyle(style)
         .accessibilityLabel(episode.name)
+        .accessibilityValue(episode.userData.played ? "Watched" : "")
         .contextMenu {
             Button(episode.userData.played ? "Mark as Unwatched" : "Mark as Watched") {
                 Task { try? await session.setPlayed(!episode.userData.played, episode) }

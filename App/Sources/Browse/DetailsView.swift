@@ -24,6 +24,8 @@ struct DetailsView: View {
     @State private var extrasSettled = false
     /// Scrolled past the hero, so the backdrop dims under the rows.
     @State private var scrolledDown = false
+    /// Asking before a whole show is marked watched or unwatched.
+    @State private var confirmingShow = false
 
     init(item: MediaItem, store: LibraryStore) {
         _item = State(initialValue: item)
@@ -54,7 +56,9 @@ struct DetailsView: View {
                         item.kind == .series ? height * 0.88 : height
                     }
                 if !seasons.isEmpty {
-                    SeasonsSection(seasons: seasons, episodes: episodes, initial: target?.episode?.seasonID)
+                    SeasonsSection(seasons: seasons, episodes: episodes, initial: target?.episode?.seasonID) { season in
+                        setPlayed(!season.userData.played, season)
+                    }
                 }
                 moreLikeThis
                 castAndCrew
@@ -236,7 +240,12 @@ struct DetailsView: View {
                     .accessibilityIdentifier("details.startOver")
                 }
             }
-            Button(action: toggleWatched) {
+            if item.kind != .episode {
+                TrailerButton(trailers: session.extras.trailers[item.id], id: "details.trailer", playFile: playTrailer)
+            }
+            Button {
+                if item.kind == .series { confirmingShow = true } else { setPlayed(!item.userData.played, item) }
+            } label: {
                 if item.userData.played {
                     Label("Mark Unwatched", systemImage: "eye.slash")
                 } else {
@@ -247,6 +256,19 @@ struct DetailsView: View {
         }
         .buttonStyle(CompactButtonStyle())
         .focusSection()
+        .confirmationDialog(
+            item.userData.played ? "Mark all of \(item.name) as unwatched?" : "Mark all of \(item.name) as watched?",
+            isPresented: $confirmingShow, titleVisibility: .visible
+        ) {
+            Button(item.userData.played ? "Mark Every Episode Unwatched" : "Mark Every Episode Watched") {
+                setPlayed(!item.userData.played, item)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(item.userData.played
+                 ? "Every episode in every season loses its watched mark and resume point."
+                 : "Every episode in every season is marked watched, and resume points are cleared.")
+        }
     }
 
     private func playTitle(_ target: MediaItem) -> String {
@@ -255,11 +277,27 @@ struct DetailsView: View {
         return "Resume\(episode) \(Format.timestamp(target.userData.position))"
     }
 
-    private func toggleWatched() {
-        let item = item
+    /// The server's first trailer file, from its start, in the app's player.
+    private func playTrailer() {
+        let (server, id, name) = (session.server, item.id, "\(item.name) · Trailer")
+        session.playback.play(.init(id: "trailer-\(id)", name: name)) {
+            guard let trailer = try await server.localTrailers(of: id).first else { throw TrailerGone() }
+            var source = try await server.playbackSource(for: trailer)
+            source.title = name
+            source.startPosition = 0
+            return (source, nil)
+        }
+    }
+
+    private struct TrailerGone: LocalizedError {
+        var errorDescription: String? { "The server no longer has this trailer." }
+    }
+
+    /// Marks this title, or one of its seasons, watched or unwatched; the page shows it at once.
+    private func setPlayed(_ played: Bool, _ target: MediaItem) {
         Task {
             do {
-                try await session.setPlayed(!item.userData.played, item)
+                try await session.setPlayed(played, target)
                 failure = nil
             } catch {
                 failure = Format.error(error)
@@ -295,33 +333,31 @@ struct DetailsView: View {
     }
 }
 
-/// Season tabs over that season's episodes. Moving focus onto a tab switches season.
+/// Season tabs over that season's episodes. Moving focus onto a tab switches season; a long
+/// press on a tab marks the whole season watched or unwatched.
 private struct SeasonsSection: View {
     let seasons: [MediaItem]
     let episodes: [MediaItem]
+    let togglePlayed: (MediaItem) -> Void
     @State private var selected: ItemID?
-    @FocusState private var focused: ItemID?
     @Environment(\.theme) private var theme
 
-    init(seasons: [MediaItem], episodes: [MediaItem], initial: ItemID?) {
+    init(seasons: [MediaItem], episodes: [MediaItem], initial: ItemID?, togglePlayed: @escaping (MediaItem) -> Void) {
         self.seasons = seasons
         self.episodes = episodes
+        self.togglePlayed = togglePlayed
         _selected = State(initialValue: initial ?? seasons.first?.id)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                ForEach(seasons) { season in
-                    Button(season.name) { selected = season.id }
-                        .buttonStyle(SeasonTabStyle(isSelected: season.id == selected))
-                        .focused($focused, equals: season.id)
+            SeasonTabs(seasons: seasons.map { ($0.id, $0.name) }, selected: $selected) { id in
+                if let season = seasons.first(where: { $0.id == id }) {
+                    Button(season.userData.played ? "Mark Season Unwatched" : "Mark Season Watched") { togglePlayed(season) }
                 }
             }
-            .focusSection()
-            .onChange(of: focused) { _, season in
-                if let season { selected = season }
-            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("details.seasons")
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: theme.cardSpacing) {
                     ForEach(episodes.filter { $0.episode?.seasonID == selected }) { episode in
@@ -335,31 +371,5 @@ private struct SeasonsSection: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("details.episodes")
-    }
-}
-
-private struct SeasonTabStyle: ButtonStyle {
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Styled(configuration: configuration, isSelected: isSelected)
-    }
-
-    private struct Styled: View {
-        let configuration: Configuration
-        let isSelected: Bool
-        @Environment(\.isFocused) private var isFocused
-        @Environment(\.theme) private var theme
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 26, weight: .semibold))
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
-                .background(Capsule().fill(isFocused ? theme.accent : isSelected ? theme.surface.opacity(1.6) : .clear))
-                .scaleEffect(isFocused ? 1.06 : 1)
-                .animation(.easeOut(duration: 0.16), value: isFocused)
-        }
     }
 }
