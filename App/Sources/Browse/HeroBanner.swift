@@ -67,7 +67,7 @@ struct HeroBanner: View {
     /// How far down the screen the banner reaches from the top edge, of tvOS's 1080 points: enough
     /// that the first row shows only its title and a sliver of its cards. (A container-relative
     /// frame would measure the scroll view inside its insets.)
-    private static let depth: CGFloat = 990
+    private static let depth: CGFloat = 970
 
     /// How far above the banner the backdrop reaches: up to the top of the screen, under the
     /// tab bar, when the banner leads Home; nothing when a preset moved it down among the rows.
