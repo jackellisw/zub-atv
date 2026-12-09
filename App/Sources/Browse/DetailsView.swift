@@ -178,10 +178,10 @@ struct DetailsView: View {
     @ViewBuilder
     private var title: some View {
         if let logo = item.logoRef, look.details != .minimal {
-            let loaded = shownLogo == logo || session.artwork.cachedImage(logo, width: 1200) != nil
+            let loaded = shownLogo == logo || session.artwork.cachedImage(logo, width: Int(640 * scale)) != nil
             ZStack(alignment: .bottomLeading) {
                 if !loaded { name }
-                ArtworkView(ref: logo, pixelWidth: 1200, contentMode: .fit, label: item.name) {
+                ArtworkView(ref: logo, pixelWidth: Int(640 * scale), contentMode: .fit, label: item.name) {
                     shownLogo = logo
                     ArtworkClock.shared?.detailsShown("logo")
                 }
@@ -319,7 +319,7 @@ struct DetailsView: View {
     }
 
     private var fullBleedBackdrop: some View {
-        ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: 1920) { ArtworkClock.shared?.detailsShown("backdrop") }
+        ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: Int(1920 * scale)) { ArtworkClock.shared?.detailsShown("backdrop") }
             .overlay {
                 LinearGradient(
                     stops: [.init(color: theme.background.opacity(0.2), location: 0), .init(color: theme.background.opacity(0.97), location: 0.85)],

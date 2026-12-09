@@ -34,6 +34,7 @@ private struct RootView: View {
             case .ready(let session): MainView(session: session)
             }
         }
+        .overlay(alignment: .bottomTrailing) { ImageCheckReport() }
         .preferredColorScheme(.dark)
         .look(model.presets.look)
         .environment(model)

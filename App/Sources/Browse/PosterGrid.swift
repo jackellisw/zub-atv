@@ -98,6 +98,17 @@ struct GridLook: Equatable {
         }
     }
 
+    /// How much bigger focus draws a cell's artwork: tvOS's lift, or the border's growth.
+    /// A list row brightens and does not grow.
+    var focusScale: CGFloat {
+        guard style != .list else { return 1 }
+        return switch focus {
+        case .lift: liftScale(CGSize(width: artworkWidth, height: artworkWidth * aspect))
+        case .border: 1.08
+        case .outline: 1
+        }
+    }
+
     /// Height over width of the artwork.
     var aspect: CGFloat { style == .landscape ? 9 / 16 : 1.5 }
 
@@ -144,9 +155,10 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     private var prefetching: [ItemID: Task<Void, Never>] = [:]
 
     private var rendition: ArtworkRendition {
-        let scale = traitCollection.displayScale
+        // Decoded for the size focus grows the artwork to, with the corners cut to match.
+        let pixels = traitCollection.displayScale * look.focusScale
         return ArtworkRendition(
-            width: Int(look.artworkWidth * scale), cornerRadius: Int(look.cornerRadius * scale),
+            width: Int((look.artworkWidth * pixels).rounded(.up)), cornerRadius: Int(look.cornerRadius * pixels),
             size: CGSize(width: look.artworkWidth, height: look.artworkWidth * look.aspect),
             pointRadius: look.cornerRadius, placeholder: look.palette.surface.uiColor
         )
@@ -300,7 +312,17 @@ private final class ArtworkLoader {
         view.image = ref.flatMap { artwork.cachedImage($0, width: rendition.width, cornerRadius: rendition.cornerRadius) }
             .map { UIImage(cgImage: $0) } ?? placeholder
         showsArtwork = view.image !== placeholder || ref == nil
+        check()
         resume()
+    }
+
+    /// Debug builds: checks the artwork on show against the size it is drawn at, grown by `growth`.
+    func check(growth: CGFloat = 1) {
+        guard showsArtwork, let ref, let rendition, let image = view.image?.cgImage else { return }
+        ImageCheck.check(
+            ref.checkID, decoded: CGSize(width: image.width, height: image.height), requestedWidth: rendition.width,
+            points: rendition.size, scale: view.traitCollection.displayScale, growth: growth
+        )
     }
 
     /// Fetches the artwork unless it is showing or on its way.
@@ -312,6 +334,7 @@ private final class ArtworkLoader {
             else { return }
             view.image = UIImage(cgImage: decoded)
             showsArtwork = true
+            check()
             ArtworkClock.shared?.cellShowedImage()
         }
     }
@@ -449,13 +472,13 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         guard let look else { return }
         let focused = isFocused
         let color = Self.titleColor(look, focused: focused)
-        coordinator.addCoordinatedAnimations {
+        coordinator.addCoordinatedAnimations({
             self.title.textColor = color
             switch look.focus {
             case .lift:
                 break
             case .border:
-                let growth: CGFloat = 1.08
+                let growth = look.focusScale
                 self.image.transform = focused ? CGAffineTransform(scaleX: growth, y: growth) : .identity
                 self.image.layer.borderWidth = focused ? 4 : 0
                 let push = self.image.bounds.height * (growth - 1) / 2
@@ -463,7 +486,14 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
             case .outline:
                 self.ring?.isHidden = !focused
             }
-        }
+        }, completion: { [weak self] in self?.checkFocused() })
+    }
+
+    /// Debug builds: checks the artwork at the size focus grew it to, as measured on screen.
+    private func checkFocused() {
+        guard isFocused, let look, image.bounds.width > 0 else { return }
+        let focused = look.focus == .lift ? image.focusedFrameGuide.layoutFrame.width : image.frame.width
+        loader.check(growth: focused / image.bounds.width)
     }
 
     private static func titleColor(_ look: GridLook, focused: Bool) -> UIColor {

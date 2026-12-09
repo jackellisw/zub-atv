@@ -21,6 +21,8 @@ final class FakeServer: MediaServer {
         var fullPulls = 0
         /// Every id asked for through `items(_:)`, in order.
         var fetched: [ItemID] = []
+        /// The JPEG quality image URLs ask for.
+        var imageQuality = 90
     }
 
     let state = Mutex(State())
@@ -93,7 +95,8 @@ final class FakeServer: MediaServer {
     }
 
     func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL {
-        URL(string: "https://fake.test/Items/\(ref.item)/Images/\(ref.kind.rawValue)?tag=\(ref.tag)&maxWidth=\(maxWidth)")!
+        let quality = state.withLock { $0.imageQuality }
+        return URL(string: "https://fake.test/Items/\(ref.item)/Images/\(ref.kind.rawValue)?tag=\(ref.tag)&maxWidth=\(maxWidth)&quality=\(quality)")!
     }
 
     func continueWatching() async throws -> [MediaItem] { throw FakeError() }

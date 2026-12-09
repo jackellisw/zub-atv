@@ -128,6 +128,18 @@ private func poster() -> ImageRef { ImageRef(item: ItemID(rawValue: UUID().uuidS
     #expect(relaunched.cachedImage(ref, width: 100) != nil)
 }
 
+@Test func aChangedRequestFetchesAgainAfterRelaunch() async throws {
+    let server = FakeServer()
+    let directory = temporaryCache()
+    let ref = poster()
+    _ = try await ArtworkCache(directory: directory, server: server, session: ImageStub.session).image(ref, width: 100)
+
+    server.state.withLock { $0.imageQuality = 96 }
+    _ = try await ArtworkCache(directory: directory, server: server, session: ImageStub.session).image(ref, width: 100)
+
+    #expect(ImageStub.count(server.imageURL(ref, maxWidth: 100)) == 1)
+}
+
 @Test func eachWidthIsItsOwnImage() async throws {
     let server = FakeServer()
     let cache = ArtworkCache(directory: temporaryCache(), server: server, session: ImageStub.session)

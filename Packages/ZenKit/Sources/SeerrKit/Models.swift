@@ -93,14 +93,22 @@ public enum RequestStatus: Hashable, Sendable {
 public struct TMDBImage: Hashable, Codable, Sendable {
     public var path: String
 
-    /// TMDB's fixed widths. Posters show at `w500`/`w780` on a 4K TV, backdrops at `w1280` or `original`.
-    public enum Size: String, Sendable {
+    /// TMDB's fixed widths, which it serves for every kind of image, scaled up past the upload when need be.
+    public enum Size: String, Sendable, CaseIterable {
         case w342, w500, w780, w1280, original
+
+        /// The smallest size at least `pixels` wide; `original` above 1280.
+        public static func atLeast(_ pixels: Int) -> Size {
+            allCases.first { size in Int(size.rawValue.dropFirst()).map { $0 >= pixels } ?? true } ?? .original
+        }
     }
 
     public func url(_ size: Size) -> URL {
         URL(string: "https://image.tmdb.org/t/p/\(size.rawValue)\(path)")!
     }
+
+    /// The image at the smallest size at least `pixels` wide.
+    public func url(width pixels: Int) -> URL { url(.atLeast(pixels)) }
 }
 
 /// A movie or show from TMDB, as discover rows and search list it.

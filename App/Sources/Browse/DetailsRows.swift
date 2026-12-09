@@ -27,12 +27,14 @@ struct Shelf<Content: View, Placeholder: View>: View {
 struct PersonCard: View {
     let person: Person
     static let size: CGFloat = 150
+    /// How much the card grows when focused.
+    static let focusScale: CGFloat = 1.12
     @Environment(\.theme) private var theme
 
     var body: some View {
         NavigationLink(value: person) {
             VStack(spacing: 14) {
-                Headshot(person: person, size: Self.size).overlay(FocusRing())
+                Headshot(person: person, size: Self.size, growth: Self.focusScale).overlay(FocusRing())
                 VStack(spacing: 2) {
                     Text(person.name)
                         .font(.system(size: 23, weight: .medium))
@@ -71,7 +73,7 @@ struct PersonCard: View {
 
             var body: some View {
                 configuration.label
-                    .scaleEffect(isFocused ? (configuration.isPressed ? 1.04 : 1.12) : 1, anchor: .top)
+                    .scaleEffect(isFocused ? (configuration.isPressed ? 1.04 : PersonCard.focusScale) : 1, anchor: .top)
                     .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 16, y: 10)
                     .animation(.easeOut(duration: 0.16), value: isFocused)
                     .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
@@ -110,11 +112,13 @@ struct PosterPlaceholder: View {
 struct Headshot: View {
     let person: Person
     let size: CGFloat
+    /// How much bigger focus draws it.
+    var growth: CGFloat = 1
     @Environment(\.displayScale) private var scale
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ArtworkView(ref: person.image, pixelWidth: Int(size * scale), label: person.name)
+        ArtworkView(ref: person.image, pixelWidth: Int((size * scale * growth).rounded(.up)), growth: growth, label: person.name)
             .overlay {
                 if person.image == nil {
                     Text(person.initials)

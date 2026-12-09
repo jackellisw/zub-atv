@@ -264,7 +264,7 @@ func typedAddressesBecomeCandidateURLs(text: String, expected: [String]) {
     let account = Account(kind: .jellyfin, server: "s", serverName: "S", baseURL: URL(string: "http://tv.local:8096")!, user: "u", userName: "U", token: "tok")
     let server = JellyfinServer(account: account, device: device)
     let url = server.imageURL(ImageRef(item: "abc", kind: .backdrop, tag: "t1"), maxWidth: 1920)
-    #expect(url.absoluteString == "http://tv.local:8096/Items/abc/Images/Backdrop?maxWidth=1920&quality=90&tag=t1")
+    #expect(url.absoluteString == "http://tv.local:8096/Items/abc/Images/Backdrop?maxWidth=1920&quality=96&tag=t1")
 }
 
 @Test func signInResponsesDecode() throws {

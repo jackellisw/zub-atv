@@ -8,8 +8,10 @@ import ZenLook
 /// the same frame; a miss loads off the main thread and fills in when ready.
 struct ArtworkView: View {
     let ref: ImageRef?
-    /// Pixels wide to decode at.
+    /// Pixels wide to decode at: the points it is drawn at, times the screen scale and `growth`.
     let pixelWidth: Int
+    /// How much bigger focus draws it.
+    var growth: CGFloat = 1
     var contentMode = ContentMode.fill
     /// What VoiceOver reads for the image; without one, the image is decorative.
     var label: String?
@@ -36,6 +38,7 @@ struct ArtworkView: View {
                 theme.surface
             }
         }
+        .imageCheck(ref?.checkID, image, requestedWidth: pixelWidth, growth: growth, fill: contentMode == .fill)
         .task(id: ref) {
             guard let ref else { return }
             if let hit = session.artwork.cachedImage(ref, width: pixelWidth) {
@@ -92,6 +95,26 @@ struct CardStyle: Equatable {
     }
 
     var height: CGFloat { width / shape.aspect }
+
+    /// How much bigger focus draws the artwork: tvOS's lift, or the border's growth.
+    var focusScale: CGFloat {
+        switch focus {
+        case .lift: liftScale(CGSize(width: width, height: height))
+        case .border: growth
+        case .outline: 1
+        }
+    }
+
+    /// Pixels wide to decode the artwork at, on a screen of `scale`, so it stays sharp when focused.
+    func pixelWidth(_ scale: CGFloat) -> Int { Int((width * scale * focusScale).rounded(.up)) }
+}
+
+/// How much tvOS's lift grows artwork drawn at `size` points: its longer side by 42 points, in
+/// SwiftUI's `hoverEffect(.highlight)` and UIKit's `adjustsImageWhenAncestorFocused` alike.
+/// Measured on the Apple TV 4K simulator: posters 160 to 240 points wide grow 1.18 to 1.11 times,
+/// landscape cards 340 to 420 points wide 1.12 to 1.10 times.
+func liftScale(_ size: CGSize) -> CGFloat {
+    1 + 42 / max(size.width, size.height)
 }
 
 /// The artwork with its badges, title and focus effect, laid out as `style` says.
@@ -252,7 +275,7 @@ struct ItemCard: View {
         let style = CardStyle(look, kind)
         Button(action: open) {
             CardFace(style: style, title: title, subtitle: subtitle) {
-                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
+                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
                 ZStack {
                     WatchedBadge(item: item).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -291,7 +314,7 @@ struct ResumeCard: View {
         let style = CardStyle(look, .resume)
         Button { showDetails(item) } label: {
             CardFace(style: style, title: item.episode?.seriesName ?? item.name, subtitle: subtitle, prominent: true) {
-                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
+                ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
                 ProgressBar(progress: item.progress).padding(14).frame(maxHeight: .infinity, alignment: .bottom)
             }
@@ -330,7 +353,7 @@ struct EpisodeCard: View {
         let style = CardStyle(look, shape: .landscape, width: 400, captions: .under)
         Button { session.playback.play(item: episode) } label: {
             CardFace(style: style, title: title, subtitle: episode.runtime.map(Format.runtime) ?? " ", prominent: true) {
-                ArtworkView(ref: episode.landscapeRef, pixelWidth: Int(style.width * scale))
+                ArtworkView(ref: episode.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
                 ZStack {
                     WatchedBadge(item: episode).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

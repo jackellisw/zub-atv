@@ -187,6 +187,22 @@ struct TestServer: Sendable {
     static var main: TestServer? { load(.jellyfin, prefix: "JELLYFIN_") }
     /// The 425-movie server (scripts/test-server/bulk-up.sh).
     static var bulk: TestServer? { load(.jellyfin, prefix: "BULK_JELLYFIN_") }
+    /// The bulk server from the environment (scripts/perf-ui.sh) or from the .env bulk-up.sh writes.
+    static var bulkOrLocal: TestServer? {
+        if let server = TestServer.bulk { return server }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        guard let text = try? String(contentsOf: root.appending(path: "scripts/test-server/bulk/.env"), encoding: .utf8) else { return nil }
+        let env = Dictionary(text.split(separator: "\n").compactMap { line -> (String, String)? in
+            let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
+            return parts.count == 2 ? (parts[0], parts[1]) : nil
+        }, uniquingKeysWith: { $1 })
+        guard let url = env["JELLYFIN_URL"], let user = env["JELLYFIN_USER"], let password = env["JELLYFIN_PASSWORD"] else { return nil }
+        return TestServer(
+            kind: .jellyfin, url: url, user: user, password: password, userID: env["JELLYFIN_USER_ID"], token: env["JELLYFIN_TOKEN"],
+            serverID: env["JELLYFIN_SERVER_ID"], serverName: env["JELLYFIN_SERVER_NAME"]
+        )
+    }
+
     /// The Emby server (scripts/test-server/emby-up.sh).
     static var emby: TestServer? { load(.emby, prefix: "EMBY_") }
 

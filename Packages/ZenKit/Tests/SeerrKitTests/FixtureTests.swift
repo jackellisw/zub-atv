@@ -154,3 +154,12 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     let session = SeerrSession(baseURL: URL(string: "http://seerr.local:5055")!, cookie: "s%3Aabc.def")
     #expect(try JSONDecoder().decode(SeerrSession.self, from: JSONEncoder().encode(session)) == session)
 }
+
+@Test func imageSizeIsTheSmallestAtLeastAsWide() {
+    #expect(TMDBImage.Size.atLeast(1) == .w342)
+    #expect(TMDBImage.Size.atLeast(342) == .w342)
+    #expect(TMDBImage.Size.atLeast(343) == .w500)
+    #expect(TMDBImage.Size.atLeast(880) == .w1280)
+    #expect(TMDBImage.Size.atLeast(1281) == .original)
+    #expect(TMDBImage(path: "/a.jpg").url(width: 3840).absoluteString == "https://image.tmdb.org/t/p/original/a.jpg")
+}
