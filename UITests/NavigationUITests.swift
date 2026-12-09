@@ -118,7 +118,106 @@ final class NavigationUITests: XCTestCase {
         }
     }
 
+    /// Holding Down from the top of Home runs through every row to the last, and holding Up
+    /// runs back to the tab bar, without sticking on the banner or any row on the way.
+    func testHoldingUpAndDownRunsThroughHome() throws {
+        launchSignedIn(app, to: server)
+        XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
+        homeRow("Next Up", in: app)
+        focus(app.tabBars.buttons["Home"], in: app)
+
+        for (way, move) in moves {
+            move(.down)
+            expectFocus(in: app.otherElements["home.Shows"], "\(way) Down from the top of Home")
+            move(.up)
+            XCTAssert(waitUntil(self.app.tabBars.buttons["Home"].hasFocus, timeout: 3),
+                      "\(way) Up should run back to the tab bar; focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+        }
+    }
+
+    /// The same on a library page, with Seerr's rows (built as they near the screen) between
+    /// the library's own rows and All Movies at the foot.
+    func testHoldingUpAndDownRunsThroughALibraryPage() async throws {
+        _ = try await SeerrTestServer.ready()
+        launchSignedIn(app, to: server)
+        XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
+        openTab("Settings", showing: app.buttons["look.customize"], in: app)
+        select(app.buttons["seerr.signIn"], in: app)
+        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        focus(app.tabBars.buttons["Movies"], in: app)
+        XCTAssert(app.otherElements["library.Movies.Trending"].appears(within: 20), "Trending never loaded")
+        pause(2)
+
+        for (way, move) in moves {
+            move(.down)
+            XCTAssert(waitUntil(self.app.buttons["library.Movies.allRow"].hasFocus, timeout: 3),
+                      "\(way) Down should reach All Movies at the foot of the page; focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+            move(.up)
+            XCTAssert(waitUntil(self.app.tabBars.buttons["Movies"].hasFocus, timeout: 3),
+                      "\(way) Up should run back to the tab bar; focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+        }
+    }
+
+    /// The same on a show's details page: Play, the seasons, the episodes, More Like This and
+    /// Cast & Crew, then back up to Play.
+    func testHoldingUpAndDownRunsThroughADetailsPage() throws {
+        launchSignedIn(app, to: server)
+        let grid = openGrid("Shows", in: app)
+        select(grid.cells["Test Show"], in: app)
+        let play = app.buttons["details.play"]
+        XCTAssert(waitUntil(play.hasFocus), "Play should have focus when the page opens")
+        XCTAssert(app.otherElements["details.cast"].appears(within: 15), "no Cast & Crew")
+
+        for (way, move) in moves {
+            move(.down)
+            expectFocus(in: app.otherElements["details.cast"], "\(way) Down from Play")
+            move(.up)
+            XCTAssert(waitUntil(play.hasFocus, timeout: 3),
+                      "\(way) Up should run back to Play; focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+        }
+    }
+
+    /// Select on a Next Up card opens the episode's details page with Play focused; it does not play.
+    /// (Continue Watching draws the same card.)
+    func testNextUpOpensDetails() throws {
+        launchSignedIn(app, to: server)
+        let card = homeRow("Next Up", in: app).buttons.firstMatch
+        let name = card.label
+        select(card, in: app)
+        let play = app.buttons["details.play"]
+        XCTAssert(play.appears(within: 10), "Select on \(name) in Next Up should open its details page")
+        XCTAssertFalse(app.descendants(matching: .any)["player.transport"].exists, "the player should not start")
+        XCTAssert(waitUntil(play.hasFocus, timeout: 5), "Play should have focus on the details page")
+        XCTAssertEqual(app.descendants(matching: .any)["details.title"].label, name, "the details page should be the episode's")
+        remote.press(.menu)
+        XCTAssert(waitUntil(card.hasFocus, timeout: 5), "Back should return to the Next Up card")
+    }
+
     // MARK: Steps
+
+    /// Holding an arrow, and pressing it again and again.
+    private var moves: [(String, (XCUIRemote.Button) -> Void)] {
+        [("holding", { self.hold($0) }), ("pressing", { self.tap($0) })]
+    }
+
+    /// Holds an arrow down, as the remote does: tvOS repeats the move while it is held.
+    private func hold(_ button: XCUIRemote.Button, seconds: TimeInterval = 6) {
+        remote.press(button, forDuration: seconds)
+    }
+
+    /// Presses an arrow as fast as a person can, about four times a second.
+    private func tap(_ button: XCUIRemote.Button, times: Int = 25) {
+        for _ in 0..<times { remote.press(button) }
+    }
+
+    private func expectFocus(in row: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        func inRow() -> Bool {
+            guard row.exists, let focused = focused(in: app)?.frame else { return false }
+            return row.frame.contains(CGPoint(x: focused.midX, y: focused.midY))
+        }
+        XCTAssert(waitUntil(inRow(), timeout: 3),
+                  "\(what) should reach \(row.identifier); focus is on \(focused(in: app)?.debugDescription ?? "nothing")", file: file, line: line)
+    }
 
     private var sidebar: XCUIElement { app.collectionViews["Sidebar"] }
 
