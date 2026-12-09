@@ -15,7 +15,7 @@ final class EmbyUITests: XCTestCase {
     func testPasswordSignInPlayThenSignOut() async throws {
         app.launch()
         let address = app.textFields["setup.address"]
-        XCTAssert(address.waitForExistence(timeout: 10), "setup did not show")
+        XCTAssert(address.appears(within: 10), "setup did not show")
         type(server.url.replacingOccurrences(of: "http://", with: ""), into: address, in: app)
         settle()
         snapshot("emby-setup")
@@ -23,7 +23,7 @@ final class EmbyUITests: XCTestCase {
 
         // Emby has no Quick Connect, so the address leads straight to the password form.
         let username = app.textFields["signIn.username"]
-        XCTAssert(username.waitForExistence(timeout: 15), "Emby should go straight to the password form")
+        XCTAssert(username.appears(within: 15), "Emby should go straight to the password form")
         XCTAssertFalse(app.staticTexts["quickConnect.code"].exists)
         type(server.user, into: username, in: app)
         type(server.password, into: app.secureTextFields["signIn.password"], in: app)
@@ -61,12 +61,12 @@ final class EmbyUITests: XCTestCase {
         focus(app.buttons["look.preset.Zen"], in: app)
         select(app.buttons["settings.signOut"], in: app)
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Sign Out' AND identifier != 'settings.signOut'")).firstMatch
-        XCTAssert(confirm.waitForExistence(timeout: 5), "no sign-out confirmation")
+        XCTAssert(confirm.appears(within: 5), "no sign-out confirmation")
         settle()
         snapshot("emby-sign-out")
         select(confirm, in: app)
 
-        XCTAssert(app.textFields["setup.address"].waitForExistence(timeout: 15), "sign-out did not return to setup")
+        XCTAssert(app.textFields["setup.address"].appears(within: 15), "sign-out did not return to setup")
         settle()
         snapshot("emby-signed-out")
         let remaining = try await server.sessions().compactMap { $0["DeviceId"] as? String }

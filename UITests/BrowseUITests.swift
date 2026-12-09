@@ -25,7 +25,7 @@ final class BrowseUITests: XCTestCase {
 
         // Movies grid, then a movie's details page and Play.
         openGrid("Movies", in: app)
-        XCTAssert(app.collectionViews["grid.Movies"].waitForExistence(timeout: 10))
+        XCTAssert(app.collectionViews["grid.Movies"].appears(within: 10))
         let movie = app.collectionViews["grid.Movies"].cells["Test Pattern"]
         focus(movie, in: app)
         settle()
@@ -64,16 +64,16 @@ final class BrowseUITests: XCTestCase {
     func testQuickConnectSignIn() async throws {
         app.launch()
         let address = app.textFields["setup.address"]
-        XCTAssert(address.waitForExistence(timeout: 10), "setup did not show")
+        XCTAssert(address.appears(within: 10), "setup did not show")
         type(server.url, into: address, in: app)
         select(app.buttons["setup.connect"], in: app)
         let code = app.staticTexts["quickConnect.code"]
-        XCTAssert(code.waitForExistence(timeout: 15), "Quick Connect did not start")
+        XCTAssert(code.appears(within: 15), "Quick Connect did not start")
         XCTAssertEqual(code.label.count, 6, "expected a six-digit code, got \(code.label)")
         snapshot("quick-connect")
 
         try await server.authorizeQuickConnect(code.label)
-        XCTAssert(app.tabBars.buttons["Home"].waitForExistence(timeout: 20), "Quick Connect never finished signing in")
+        XCTAssert(app.tabBars.buttons["Home"].appears(within: 20), "Quick Connect never finished signing in")
         homeRow("Recently Added", in: app)
     }
 

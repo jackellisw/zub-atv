@@ -85,7 +85,7 @@ final class LookUITests: XCTestCase {
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssert(app.otherElements["home.Movies"].waitForExistence(timeout: 30), "Home did not come back after the relaunch")
+        XCTAssert(app.otherElements["home.Movies"].appears(within: 30), "Home did not come back after the relaunch")
         expectCustomHome()
         openTab("Settings", showing: app.buttons["look.customize"], in: app)
         XCTAssert(app.buttons["look.preset.Mine"].exists, "the saved preset is gone after the relaunch")
@@ -95,7 +95,7 @@ final class LookUITests: XCTestCase {
     private func expectCustomHome(file: StaticString = #filePath, line: UInt = #line) {
         let movies = app.otherElements["home.Movies"]
         let hero = app.buttons["home.hero"]
-        XCTAssert(hero.waitForExistence(timeout: 15), file: file, line: line)
+        XCTAssert(hero.appears(within: 15), file: file, line: line)
         XCTAssert(movies.frame.minY < hero.frame.minY, "Movies should lead Home", file: file, line: line)
         homeRow("Recently Added", in: app, file: file, line: line)
         XCTAssertFalse(app.otherElements["home.Next Up"].exists, "Next Up should be hidden", file: file, line: line)

@@ -27,7 +27,7 @@ final class DiscoverUITests: XCTestCase {
 
         // Discover: TMDB rows; a title the server lacks opens the TMDB title page.
         openTab("Discover", showing: app.otherElements["discover.Trending"], in: app)
-        XCTAssert(app.otherElements["discover.Popular Movies"].waitForExistence(timeout: 20), "Popular Movies never loaded")
+        XCTAssert(app.otherElements["discover.Popular Movies"].appears(within: 20), "Popular Movies never loaded")
         settle()
         snapshot("discover")
         // A page holds 20 titles; walking past the 20th works only once the next page is in.
@@ -37,7 +37,7 @@ final class DiscoverUITests: XCTestCase {
         for _ in 0..<3 { remote.press(.right) }
         XCTAssert(waitUntil(self.focused(in: self.app)?.label != twentieth, timeout: 5), "Trending stopped at \(twentieth ?? "?"): no second page")
         select(app.otherElements["discover.Popular Movies"].buttons.firstMatch, in: app)
-        XCTAssert(app.staticTexts["title.name"].waitForExistence(timeout: 15), "the title page did not open")
+        XCTAssert(app.staticTexts["title.name"].appears(within: 15), "the title page did not open")
         XCTAssert(waitUntil(!self.app.staticTexts["Finding streams…"].exists), "the addon lookup never finished")
         settle()
         snapshot("discover-title")
@@ -47,10 +47,10 @@ final class DiscoverUITests: XCTestCase {
         let field = openSearch()
         search("Test", in: field)
         let library = app.otherElements["search.library"]
-        XCTAssert(library.waitForExistence(timeout: 5), "no In your library section for Test")
+        XCTAssert(library.appears(within: 5), "no In your library section for Test")
         XCTAssert(library.buttons["Test Pattern"].exists, "Test Pattern missing from the library results")
         let elsewhere = app.otherElements["search.elsewhere"]
-        if elsewhere.waitForExistence(timeout: 10) {
+        if elsewhere.appears(within: 10) {
             XCTAssertLessThan(library.frame.minY, elsewhere.frame.minY, "the library section should come first")
         }
         settle()
@@ -60,7 +60,7 @@ final class DiscoverUITests: XCTestCase {
         search("Big Buck Bunny", in: field)
         // TMDB also lists a posterless stub of the same name after the film.
         let bunny = elsewhere.buttons["Big Buck Bunny"].firstMatch
-        XCTAssert(bunny.waitForExistence(timeout: 15), "Big Buck Bunny not under Not in your library")
+        XCTAssert(bunny.appears(within: 15), "Big Buck Bunny not under Not in your library")
         XCTAssertFalse(library.exists, "nothing in the library matches Big Buck Bunny")
         settle()
         snapshot("search-elsewhere")
@@ -68,7 +68,7 @@ final class DiscoverUITests: XCTestCase {
 
         // Its title page: Play from the addon, Sources, Request.
         let play = app.buttons["title.play"]
-        XCTAssert(play.waitForExistence(timeout: 20), "no Play: the fake addon's streams did not arrive")
+        XCTAssert(play.appears(within: 20), "no Play: the fake addon's streams did not arrive")
         XCTAssertEqual(app.staticTexts["title.name"].label, "Big Buck Bunny")
         XCTAssert(waitUntil(play.hasFocus), "Play should take focus once streams arrive")
         settle()
@@ -81,7 +81,7 @@ final class DiscoverUITests: XCTestCase {
 
         select(app.buttons["title.sources"], in: app)
         let sources = app.descendants(matching: .any)["sources.list"]
-        XCTAssert(sources.waitForExistence(timeout: 5), "Sources did not open")
+        XCTAssert(sources.appears(within: 5), "Sources did not open")
         XCTAssertEqual(sources.buttons.count, 3, "expected the fake addon's three streams")
         XCTAssert(sources.buttons.element(boundBy: 0).label.contains("1080p"), "first source: \(sources.buttons.element(boundBy: 0).label)")
         XCTAssert(sources.buttons.element(boundBy: 1).label.contains("2160p"), "second source: \(sources.buttons.element(boundBy: 1).label)")
@@ -101,7 +101,7 @@ final class DiscoverUITests: XCTestCase {
         let badge = app.descendants(matching: .any)["title.badge"]
         XCTAssertFalse(badge.exists, "Big Buck Bunny should start unrequested")
         select(app.buttons["title.request"], in: app)
-        XCTAssert(badge.waitForExistence(timeout: 15), "no status badge after requesting")
+        XCTAssert(badge.appears(within: 15), "no status badge after requesting")
         XCTAssert(["Requested", "Processing"].contains(badge.label), "badge reads \(badge.label)")
         XCTAssertFalse(app.buttons["title.request"].exists, "Request should go once requested")
         settle()
@@ -123,7 +123,7 @@ final class DiscoverUITests: XCTestCase {
 
         openTab("Discover", showing: app.otherElements["discover.Popular Movies"], in: app)
         let poster = app.otherElements["discover.Popular Movies"].buttons[popular.title].firstMatch
-        XCTAssert(poster.waitForExistence(timeout: 20), "\(popular.title) is not in Popular Movies")
+        XCTAssert(poster.appears(within: 20), "\(popular.title) is not in Popular Movies")
         XCTAssertEqual(poster.value as? String, "In Library", "the cache's TMDB id should mark \(popular.title) as on the server")
         focus(poster, in: app)
         settle()
@@ -143,10 +143,10 @@ final class DiscoverUITests: XCTestCase {
         select(app.otherElements["search.elsewhere"].buttons["Breaking Bad"].firstMatch, in: app)
 
         let play = app.buttons["title.play"]
-        XCTAssert(play.waitForExistence(timeout: 20), "no Play for the first episode")
+        XCTAssert(play.appears(within: 20), "no Play for the first episode")
         XCTAssert(play.label.contains("S1 E1"), "Play should start at S1 E1, got \(play.label)")
         let episodes = app.otherElements["title.episodes"]
-        XCTAssert(episodes.buttons["Pilot"].waitForExistence(timeout: 15), "the season 1 episodes did not load")
+        XCTAssert(episodes.buttons["Pilot"].appears(within: 15), "the season 1 episodes did not load")
         focus(episodes.buttons["Cat's in the Bag..."], in: app)
         settle()
         snapshot("title-show")
@@ -172,13 +172,15 @@ final class DiscoverUITests: XCTestCase {
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)
         XCTAssertEqual(app.textFields["seerr.address"].value as? String, seerr.url, "the address should start as Jellyfin's host on Seerr's port")
         select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].waitForExistence(timeout: 30), "Seerr Quick Connect never signed in: \(app.staticTexts["seerr.error"].exists ? app.staticTexts["seerr.error"].label : "")")
-        XCTAssert(app.tabBars.buttons["Discover"].waitForExistence(timeout: 5), "no Discover tab after the Seerr sign-in")
+        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in: \(app.staticTexts["seerr.error"].exists ? app.staticTexts["seerr.error"].label : "")")
+        XCTAssert(app.tabBars.buttons["Discover"].appears(within: 5), "no Discover tab after the Seerr sign-in")
+        // Sign Out replacing Sign In and the new tab move focus; start again from the tab bar.
+        openTab("Settings", showing: app.textFields["addons.link"], in: app)
 
         type(SeerrTestServer.addonURL, into: app.textFields["addons.link"], in: app)
         select(app.buttons["addons.install"], in: app)
         let row = app.descendants(matching: .any)["addon.row"]
-        XCTAssert(row.waitForExistence(timeout: 15), "the addon did not install: \(app.staticTexts["addons.error"].exists ? app.staticTexts["addons.error"].label : "")")
+        XCTAssert(row.appears(within: 15), "the addon did not install: \(app.staticTexts["addons.error"].exists ? app.staticTexts["addons.error"].label : "")")
         XCTAssert(row.label.contains("Zen Test Addon"), "addon row reads \(row.label)")
         settle()
         snapshot("settings")
@@ -195,7 +197,7 @@ final class DiscoverUITests: XCTestCase {
     private func openSearch() -> XCUIElement {
         focus(app.tabBars.buttons["Search"], in: app)
         // The tab's content swaps in once focus rests on its name; pressing down earlier lands in the old tab.
-        XCTAssert(app.descendants(matching: .any)["search.results"].waitForExistence(timeout: 5), "the Search tab did not open")
+        XCTAssert(app.descendants(matching: .any)["search.results"].appears(within: 5), "the Search tab did not open")
         let keyboard = app.keyboards.firstMatch
         for _ in 0..<3 where !(keyboard.exists && keyboard.hasFocus) {
             remote.press(.down)

@@ -30,7 +30,7 @@ final class DetailsUITests: XCTestCase {
             select(movies.cells["HDR Demo"], in: app)
             XCTAssert(waitUntil(app.staticTexts["details.title"].label == "HDR Demo"), "HDR Demo did not open")
             for badge in ["4K", "HDR10", "5.1"] {
-                XCTAssert(app.staticTexts["details.badge.\(badge)"].waitForExistence(timeout: 10), "HDR Demo has no \(badge) badge")
+                XCTAssert(app.staticTexts["details.badge.\(badge)"].appears(within: 10), "HDR Demo has no \(badge) badge")
             }
             XCTAssertFalse(app.staticTexts["details.badge.Dolby Vision"].exists)
             settle()
@@ -40,7 +40,7 @@ final class DetailsUITests: XCTestCase {
 
             select(movies.cells["Test Pattern"], in: app)
             XCTAssert(waitUntil(app.staticTexts["details.title"].label == "Test Pattern"), "Test Pattern did not open")
-            XCTAssert(app.staticTexts["details.badge.HD"].waitForExistence(timeout: 10), "Test Pattern has no HD badge")
+            XCTAssert(app.staticTexts["details.badge.HD"].appears(within: 10), "Test Pattern has no HD badge")
             settle()
             snapshot("\(name)-test-pattern")
             let similar = app.otherElements["details.similar"]
@@ -58,7 +58,7 @@ final class DetailsUITests: XCTestCase {
                 remote.press(.select)
                 XCTAssert(waitUntil(app.staticTexts["person.name"].label == "Ada Lumen"), "the person page did not open")
                 let titles = app.otherElements["person.movie"]
-                XCTAssert(titles.buttons["HDR Demo"].waitForExistence(timeout: 10), "Ada Lumen's movies should include HDR Demo")
+                XCTAssert(titles.buttons["HDR Demo"].appears(within: 10), "Ada Lumen's movies should include HDR Demo")
                 XCTAssert(app.otherElements["person.series"].buttons["Test Show"].exists, "Ada Lumen's shows should include Test Show")
                 settle()
                 snapshot("person")
@@ -79,7 +79,7 @@ final class DetailsUITests: XCTestCase {
         openGrid("Shows", in: app)
         select(shows.cells["Test Show"], in: app)
         XCTAssert(waitUntil(app.staticTexts["details.title"].label == "Test Show"), "Test Show did not open")
-        XCTAssert(app.staticTexts["details.badge.HD"].waitForExistence(timeout: 10), "Test Show has no HD badge from its episode")
+        XCTAssert(app.staticTexts["details.badge.HD"].appears(within: 10), "Test Show has no HD badge from its episode")
         focus(app.otherElements["details.cast"].buttons["Ada Lumen, Captain Ray"], in: app)
         XCTAssert(app.otherElements["details.similar"].buttons["Other Show"].exists, "More Like This should list Other Show")
         settle()

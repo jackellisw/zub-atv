@@ -38,7 +38,7 @@ final class HeroUITests: XCTestCase {
         launchSignedIn(app, to: server)
 
         // Signed out of Seerr, the banner shows the library's newest titles.
-        XCTAssert(hero.waitForExistence(timeout: 10), "no hero banner on Home")
+        XCTAssert(hero.appears(within: 10), "no hero banner on Home")
         XCTAssert(waitUntil(Self.library.contains(self.hero.label), timeout: 30), "signed out of Seerr, the banner shows \(hero.label)")
         settle()
         snapshot("hero-library")
@@ -90,7 +90,7 @@ final class HeroUITests: XCTestCase {
         XCTAssert(titles.contains(elsewhere), "\(elsewhere) is not a trending title")
         remote.press(.select)
         let name = app.staticTexts["title.name"]
-        XCTAssert(name.waitForExistence(timeout: 15), "Select should open the Discover title page")
+        XCTAssert(name.appears(within: 15), "Select should open the Discover title page")
         XCTAssertEqual(name.label, elsewhere)
         settle()
         snapshot("hero-discover-title")
@@ -115,7 +115,7 @@ final class HeroUITests: XCTestCase {
         // Signing out of Seerr brings the library's titles back.
         openTab("Settings", showing: app.buttons["seerr.signOut"], in: app)
         select(app.buttons["seerr.signOut"], in: app)
-        XCTAssert(app.buttons["seerr.signIn"].waitForExistence(timeout: 10), "Seerr did not sign out")
+        XCTAssert(app.buttons["seerr.signIn"].appears(within: 10), "Seerr did not sign out")
         backToTabBar("Settings")
         showHome()
         XCTAssert(waitUntil(Self.library.contains(self.hero.label), timeout: 30), "signed out of Seerr, the banner shows \(hero.label)")
@@ -124,12 +124,12 @@ final class HeroUITests: XCTestCase {
     /// The banner is a Home row like the others: first in Look's list, and hidden from there.
     func testHidingTheBannerInLook() throws {
         launchSignedIn(app, to: server)
-        XCTAssert(hero.waitForExistence(timeout: 30), "no hero banner on Home")
+        XCTAssert(hero.appears(within: 30), "no hero banner on Home")
 
         openTab("Settings", showing: app.buttons["look.customize"], in: app)
         select(app.buttons["look.customize"], in: app)
         let row = app.buttons["look.row.Featured"]
-        XCTAssert(row.waitForExistence(timeout: 5), "Look lists no Featured row")
+        XCTAssert(row.appears(within: 5), "Look lists no Featured row")
         XCTAssertLessThan(row.frame.minY, app.buttons["look.row.Continue Watching"].frame.minY, "Featured should lead the rows")
         select(row, in: app)
         XCTAssert(waitUntil(row.value as? String == "Hidden"), "Featured did not hide")
@@ -138,7 +138,7 @@ final class HeroUITests: XCTestCase {
         remote.press(.menu)
 
         focus(app.tabBars.buttons["Home"], in: app)
-        XCTAssert(app.otherElements["home.Next Up"].waitForExistence(timeout: 15), "Home never showed Next Up")
+        XCTAssert(app.otherElements["home.Next Up"].appears(within: 15), "Home never showed Next Up")
         settle()
         XCTAssertFalse(hero.exists, "the hidden banner still shows")
         snapshot("hero-hidden-home")
@@ -149,7 +149,7 @@ final class HeroUITests: XCTestCase {
     /// Moves focus to the Home tab without going into it, so the banner is unfocused.
     private func showHome() {
         focus(app.tabBars.buttons["Home"], in: app)
-        XCTAssert(hero.waitForExistence(timeout: 10), "no hero banner on Home")
+        XCTAssert(hero.appears(within: 10), "no hero banner on Home")
     }
 
     /// Presses right until the focused banner shows `title`, at most once round.
@@ -172,7 +172,7 @@ final class HeroUITests: XCTestCase {
     private func signInToSeerr(_ seerr: SeerrTestServer) {
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)
         select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].waitForExistence(timeout: 30), "Seerr Quick Connect never signed in")
+        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
         backToTabBar("Settings")
     }
 
