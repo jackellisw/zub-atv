@@ -57,9 +57,8 @@ These filled gaps the brief left open or changed a plan after measuring.
   Trending and Popular for the library's media type and "Popular on" Netflix,
   Apple TV+, HBO Max, Disney+, Prime Video and Paramount+ (TMDB discover by
   watch provider, most popular first; TMDB has no top-10 charts). The region
-  is GB unless changed in Settings → Requests. A TMDB row is hidden while
-  empty, or when more than half of its first page already shows in a row above
-  it (on 2026-12-09 that hid Prime Video for movies and Disney+ for TV). "All
+  is GB unless changed in Settings → Requests. A TMDB row is hidden only
+  while empty; rows that repeat titles from rows above still show. "All
   Movies" (top right, and the last row) opens the grid. TMDB posters the
   server has wear "In Library" and open its details page. Screenshots in
   `docs/screenshots/sections/`.

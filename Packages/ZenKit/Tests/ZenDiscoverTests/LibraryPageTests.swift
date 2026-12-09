@@ -46,29 +46,15 @@ private let appleTV = DiscoverRow.popularOn(.movie, .appleTV, region: "GB")
     #expect(shown == [.recentlyAdded, .discover(.trending(.movie)), .discover(netflix), .all])
 }
 
-@Test func aRowMostlyRepeatingTheRowsAboveIsHidden() {
+@Test func aRowRepeatingTheRowsAboveStillShows() {
     let shown = LibrarySection.shown(
-        [.discover(.trending(.movie)), .discover(.popular(.movie)), .discover(netflix), .discover(appleTV), .all],
+        [.discover(.trending(.movie)), .discover(.popular(.movie)), .discover(netflix), .all],
         filled: [],
         titles: [
             .trending(.movie): movies(1...20),
-            // 11 of 20 already in Trending: mostly a repeat.
-            .popular(.movie): movies(10...29),
-            // Exactly half repeats Trending: still shown.
-            netflix: movies(11...30),
-            // Every title already shows in Trending or Netflix.
-            appleTV: movies(10...29),
+            .popular(.movie): movies(1...20),
+            netflix: movies(5...24),
         ]
     )
-    #expect(shown == [.discover(.trending(.movie)), .discover(netflix), .all])
-}
-
-@Test func onlyTheFirstPageCountsTowardRepeats() {
-    let shown = LibrarySection.shown(
-        [.discover(.trending(.movie)), .discover(.popular(.movie))],
-        filled: [],
-        // Popular's second page repeats Trending entirely; its first page does not.
-        titles: [.trending(.movie): movies(1...20), .popular(.movie): movies(100...119) + movies(1...20)]
-    )
-    #expect(shown == [.discover(.trending(.movie)), .discover(.popular(.movie))])
+    #expect(shown == [.discover(.trending(.movie)), .discover(.popular(.movie)), .discover(netflix), .all])
 }

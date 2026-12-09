@@ -15,7 +15,7 @@ public enum LibrarySection: Hashable, Sendable {
     /// Opens the full grid.
     case all
 
-    /// The page's rows top to bottom, before empty and repeated rows are hidden. TMDB rows need
+    /// The page's rows top to bottom, before empty rows are hidden. TMDB rows need
     /// a Seerr sign-in; `region` decides which titles count as on a streaming service.
     public static func page(for kind: LibraryKind, region: String, discovers: Bool) -> [LibrarySection] {
         let type: MediaType = kind == .movies ? .movie : .tv
@@ -25,29 +25,20 @@ public enum LibrarySection: Hashable, Sendable {
     }
 
     /// The rows worth showing: library rows with items, and TMDB rows whose first page came back
-    /// with titles not mostly shown in a TMDB row above. A TMDB row still loading stays hidden.
-    /// Only first pages are compared, so later pages never hide a row already on screen.
+    /// with titles. A TMDB row still loading stays hidden. Rows that repeat titles from rows above
+    /// still show: the owner asked for each streaming service by name.
     /// - Parameters:
     ///   - filled: the library rows that have items.
     ///   - titles: each loaded TMDB row's titles so far.
     public static func shown(_ sections: [LibrarySection], filled: Set<LibrarySection>, titles: [DiscoverRow: [DiscoverTitle]]) -> [LibrarySection] {
-        var above: Set<String> = []
-        return sections.filter { section in
+        sections.filter { section in
             switch section {
-            case .all: return true
-            case .recentlyAdded, .continueWatching: return filled.contains(section)
-            case .discover(let row):
-                let first = (titles[row] ?? []).prefix(firstPage).map(\.id)
-                let repeated = first.count { above.contains($0) }
-                guard !first.isEmpty, repeated * 2 <= first.count else { return false }
-                above.formUnion(first)
-                return true
+            case .all: true
+            case .recentlyAdded, .continueWatching: filled.contains(section)
+            case .discover(let row): !(titles[row] ?? []).isEmpty
             }
         }
     }
-
-    /// Titles on one page of a TMDB list.
-    static let firstPage = 20
 }
 
 extension WatchProvider {
