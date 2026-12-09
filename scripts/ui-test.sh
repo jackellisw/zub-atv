@@ -8,11 +8,12 @@
 #   scripts/ui-test.sh --changed               # the classes the changes since origin/main touch (--changed=<ref>)
 #   ZEN_UI_WORKERS=1 scripts/ui-test.sh        # one simulator; the default is 4
 # The app and tests build once (build-for-testing) and rebuild only when App/, Packages/ZenKit/,
-# UITests/, project.yml or Config/ change. The simulators ("$ZEN_UI_SIM", "$ZEN_UI_SIM 2", ...)
-# stay booted between runs; tests reset the app with -reset. Each worker signs in as its own
-# Jellyfin user (zen-wN from up.sh's .env.wN), so tests that change watched state or resume
-# points never meet. DiscoverUITests and HeroUITests change data every user sees (a movie's TMDB
-# id, Seerr requests), so they run one after the other, as zen, on whichever worker is free.
+# UITests/, project.yml or Config/ change; delete build/ui-test-build.sha to force a build. The
+# simulators ("$ZEN_UI_SIM", "$ZEN_UI_SIM 2", ...) stay booted between runs; tests reset the app
+# with -reset. Each worker signs in as a Jellyfin user of its own (zen-wN from up.sh's .env.wN,
+# leased so that runs from other checkouts take others), so tests that change watched state or
+# resume points never meet. DiscoverUITests and HeroUITests change data every user sees (a
+# movie's TMDB id, Seerr requests), so they run one after the other, as zen, one run at a time.
 set -euo pipefail
 # Bash reads a script as it runs it; the braces make it read this one whole first, so editing
 # it in a worktree never changes a run already going.
@@ -139,7 +140,7 @@ fi
 # TEST_RUNNER_<name> to the test process as <name>: the worker's user, or zen for shared jobs.
 status=0
 python3 - "$XCTESTRUN" "$OUT" "$SERVER" "$(printf '%s\n' "${SELECTION[@]}")" "${UDIDS[@]}" -- "${JOBS[@]}" <<'PY' || status=$?
-import glob, json, os, queue, re, subprocess, sys, threading, time
+import glob, json, os, queue, re, subprocess, sys, threading, time, urllib.request
 xctestrun, out, server, selection, *rest = sys.argv[1:]
 sep = rest.index("--")
 udids, jobs = rest[:sep], rest[sep + 1:]
@@ -200,6 +201,20 @@ if workers and not users:
 if not workers:
     users = [f"{server}/.env"]
 
+# Signing in again from the same device id (an older up.sh in another checkout) ends a token.
+def signed_in(path):
+    env = env_file(path)
+    request = urllib.request.Request(env["JELLYFIN_URL"] + "/Users/Me", headers={"Authorization":
+        f'MediaBrowser Client="zen-ui-test", Device="script", DeviceId="zen-ui-test", Version="1", Token="{env["JELLYFIN_TOKEN"]}"'})
+    try:
+        return urllib.request.urlopen(request, timeout=10).status == 200
+    except OSError:
+        return False
+
+stale = [p for p in users + [f"{server}/.env"] if not signed_in(p)]
+if stale:
+    sys.exit(f"the Jellyfin token in {', '.join(stale)} no longer works; run scripts/test-server/up.sh")
+
 pending = queue.Queue()
 # Unknown jobs guess 300 s; the shared job, which several classes make, goes first.
 for job in sorted(jobs, key=lambda j: -last.get(j, 900 if j.startswith("shared:") else 300)):
@@ -237,7 +252,8 @@ def run(worker, udid, own_user):
         lines = [l.rstrip() for l in open(f"{out}/logs/{name}.log", errors="replace")
                  if re.match(r"^Test Case .*(passed|failed|skipped)|.*error:|Executed [0-9]+ test", l) and "BLSXPC" not in l]
         with lock:
-            times[job] = seconds
+            if all(f.count("/") == 1 for f in filters):  # whole classes: a time worth ordering by
+                times[job] = seconds
             if code:
                 failed.append(name)
             print(f"[w{worker} {user.get('JELLYFIN_USER', '?')}] {name}: {seconds:.0f} s{' FAILED' if code else ''}", flush=True)

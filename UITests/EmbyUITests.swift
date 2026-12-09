@@ -69,8 +69,13 @@ final class EmbyUITests: XCTestCase {
         XCTAssert(app.textFields["setup.address"].appears(within: 15), "sign-out did not return to setup")
         settle()
         snapshot("emby-signed-out")
-        let remaining = try await server.sessions().compactMap { $0["DeviceId"] as? String }
-        XCTAssertFalse(remaining.contains(deviceID), "Emby still lists the app's session after sign-out")
+        // Emby can list the session for a moment after the logout returns.
+        var remaining = try await server.sessions().compactMap { $0["DeviceId"] as? String }
+        for _ in 0..<10 where remaining.contains(deviceID) {
+            try await Task.sleep(for: .milliseconds(500))
+            remaining = try await server.sessions().compactMap { $0["DeviceId"] as? String }
+        }
+        XCTAssertFalse(remaining.contains(deviceID), "Emby still lists the app's session 5 s after sign-out")
     }
 
     private func appSessions() async throws -> [[String: Any]] {
