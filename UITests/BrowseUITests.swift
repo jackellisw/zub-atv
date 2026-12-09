@@ -18,8 +18,8 @@ final class BrowseUITests: XCTestCase {
         signInWithPassword(to: server, in: app) { snapshot("setup") }
 
         // Home: rows from the cache and Next Up from the server.
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30), "Home never showed Recently Added")
-        XCTAssert(app.otherElements["home.Next Up"].waitForExistence(timeout: 15), "Home never showed Next Up")
+        homeRow("Next Up", in: app)
+        homeRow("Recently Added", in: app)
         settle()
         snapshot("home")
 
@@ -74,7 +74,7 @@ final class BrowseUITests: XCTestCase {
 
         try await server.authorizeQuickConnect(code.label)
         XCTAssert(app.tabBars.buttons["Home"].waitForExistence(timeout: 20), "Quick Connect never finished signing in")
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30))
+        homeRow("Recently Added", in: app)
     }
 
     // MARK: Steps

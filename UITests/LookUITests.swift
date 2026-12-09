@@ -18,17 +18,17 @@ final class LookUITests: XCTestCase {
     func testBuiltInPresets() throws {
         app.launch()
         signInWithPassword(to: server, in: app)
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30), "Home never showed Recently Added")
-        XCTAssert(app.otherElements["home.Next Up"].waitForExistence(timeout: 15), "Home never showed Next Up")
+        homeRow("Next Up", in: app)
+        homeRow("Recently Added", in: app)
 
         for preset in ["Zen", "Cinema", "Compact"] {
             let name = preset.lowercased()
             openTab("Settings", showing: app.buttons["look.customize"], in: app)
             select(app.buttons["look.preset.\(preset)"], in: app)
 
-            openTab("Home", showing: app.otherElements["home.Recently Added"], in: app)
+            focus(app.tabBars.buttons["Home"], in: app)
             // Focus a card, so the Cinema background has a backdrop to follow.
-            focus(app.otherElements["home.Recently Added"].buttons.firstMatch, in: app)
+            focus(homeRow("Recently Added", in: app).buttons.firstMatch, in: app)
             settle()
             snapshot("\(name)-home")
 
@@ -57,17 +57,17 @@ final class LookUITests: XCTestCase {
     func testCustomPresetPersists() throws {
         app.launch()
         signInWithPassword(to: server, in: app)
-        XCTAssert(app.otherElements["home.Next Up"].waitForExistence(timeout: 30), "Home never showed Next Up")
+        homeRow("Next Up", in: app)
 
         openTab("Settings", showing: app.buttons["look.customize"], in: app)
         select(app.buttons["look.customize"], in: app)
         let nextUp = app.buttons["look.row.Next Up"]
         select(nextUp, in: app)
         XCTAssert(waitUntil(nextUp.value as? String == "Hidden"), "Next Up did not hide")
-        // Rows start Continue Watching, Next Up, Recently Added, Movies, Shows: three places up.
+        // Rows start Featured, Continue Watching, Next Up, Recently Added, Movies, Shows: four places up.
         focus(app.buttons["look.row.Movies.up"], in: app)
-        for _ in 0..<3 { remote.press(.select) }
-        XCTAssert(waitUntil(app.buttons["look.row.Movies"].frame.minY < app.buttons["look.row.Continue Watching"].frame.minY), "Movies did not move to the top")
+        for _ in 0..<4 { remote.press(.select) }
+        XCTAssert(waitUntil(app.buttons["look.row.Movies"].frame.minY < app.buttons["look.row.Featured"].frame.minY), "Movies did not move to the top")
         XCTAssert(app.staticTexts["look.current"].label.contains("Edited"))
         settle()
         snapshot("custom-editor")
@@ -93,12 +93,13 @@ final class LookUITests: XCTestCase {
         XCTAssert(app.buttons["look.preset.Mine"].exists, "the saved preset is gone after the relaunch")
     }
 
-    /// Movies first, Next Up hidden.
+    /// Movies first, above the banner; Next Up hidden, so Recently Added follows Continue Watching.
     private func expectCustomHome(file: StaticString = #filePath, line: UInt = #line) {
         let movies = app.otherElements["home.Movies"]
-        let recent = app.otherElements["home.Recently Added"]
-        XCTAssert(recent.waitForExistence(timeout: 15), file: file, line: line)
-        XCTAssert(movies.frame.minY < recent.frame.minY, "Movies should lead Home", file: file, line: line)
+        let hero = app.buttons["home.hero"]
+        XCTAssert(hero.waitForExistence(timeout: 15), file: file, line: line)
+        XCTAssert(movies.frame.minY < hero.frame.minY, "Movies should lead Home", file: file, line: line)
+        homeRow("Recently Added", in: app, file: file, line: line)
         XCTAssertFalse(app.otherElements["home.Next Up"].exists, "Next Up should be hidden", file: file, line: line)
     }
 

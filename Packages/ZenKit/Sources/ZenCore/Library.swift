@@ -165,6 +165,10 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
     public var imdbID: String? { providerIDs["Imdb"] ?? providerIDs["imdb"] }
     public var tmdbID: String? { providerIDs["Tmdb"] ?? providerIDs["tmdb"] }
 
+    /// Wide artwork to sit behind a page or a banner: the backdrop, else a thumb.
+    public var backdropRef: ImageRef? { images.ref(.backdrop, of: id) ?? images.ref(.thumb, of: id) }
+    public var logoRef: ImageRef? { images.ref(.logo, of: id) }
+
     public var episode: Placement.Episode? {
         if case .episode(let e) = placement { return e }
         return nil

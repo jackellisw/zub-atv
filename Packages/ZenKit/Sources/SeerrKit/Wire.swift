@@ -26,6 +26,8 @@ struct TitleDTO: Decodable {
     var overview: String?
     var posterPath: String?
     var backdropPath: String?
+    var voteAverage: Double?
+    var voteCount: Int?
     var mediaInfo: MediaInfoDTO?
 
     // Details only.
@@ -39,7 +41,8 @@ struct TitleDTO: Decodable {
             tmdbID: id, mediaType: type, title: (type == .movie ? title : name) ?? "", year: date.flatMap { Int($0.prefix(4)) },
             overview: overview ?? "",
             poster: posterPath.map(TMDBImage.init(path:)), backdrop: backdropPath.map(TMDBImage.init(path:)),
-            availability: mediaInfo.map { Availability($0.status) } ?? .unknown
+            availability: mediaInfo.map { Availability($0.status) } ?? .unknown,
+            rating: (voteCount ?? 0) > 0 ? voteAverage : nil
         )
     }
 

@@ -31,8 +31,8 @@ final class EmbyUITests: XCTestCase {
         snapshot("emby-sign-in")
         select(app.buttons["signIn.submit"], in: app)
 
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30), "Home never showed Recently Added")
-        XCTAssert(app.otherElements["home.Next Up"].waitForExistence(timeout: 15), "Home never showed Next Up")
+        homeRow("Next Up", in: app)
+        homeRow("Recently Added", in: app)
         XCTAssert(app.tabBars.buttons["Movies"].exists && app.tabBars.buttons["Shows"].exists, "the Emby libraries have no tabs")
         settle()
         snapshot("emby-home")

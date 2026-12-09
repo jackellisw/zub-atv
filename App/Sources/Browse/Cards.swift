@@ -1,3 +1,4 @@
+import SeerrKit
 import SwiftUI
 import ZenCache
 import ZenCore
@@ -37,7 +38,11 @@ struct ArtworkView: View {
         }
         .task(id: ref) {
             guard let ref else { return }
-            if session.artwork.cachedImage(ref, width: pixelWidth) != nil { return shown() }
+            if let hit = session.artwork.cachedImage(ref, width: pixelWidth) {
+                // Another view may have loaded it after this body drew the placeholder.
+                if loaded?.ref != ref { loaded = Loaded(ref: ref, image: hit) }
+                return shown()
+            }
             guard let image = try? await session.artwork.image(ref, width: pixelWidth) else { return }
             loaded = Loaded(ref: ref, image: image)
             shown()
@@ -45,10 +50,12 @@ struct ArtworkView: View {
     }
 }
 
-/// Opens an item's details page from anywhere inside a browse stack, such as a context menu.
+/// Opens an item's details page, or a TMDB title's page, from anywhere inside a browse
+/// stack, such as a context menu or the hero banner.
 struct ShowDetailsAction: Sendable {
-    var perform: @MainActor @Sendable (MediaItem) -> Void = { _ in }
+    var perform: @MainActor @Sendable (any Hashable & Sendable) -> Void = { _ in }
     @MainActor func callAsFunction(_ item: MediaItem) { perform(item) }
+    @MainActor func callAsFunction(_ title: DiscoverTitle) { perform(title) }
 }
 
 extension EnvironmentValues {

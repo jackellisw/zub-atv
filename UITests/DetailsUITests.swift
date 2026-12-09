@@ -18,7 +18,7 @@ final class DetailsUITests: XCTestCase {
     func testExtrasInEachLayout() throws {
         app.launch()
         signInWithPassword(to: server, in: app)
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 30), "Home never showed Recently Added")
+        homeRow("Recently Added", in: app)
 
         for preset in ["Zen", "Cinema", "Compact"] {
             let name = preset.lowercased()

@@ -30,7 +30,7 @@ final class OwnerSmokeUITests: XCTestCase {
         let shows = try XCTUnwrap(libraries.first { $0 != movies && ["show", "tv", "series"].contains(where: $0.localizedCaseInsensitiveContains) } ?? libraries.dropFirst().first)
 
         focus(app.tabBars.buttons["Home"], in: app)
-        XCTAssert(app.otherElements["home.Recently Added"].waitForExistence(timeout: 15), "Home has no Recently Added")
+        XCTAssert(app.buttons["home.hero"].waitForExistence(timeout: 15), "Home has no hero banner")
         remote.press(.down)
         settle()
         snapshot("owner-home")

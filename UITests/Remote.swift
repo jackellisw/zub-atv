@@ -56,6 +56,21 @@ extension XCTestCase {
         remote.press(.down)
     }
 
+    /// Home's row `name`, once it is on screen. Home builds rows only as they near the screen
+    /// and the hero banner fills the top of it, so this moves focus down Home until the row is built.
+    @discardableResult
+    func homeRow(_ name: String, in app: XCUIApplication, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let row = app.otherElements["home.\(name)"]
+        let home = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home.'")).firstMatch
+        let deadline = Date().addingTimeInterval(timeout)
+        while !row.exists, Date() < deadline {
+            if home.exists { remote.press(.down) }
+            _ = waitUntil(row.exists, timeout: 1.5)
+        }
+        XCTAssert(row.exists, "Home never showed \(name)", file: file, line: line)
+        return row
+    }
+
     /// From the setup screen: types the address, starts Quick Connect, then signs in
     /// with the password instead. `atSetup` runs once the address is typed.
     func signInWithPassword(to server: TestServer, in app: XCUIApplication, atSetup: () -> Void = {}) {
