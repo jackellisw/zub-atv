@@ -100,11 +100,13 @@ final class HeroUITests: XCTestCase {
         settle()
         let landed = focused(in: app)?.frame ?? .zero
         XCTAssertLessThan(landed.minX, 200, "Down should land on the row's first card, landed at \(landed)")
+        XCTAssertLessThan(hero.exists ? hero.frame.minY : -.infinity, top - 50, "the banner should scroll up out of the way")
+        snapshot("hero-scrolled")
+
+        // Up comes back to the banner and to the top of Home, where the tab bar shows.
         remote.press(.up)
         XCTAssert(waitUntil(self.hero.hasFocus, timeout: 3), "Up should come back to the banner")
         XCTAssert(waitUntil(abs(self.hero.frame.minY - top) < 2, timeout: 3), "Home should scroll back to the top, banner at \(hero.frame.minY) not \(top)")
-        XCTAssertLessThan(hero.exists ? hero.frame.minY : -.infinity, top, "the banner should scroll up out of the way")
-        snapshot("hero-scrolled")
 
         // Signing out of Seerr brings the library's titles back.
         openTab("Settings", showing: app.buttons["seerr.signOut"], in: app)
