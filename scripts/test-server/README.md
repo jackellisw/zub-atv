@@ -8,7 +8,7 @@ A local Jellyfin in Docker (`zen-jellyfin`, http://localhost:8096) with generate
     ./seerr-up.sh     # start Seerr (zen-seerr, http://localhost:5055) linked to this Jellyfin
     ./emby-up.sh      # start Emby (zen-emby, http://localhost:8097) on the same media, write .env.emby
     ./dv-up.sh        # start zen-jellyfin-dv (http://localhost:8099) on media-dv/, state and .env in dv-state/
-    ./fake-addon.py   # a Stremio addon at http://127.0.0.1:7010/manifest.json streaming the test media (ui-test.sh starts it)
+    ./fake-addon.py   # a Stremio addon at http://127.0.0.1:7010/manifest.json streaming the test media (ui-test.sh starts it and leaves it running)
     ./down.sh         # remove all three containers, keep config and media
     ./reset.sh        # down + delete config/cache/seerr-config/emby-config/.env/.env.emby, so the next up starts from scratch
 

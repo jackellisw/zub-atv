@@ -127,12 +127,13 @@ pooled=$SECONDS
 rm -rf "$OUT"
 mkdir -p "$OUT/logs" "$OUT/results"
 
-# The fake Stremio addon DiscoverUITests installs, unless one already answers. Those tests
-# also need Seerr (scripts/test-server/seerr-up.sh) and skip without it.
+# The fake Stremio addon DiscoverUITests installs, unless one already answers. Like the test
+# servers it keeps running after the run, since runs from other checkouts use the same port.
+# Those tests also need Seerr (scripts/test-server/seerr-up.sh) and skip without it.
 ADDON=http://127.0.0.1:7010/manifest.json
 if ! curl -fsS -o /dev/null "$ADDON" 2>/dev/null; then
-  python3 -I scripts/test-server/fake-addon.py >"$OUT/fake-addon.log" 2>&1 & addon=$!
-  trap 'kill $addon 2>/dev/null || true' EXIT
+  nohup python3 -I scripts/test-server/fake-addon.py >build/fake-addon.log 2>&1 &
+  disown
   for _ in {1..50}; do curl -fsS -o /dev/null "$ADDON" 2>/dev/null && break; sleep 0.1; done
 fi
 
