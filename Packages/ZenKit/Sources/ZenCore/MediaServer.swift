@@ -33,6 +33,9 @@ public protocol MediaServer: Sendable {
     /// Movies and shows in the library that `person` appears in or made, newest first.
     func titles(featuring person: ItemID) async throws -> [MediaItem]
 
+    /// The trailer files the server keeps with `item`, which `ItemDetails.trailers` counts.
+    func localTrailers(of item: ItemID) async throws -> [ItemID]
+
     func playbackSource(for item: ItemID) async throws -> PlaybackSource
 
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws

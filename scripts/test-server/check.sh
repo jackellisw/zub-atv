@@ -6,7 +6,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 [[ -f "$DIR/.env" ]] || { echo "no .env; run ./up.sh first" >&2; exit 1; }
 # shellcheck source=/dev/null
 source "$DIR/.env"
-EXPECT_MOVIES=3 EXPECT_SERIES=2 EXPECT_EPISODES=7
+EXPECT_MOVIES=3 EXPECT_SERIES=3 EXPECT_EPISODES=24
 
 api() {
   curl -fsS -H "Authorization: MediaBrowser Client=\"zen-test-server\", Device=\"script\", DeviceId=\"zen-test-server\", Version=\"1.0\", Token=\"$JELLYFIN_TOKEN\"" "$JELLYFIN_URL$1"

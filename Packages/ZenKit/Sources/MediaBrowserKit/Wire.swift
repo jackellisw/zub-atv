@@ -56,6 +56,8 @@ package struct ItemDTO: Decodable {
     /// Asked for only by the details page; heavy, so never in library rows.
     package var People: [PersonDTO]?
     package var MediaSources: [MediaSourceDTO]?
+    package var LocalTrailerCount: Int?
+    package var RemoteTrailers: [MediaURLDTO]?
     /// Jellyfin only. Media source id, then thumbnail width, then the sheet layout.
     package var Trickplay: [String: [String: TrickplayInfoDTO]]?
 }
@@ -68,6 +70,12 @@ package struct PersonDTO: Decodable {
     /// `Actor`, `GuestStar`, `Director`, `Writer`, `Producer`, `Composer` and others.
     package var `Type`: String?
     package var PrimaryImageTag: String?
+}
+
+/// A link to something elsewhere, such as a YouTube trailer.
+package struct MediaURLDTO: Decodable {
+    package var Url: String?
+    package var Name: String?
 }
 
 package struct ChapterDTO: Decodable {

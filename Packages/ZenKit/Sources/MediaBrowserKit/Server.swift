@@ -92,12 +92,12 @@ package struct ServerCore: Sendable {
         }
     }
 
-    /// One `/Items` request for both rows, each with the media sources and people that
+    /// One `/Items` request for both rows, each with the media sources, people and trailers that
     /// library rows leave out. Of the people's images, only the primary tag is wanted.
     package func details(for item: ItemID, media: ItemID?) async throws -> ItemDetails {
         let ids = [item.rawValue] + [media?.rawValue].compactMap { $0 }.filter { $0 != item.rawValue }
         let result: QueryResultDTO<ItemDTO> = try await connection.get("/Items", scoped([
-            "ids": ids.joined(separator: ","), "fields": "People,MediaSources",
+            "ids": ids.joined(separator: ","), "fields": "People,MediaSources,LocalTrailerCount,RemoteTrailers",
             "enableImageTypes": "Primary", "imageTypeLimit": "1", "enableUserData": "false",
         ]))
         return result.details(item: item, media: media)
@@ -114,6 +114,11 @@ package struct ServerCore: Sendable {
             "personIds": person.rawValue, "recursive": "true", "includeItemTypes": "Movie,Series",
             "sortBy": "ProductionYear,SortName", "sortOrder": "Descending,Ascending",
         ])
+    }
+
+    package func localTrailers(of item: ItemID) async throws -> [ItemID] {
+        let trailers: [ItemDTO] = try await connection.get(path(.localTrailers(item)), scoped([:]))
+        return trailers.map { ItemID(rawValue: $0.Id) }
     }
 
     package func playbackSource(for item: ItemID) async throws -> PlaybackSource {

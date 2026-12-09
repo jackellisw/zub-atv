@@ -48,10 +48,12 @@ package enum Dialect: Sendable, CaseIterable {
         case (.jellyfin, .resume): "/UserItems/Resume"
         case (.jellyfin, .item(let id)): "/Items/\(id)"
         case (.jellyfin, .played(let id)): "/UserPlayedItems/\(id)"
+        case (.jellyfin, .localTrailers(let id)): "/Items/\(id)/LocalTrailers"
         case (.emby, .views): "/Users/\(user)/Views"
         case (.emby, .resume): "/Users/\(user)/Items/Resume"
         case (.emby, .item(let id)): "/Users/\(user)/Items/\(id)"
         case (.emby, .played(let id)): "/Users/\(user)/PlayedItems/\(id)"
+        case (.emby, .localTrailers(let id)): "/Users/\(user)/Items/\(id)/LocalTrailers"
         }
     }
 
@@ -72,4 +74,5 @@ package enum UserRoute {
     case views, resume
     case item(ItemID)
     case played(ItemID)
+    case localTrailers(ItemID)
 }
