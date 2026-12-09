@@ -11,7 +11,7 @@ private func trending(
 ) -> DiscoverTitle {
     DiscoverTitle(
         tmdbID: tmdb, mediaType: type, title: name, year: 2026, overview: "\(name) from TMDB.", poster: nil,
-        backdrop: backdrop.map(TMDBImage.init(path:)), availability: availability, rating: rating
+        backdrop: backdrop.map(TMDBImage.init(path:)), availability: availability, rating: rating, releaseDate: "2020-01-01"
     )
 }
 
