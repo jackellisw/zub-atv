@@ -55,6 +55,19 @@ public struct SeerrClient: Sendable {
         return result.details(as: mediaType)
     }
 
+    /// Rotten Tomatoes' scores, and IMDb's for a movie. Seerr answers 404, thrown as
+    /// `.http(status: 404)`, when no source knows the title.
+    public func ratings(_ mediaType: MediaType, tmdbID: Int) async throws -> TitleRatings {
+        switch mediaType {
+        case .movie:
+            let result: RatingsDTO = try await connection.get("/movie/\(tmdbID)/ratingscombined")
+            return TitleRatings(critics: result.rt?.criticsScore, audience: result.rt?.audienceScore, imdb: result.imdb?.criticsScore)
+        case .tv:
+            let result: RatingsDTO.RottenTomatoes = try await connection.get("/tv/\(tmdbID)/ratings")
+            return TitleRatings(critics: result.criticsScore, audience: result.audienceScore)
+        }
+    }
+
     /// A show's episodes in one season, in order.
     public func episodes(tmdbID: Int, season: Int) async throws -> [EpisodeInfo] {
         let result: SeasonDetailsDTO = try await connection.get("/tv/\(tmdbID)/season/\(season)")

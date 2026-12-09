@@ -83,7 +83,7 @@ final class Session {
                 async let nextUp: Void = home.refreshNextUp()
                 _ = await (library, nextUp)
                 // After the sync, so a trending title the server just got opens the server's copy.
-                await hero.refresh(from: seerr)
+                await hero.refresh(from: seerr, region: discover.region)
             } while refreshAgain
             refreshing = nil
         }

@@ -39,10 +39,12 @@ public struct HeroItem: Hashable, Codable, Sendable, Identifiable {
     public var genre: String?
     /// The certificate, such as "PG-13" or "GB-15".
     public var officialRating: String?
-    /// The critics' score out of 100, from the server.
+    /// The critics' score out of 100: the server's, or Rotten Tomatoes' through Seerr.
     public var criticRating: Double?
     /// TMDB's score out of 10 when `rating` is the server's own, so both can show.
     public var tmdbRating: Double?
+    /// IMDb's score out of 10, through Seerr, for a title the server lacks.
+    public var imdbRating: Double?
 
     public var id: String {
         switch destination {
@@ -133,6 +135,35 @@ extension HeroItem {
             backdrop: Self.artwork(backdrop), logo: nil, rating: title.rating,
             badge: TitleBadge(title.availability), destination: .discover(title), genre: title.genre
         )
+    }
+
+    /// The trending title the server lacks, which the trending list alone describes thinly.
+    public var discoverTitle: DiscoverTitle? {
+        if case .discover(let title) = destination { title } else { nil }
+    }
+
+    /// What Seerr's details and ratings add to a title the server lacks, as the server says
+    /// about its own: the genre, the certificate (the first of `regions` that has one), and the
+    /// critics' and IMDb's scores. What Seerr left out stays as it was.
+    public func adding(details: TitleDetails?, ratings: TitleRatings?, regions: [String]) -> HeroItem {
+        var item = self
+        item.genre = details?.genres.first ?? genre
+        item.officialRating = details?.certificate(in: regions) ?? officialRating
+        item.criticRating = ratings?.critics ?? criticRating
+        item.imdbRating = ratings?.imdb ?? imdbRating
+        return item
+    }
+
+    /// The facts an earlier list found for the same title, kept while a fresh list fetches
+    /// them again, so they do not blink off and on.
+    public func keepingFacts(of earlier: HeroItem?) -> HeroItem {
+        guard let earlier, earlier.id == id, discoverTitle != nil else { return self }
+        var item = self
+        item.genre = genre ?? earlier.genre
+        item.officialRating = officialRating ?? earlier.officialRating
+        item.criticRating = criticRating ?? earlier.criticRating
+        item.imdbRating = imdbRating ?? earlier.imdbRating
+        return item
     }
 
     /// The banner spans the screen, so TMDB's largest backdrop.

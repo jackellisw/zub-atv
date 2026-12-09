@@ -41,7 +41,7 @@ struct MainView: View {
         }
         .onChange(of: session.seerr.client?.session) {
             // Signed in or out of Seerr: trending titles, or the library's newest.
-            Task { await session.hero.refresh(from: session.seerr) }
+            Task { await session.hero.refresh(from: session.seerr, region: session.discover.region) }
         }
         .fullScreenCover(item: $playback.request) { request in
             PlaybackView(request: request, coordinator: session.playback)

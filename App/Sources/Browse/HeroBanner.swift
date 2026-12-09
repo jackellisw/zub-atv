@@ -26,7 +26,9 @@ final class HeroModel {
 
     /// Asks Seerr what is trending and matches it against the cache by TMDB id, or takes the
     /// library's newest titles when Seerr is signed out. A later call wins over one still running.
-    func refresh(from seerr: SeerrAccount) async {
+    /// Then fills in what the trending list leaves out of titles the server lacks.
+    /// `region` picks whose age certificate shows.
+    func refresh(from seerr: SeerrAccount, region: String) async {
         generation += 1
         let generation = generation
         let answer: TrendingAnswer
@@ -46,8 +48,45 @@ final class HeroModel {
                 recent: { (try? store.fetch(.recentlyAdded(limit: 100))) ?? [] }
             )
         }.value
-        guard generation == self.generation, items != carousel.items else { return }
-        withAnimation(HeroBanner.fade) { carousel.replace(with: items) }
+        let earlier = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let shown = items.map { $0.keepingFacts(of: earlier[$0.id]) }
+        guard generation == self.generation else { return }
+        if shown != carousel.items {
+            withAnimation(HeroBanner.fade) { carousel.replace(with: shown) }
+            save(shown)
+        }
+        await addFacts(from: seerr, regions: [region, "GB", "US"], generation: generation)
+    }
+
+    /// Seerr's details and ratings for each title the server lacks, fetched together. A title
+    /// whose fetches fail stays as it was. The new facts ease in and are saved, so the next
+    /// launch shows them at once.
+    private func addFacts(from seerr: SeerrAccount, regions: [String], generation: Int) async {
+        guard let client = seerr.client else { return }
+        let titles = carousel.items.compactMap(\.discoverTitle)
+        guard !titles.isEmpty else { return }
+        let facts = await withTaskGroup(of: (String, TitleDetails?, TitleRatings?).self) { group in
+            for title in titles {
+                group.addTask {
+                    async let details = try? client.details(title.mediaType, tmdbID: title.tmdbID)
+                    async let ratings = try? client.ratings(title.mediaType, tmdbID: title.tmdbID)
+                    return (title.id, await details, await ratings)
+                }
+            }
+            var facts: [String: (TitleDetails?, TitleRatings?)] = [:]
+            for await (id, details, ratings) in group { facts[id] = (details, ratings) }
+            return facts
+        }
+        guard generation == self.generation else { return }
+        let items = carousel.items.map { item in
+            facts[item.id].map { item.adding(details: $0.0, ratings: $0.1, regions: regions) } ?? item
+        }
+        guard items != carousel.items else { return }
+        withAnimation(.easeInOut(duration: 0.4)) { carousel.replace(with: items) }
+        save(items)
+    }
+
+    private func save(_ items: [HeroItem]) {
         try? JSONEncoder().encode(items).write(to: file, options: .atomic)
     }
 }
@@ -304,17 +343,19 @@ private struct FactsLine: View {
     private var bar: some View { Text("|").foregroundStyle(.white.opacity(0.5)) }
 }
 
-/// The critics' score and TMDB's, as text badges, and whether the server has the title.
+/// The critics' score, TMDB's and IMDb's, as text badges, and whether the server has the title.
 private struct Scores: View {
     let item: HeroItem
 
     var body: some View {
         let critics = item.criticRating.map { "\(Int($0.rounded()))%" }
         let tmdb = item.tmdbRating.map { $0.formatted(.number.precision(.fractionLength(1))) }
-        if critics != nil || tmdb != nil || item.badge != nil {
+        let imdb = item.imdbRating.map { $0.formatted(.number.precision(.fractionLength(1))) }
+        if critics != nil || tmdb != nil || imdb != nil || item.badge != nil {
             HStack(spacing: 24) {
                 if let critics { ScoreBadge(source: "Critics", score: critics) }
                 if let tmdb { ScoreBadge(source: "TMDB", score: tmdb) }
+                if let imdb { ScoreBadge(source: "IMDb", score: imdb) }
                 if let badge = item.badge { BadgeView(badge: badge) }
             }
         }
