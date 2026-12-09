@@ -85,13 +85,15 @@ extension HeroItem {
         return recentlyAdded(recent(), library: library)
     }
 
-    /// Trending titles that have a backdrop, in TMDB's order. A title the server has (by TMDB
+    /// Trending titles that are out and have a backdrop, in TMDB's order. A title the server has (by TMDB
     /// id, as Discover tells) opens the server's copy and wears its backdrop and logo, which
     /// are sharper than TMDB's and already cached.
     public static func trending(_ titles: [DiscoverTitle], onServer: [TMDBKey: ItemID], library: (ItemID) -> MediaItem?) -> [HeroItem] {
         var items: [HeroItem] = []
         for title in titles where items.count < limit {
             let onServer = onServer[title.tmdbKey].flatMap(library)
+            // Upcoming titles stay out of the banner; the server's copy is out by definition.
+            guard onServer != nil || title.isReleased() else { continue }
             if let item = onServer.map({ HeroItem(server: $0, trending: title) }) ?? HeroItem(title) {
                 items.append(item)
             }
