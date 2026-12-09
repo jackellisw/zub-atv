@@ -137,6 +137,7 @@ public final class AVEngine: PlayerEngine {
             return
         }
         seekStart = .now
+        stats.seeks += 1
         playback.seeking = true
         playback.ended = false
         seekGeneration += 1
@@ -435,6 +436,7 @@ public final class AVEngine: PlayerEngine {
         var next = PlayerStats()
         next.startupTime = stats.startupTime
         next.lastSeekTime = stats.lastSeekTime
+        next.seeks = stats.seeks
         next.hardwareDecoder = "avfoundation"
         if item.presentationSize.width > 0 {
             next.resolution = .init(width: Int(item.presentationSize.width), height: Int(item.presentationSize.height))

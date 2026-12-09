@@ -2,8 +2,89 @@ import Foundation
 import Testing
 @testable import ZenPlayer
 
-private func context(at position: TimeInterval = 60, paused: Bool = false, card: Bool = false) -> PlayerControls.Context {
-    PlayerControls.Context(position: position, duration: 180, paused: paused, cardShowing: card)
+private let start = ContinuousClock.now
+
+/// `seconds` after `start`.
+private func context(
+    at position: TimeInterval = 60, duration: TimeInterval = 180, paused: Bool = false, card: Bool = false, seconds: Double = 0
+) -> PlayerControls.Context {
+    PlayerControls.Context(
+        position: position, duration: duration, paused: paused, cardShowing: card, now: start + .milliseconds(Int(seconds * 1000))
+    )
+}
+
+extension PlayerControls {
+    /// Presses left or right and lets go at once.
+    mutating func click(_ input: RemoteInput, _ context: Context) -> [PlayerCommand] {
+        handle(input, context) + handle(.released, context)
+    }
+
+    /// Holds left or right from `seconds` 0 to `seconds`, ticking every 30 ms as the controller
+    /// does, and returns the commands the ticks and the release produced.
+    mutating func hold(_ input: RemoteInput, for seconds: Double, at position: TimeInterval, duration: TimeInterval, paused: Bool)
+        -> (ticks: [PlayerCommand], release: [PlayerCommand]) {
+        var ticks = handle(input, context(at: position, duration: duration, paused: paused))
+        var paused = paused
+        for tick in stride(from: 0.03, through: seconds, by: 0.03) {
+            let commands = handle(.holdTick, context(at: position, duration: duration, paused: paused, seconds: tick))
+            if commands.contains(.pause) { paused = true }
+            ticks += commands
+        }
+        return (ticks, handle(.released, context(at: position, duration: duration, paused: paused, seconds: seconds)))
+    }
+}
+
+@Test func aShortHoldIsOneTenSecondSkip() {
+    var controls = PlayerControls()
+    let (ticks, release) = controls.hold(.right, for: 0.2, at: 60, duration: 180, paused: false)
+    #expect(ticks == [])
+    #expect(release == [.skip(by: 10)])
+    #expect(controls.mode == .transport)
+}
+
+@Test func holdingRightScrubsFasterTheLongerItIsHeldAndSeeksOnceOnRelease() {
+    var controls = PlayerControls()
+    let (ticks, release) = controls.hold(.right, for: 3, at: 600, duration: 3600, paused: false)
+    #expect(ticks == [.pause], "the scrub pauses once and seeks nothing while held")
+    // 18 steps from 0.4 s to 2.95 s held: 11 of 10 s before 2 s, then 7 of 30 s.
+    #expect(release == [.seek(to: 600 + 320), .play])
+    #expect(controls.mode == .transport)
+    #expect(controls.hold == nil)
+}
+
+@Test func theHeldScrubSpeedsUpInSteps() {
+    #expect(PlayerControls.holdDistance(.milliseconds(399)) == nil)
+    #expect(PlayerControls.holdDistance(.milliseconds(400)) == 10)
+    #expect(PlayerControls.holdDistance(.milliseconds(549)) == 10)
+    #expect(PlayerControls.holdDistance(.milliseconds(550)) == 20)
+    #expect(PlayerControls.holdDistance(.seconds(3)) == 320)
+    #expect(PlayerControls.holdDistance(.seconds(5)) == 920, "11 steps of 10 s, 13 of 30 s, 7 of 60 s")
+}
+
+@Test func holdingLeftStopsAtTheStart() {
+    var controls = PlayerControls()
+    let (_, release) = controls.hold(.left, for: 3, at: 150, duration: 180, paused: false)
+    #expect(release == [.seek(to: 0), .play])
+}
+
+@Test func backWhileHoldingCancelsTheScrubAndResumes() {
+    var controls = PlayerControls()
+    #expect(controls.handle(.right, context()) == [])
+    #expect(controls.handle(.holdTick, context(seconds: 1)) == [.pause])
+    guard case .scrubbing(let scrub) = controls.mode else { Issue.record("not scrubbing"); return }
+    #expect(scrub.target == 60 + 50, "five 10 s steps from 0.4 s to 1 s held")
+    #expect(controls.handle(.menu, context(paused: true, seconds: 1.5)) == [.play])
+    #expect(controls.mode == .transport)
+    #expect(controls.handle(.released, context(seconds: 2)) == [], "letting go after Back seeks nothing")
+    #expect(controls.mode == .transport)
+}
+
+@Test func holdingWhilePausedMovesOnFromTheScrubTarget() {
+    var controls = PlayerControls()
+    _ = controls.click(.right, context(paused: true))
+    let (ticks, release) = controls.hold(.right, for: 0.45, at: 60, duration: 180, paused: true)
+    #expect(ticks == [])
+    #expect(release == [.seek(to: 80), .play])
 }
 
 @Test func selectShowsTheTransportBarThenTogglesPause() {
@@ -31,15 +112,16 @@ private func context(at position: TimeInterval = 60, paused: Bool = false, card:
 
 @Test func leftAndRightSkipTenSecondsWhilePlaying() {
     var controls = PlayerControls()
-    #expect(controls.handle(.right, context()) == [.skip(by: 10)])
-    #expect(controls.handle(.left, context()) == [.skip(by: -10)])
+    #expect(controls.handle(.right, context()) == [], "a press is a click or a hold only once it ends")
+    #expect(controls.handle(.released, context()) == [.skip(by: 10)])
+    #expect(controls.click(.left, context()) == [.skip(by: -10)])
     #expect(controls.mode == .transport)
 }
 
 @Test func whilePausedLeftAndRightStepAPreviewAndSelectCommitsIt() {
     var controls = PlayerControls()
-    #expect(controls.handle(.right, context(paused: true)) == [])
-    #expect(controls.handle(.right, context(paused: true)) == [])
+    #expect(controls.click(.right, context(paused: true)) == [])
+    #expect(controls.click(.right, context(paused: true)) == [])
     guard case .scrubbing(let scrub) = controls.mode else { Issue.record("not scrubbing"); return }
     #expect(scrub.target == 80)
     #expect(controls.handle(.select, context(paused: true)) == [.seek(to: 80), .play])
@@ -67,7 +149,7 @@ private func context(at position: TimeInterval = 60, paused: Bool = false, card:
     _ = controls.handle(.scrubMoved(1), context(at: 170, paused: true))
     guard case .scrubbing(let scrub) = controls.mode else { Issue.record("not scrubbing"); return }
     #expect(scrub.target == 180)
-    #expect(controls.handle(.left, context(paused: true)) == [])
+    #expect(controls.click(.left, context(paused: true)) == [])
     #expect(controls.handle(.playPause, context(paused: true)) == [.seek(to: 170), .play])
 }
 
@@ -77,7 +159,7 @@ private func context(at position: TimeInterval = 60, paused: Bool = false, card:
     _ = controls.handle(.down, context())
     #expect(controls.mode == .buttons(menu: nil))
     #expect(controls.handle(.select, context()) == [], "select belongs to the focused button")
-    #expect(controls.handle(.right, context()) == [], "arrows move between the buttons, they do not skip")
+    #expect(controls.click(.right, context()) == [], "arrows move between the buttons, they do not skip")
     #expect(controls.handle(.playPause, context()) == [.pause])
     _ = controls.handle(.up, context())
     #expect(controls.mode == .transport)
@@ -113,7 +195,7 @@ private func context(at position: TimeInterval = 60, paused: Bool = false, card:
 
 @Test func backCancelsAScrubBeforeHidingTheBar() {
     var controls = PlayerControls()
-    _ = controls.handle(.right, context(paused: true))
+    _ = controls.click(.right, context(paused: true))
     #expect(controls.handle(.menu, context(paused: true)) == [])
     #expect(controls.mode == .transport)
     #expect(controls.handle(.menu, context(paused: true)) == [])

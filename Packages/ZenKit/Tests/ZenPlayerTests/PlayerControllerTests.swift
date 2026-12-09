@@ -99,6 +99,21 @@ private struct Harness {
 
     func press(_ input: RemoteInput) { controller.handle(input, at: now) }
 
+    /// Presses left or right and lets go at once.
+    func click(_ input: RemoteInput) {
+        press(input)
+        press(.released)
+    }
+
+    /// Holds left or right down for `duration` seconds, ticking every 30 ms, without letting go.
+    mutating func hold(_ input: RemoteInput, for duration: Double) {
+        press(input)
+        for _ in 0..<Int(duration / 0.03) {
+            seconds += 0.03
+            press(.holdTick)
+        }
+    }
+
     func reports() async -> [String] {
         await controller.reportsDelivered.value
         return reporter.log.withLock { $0 }
@@ -113,7 +128,7 @@ private struct Harness {
     h.engine.state = .paused
     h.controller.tick(at: h.now)
     h.press(.playPause)                   // play
-    h.press(.right)                       // skip ahead 10 s
+    h.click(.right)                       // skip ahead 10 s
     h.press(.menu)                        // hide the transport bar
     h.press(.menu)                        // exit
     let reports = await h.reports()
@@ -236,7 +251,7 @@ private struct Harness {
     await h.play(for: 1)
     h.press(.playPause)
     h.engine.state = .paused
-    h.press(.right)
+    h.click(.right)
     guard case .scrubbing(let scrub) = h.controller.controls.mode else { Issue.record("not scrubbing"); return }
     #expect(scrub.target == 11)
     for _ in 0..<100 where h.controller.preview == nil { try await Task.sleep(for: .milliseconds(10)) }
@@ -244,6 +259,31 @@ private struct Harness {
     h.press(.select)
     #expect(h.engine.seeks == [11])
     #expect(h.controller.preview == nil)
+}
+
+@Test @MainActor func holdingRightPausesScrubsAndSeeksOnceWhenLetGo() async {
+    var h = Harness(episode(1))
+    await h.play(for: 1)
+    h.hold(.right, for: 1.05)
+    #expect(h.engine.state == .paused)
+    #expect(h.engine.seeks == [], "nothing seeks while the scrub moves")
+    guard case .scrubbing(let scrub) = h.controller.controls.mode else { Issue.record("not scrubbing"); return }
+    #expect(scrub.target == 1 + 50)
+    h.press(.released)
+    #expect(h.engine.seeks == [51])
+    #expect(h.engine.state == .playing)
+}
+
+@Test @MainActor func backWhileHoldingLeavesThePlayheadAndPlaysOn() async {
+    var h = Harness(episode(1))
+    await h.play(for: 1)
+    h.hold(.right, for: 1.05)
+    h.press(.menu)
+    h.press(.released)
+    #expect(h.engine.seeks == [])
+    #expect(h.engine.state == .playing)
+    #expect(h.controller.controls.mode == .transport)
+    #expect(h.controller.end == nil, "Back cancelled the scrub and stayed in the player")
 }
 
 @Test @MainActor func theTransportBarHidesAfterFiveIdleSeconds() async {
