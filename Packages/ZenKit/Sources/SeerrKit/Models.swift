@@ -168,6 +168,26 @@ public struct TitleDetails: Hashable, Sendable {
     public var seasons: [SeasonInfo]
     /// TMDB's trailers on YouTube and Vimeo, as web pages: trailers first, then teasers.
     public var trailers: [URL] = []
+    public var genres: [String] = []
+    /// Age certificates by ISO 3166-1 region, such as "GB": "15".
+    public var certificates: [String: String] = [:]
+    /// Minutes: a movie's length, or a show's episode length.
+    public var runtime: Int?
+
+    /// The certificate in the first of `regions` that has one.
+    public func certificate(in regions: [String]) -> String? {
+        regions.lazy.compactMap { certificates[$0] }.first
+    }
+}
+
+/// What critics and audiences scored a title: Rotten Tomatoes, and IMDb for a movie.
+public struct TitleRatings: Hashable, Sendable {
+    /// Rotten Tomatoes' critics' score, out of 100.
+    public var critics: Double?
+    /// Rotten Tomatoes' audience score, out of 100.
+    public var audience: Double?
+    /// IMDb's rating, out of 10.
+    public var imdb: Double?
 }
 
 public struct Page<Item: Hashable & Sendable>: Hashable, Sendable {

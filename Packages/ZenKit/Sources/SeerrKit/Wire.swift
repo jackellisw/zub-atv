@@ -38,6 +38,12 @@ struct TitleDTO: Decodable {
     var externalIds: ExternalIdsDTO?
     var seasons: [SeasonDTO]?
     var relatedVideos: [VideoDTO]?
+    var runtime: Int?
+    var episodeRunTime: [Int]?
+    /// A movie's certificates.
+    var releases: ReleasesDTO?
+    /// A show's certificates.
+    var contentRatings: ContentRatingsDTO?
 
     struct GenreDTO: Decodable {
         var name: String?
@@ -65,8 +71,72 @@ struct TitleDTO: Decodable {
                     availability: mediaInfo?.availability(ofSeason: $0.seasonNumber) ?? .unknown
                 )
             },
-            trailers: ["Trailer", "Teaser"].flatMap { type in (relatedVideos ?? []).filter { $0.type == type }.compactMap(\.page) }
+            trailers: ["Trailer", "Teaser"].flatMap { type in (relatedVideos ?? []).filter { $0.type == type }.compactMap(\.page) },
+            genres: (genres ?? []).compactMap(\.name),
+            certificates: (type == .movie ? releases?.certificates : contentRatings?.certificates) ?? [:],
+            runtime: type == .movie ? runtime : episodeRunTime?.first
         )
+    }
+}
+
+/// TMDB's release dates by region; the nested keys are TMDB's own snake case. Every field is
+/// optional so an odd entry costs only its certificate, not the whole details page.
+struct ReleasesDTO: Decodable {
+    var results: [Region]?
+
+    struct Region: Decodable {
+        var iso_3166_1: String?
+        var release_dates: [Release]?
+    }
+
+    struct Release: Decodable {
+        var certification: String?
+    }
+
+    /// Each region's first release that names a certificate.
+    var certificates: [String: String] {
+        certificatesByRegion((results ?? []).map { region in
+            (region.iso_3166_1, (region.release_dates ?? []).lazy.compactMap(\.certification).first { !$0.isEmpty })
+        })
+    }
+}
+
+struct ContentRatingsDTO: Decodable {
+    var results: [Region]?
+
+    struct Region: Decodable {
+        var iso_3166_1: String?
+        var rating: String?
+    }
+
+    var certificates: [String: String] {
+        certificatesByRegion((results ?? []).map { ($0.iso_3166_1, $0.rating) })
+    }
+}
+
+/// The first non-empty certificate named for each region.
+private func certificatesByRegion(_ entries: [(region: String?, certificate: String?)]) -> [String: String] {
+    var certificates: [String: String] = [:]
+    for case let (region?, certificate?) in entries where !certificate.isEmpty && certificates[region] == nil {
+        certificates[region] = certificate
+    }
+    return certificates
+}
+
+/// `/movie/{id}/ratingscombined`: a source that does not know the title is left out.
+struct RatingsDTO: Decodable {
+    var rt: RottenTomatoes?
+    var imdb: IMDb?
+
+    /// Also the whole answer of `/tv/{id}/ratings`.
+    struct RottenTomatoes: Decodable {
+        var criticsScore: Double?
+        var audienceScore: Double?
+    }
+
+    /// IMDb's rating out of 10, which Seerr calls `criticsScore`.
+    struct IMDb: Decodable {
+        var criticsScore: Double?
     }
 }
 
