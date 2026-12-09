@@ -31,8 +31,9 @@ final class HeroUITests: XCTestCase {
             try await server.setTMDBID(nil, ofMovie: "Plain MP4")
             try await seerr.clearRequests(movie: match.id)
         }
-        // What the banner should show, in order: the server's name for the title it has.
-        let expected = banner.map { $0.id == match.id && $0.isMovie ? "Plain MP4" : $0.title }
+        // What the banner may show: these titles, with the server's name for the one it has. Their
+        // order is not checked; TMDB's trending list can shift between this read and the app's.
+        let titles = Set(banner.map { $0.id == match.id && $0.isMovie ? "Plain MP4" : $0.title })
 
         app.launch()
         signInWithPassword(to: server, in: app)
@@ -45,31 +46,33 @@ final class HeroUITests: XCTestCase {
 
         signInToSeerr(seerr)
         showHome()
-        XCTAssert(waitUntil(self.hero.label == expected[0], timeout: 30), "the banner should lead with \(expected[0]), shows \(hero.label)")
-        XCTAssertEqual(hero.value as? String, "1 of \(expected.count)")
+        XCTAssert(waitUntil(titles.contains(self.hero.label) && self.position?.index == 1, timeout: 30),
+                  "the banner should lead with a trending title, shows \(hero.label) (\(hero.value ?? ""))")
         settle()
         snapshot("hero")
 
         // Unfocused, it moves on by itself.
-        XCTAssert(waitUntil(self.hero.label == expected[1], timeout: 12), "the banner did not move on to \(expected[1]); shows \(hero.label)")
+        let first = hero.label
+        XCTAssert(waitUntil(self.position?.index == 2 && self.hero.label != first, timeout: 12), "the banner did not move on from \(first)")
         snapshot("hero-advanced")
 
         // Focused, it holds still; right and left move it.
         remote.press(.down)
         XCTAssert(waitUntil(self.hero.hasFocus, timeout: 5), "Down from the tab bar should focus the banner")
         let held = hero.label
+        let at = try XCTUnwrap(position)
         try await Task.sleep(for: .seconds(10))
         XCTAssertEqual(hero.label, held, "the banner moved on while focused")
-        let at = try XCTUnwrap(expected.firstIndex(of: held))
         remote.press(.right)
-        XCTAssert(waitUntil(self.hero.label == expected[(at + 1) % expected.count], timeout: 3), "right should show the next title, shows \(hero.label)")
+        XCTAssert(waitUntil(self.position?.index == at.index % at.count + 1 && self.hero.label != held, timeout: 3),
+                  "right should show the next title, shows \(hero.label) (\(hero.value ?? ""))")
         settle()
         snapshot("hero-focused")
         remote.press(.left)
         XCTAssert(waitUntil(self.hero.label == held, timeout: 3), "left should go back to \(held), shows \(hero.label)")
 
         // The title the server has: "In Library", and Select opens the server's details page.
-        turn(to: "Plain MP4", in: expected)
+        turn(to: "Plain MP4", among: at.count)
         XCTAssert((hero.value as? String ?? "").hasPrefix("In Library"), "the server's title should say In Library, says \(hero.value ?? "")")
         settle()
         snapshot("hero-in-library")
@@ -81,9 +84,11 @@ final class HeroUITests: XCTestCase {
         remote.press(.menu)
         XCTAssert(waitUntil(self.hero.hasFocus, timeout: 5), "Menu should return to the banner")
 
-        // A title the server lacks opens its Discover page.
-        let elsewhere = try XCTUnwrap(expected.first { $0 != "Plain MP4" })
-        turn(to: elsewhere, in: expected)
+        // The next title along is one the server lacks: Select opens its Discover page.
+        remote.press(.right)
+        XCTAssert(waitUntil(self.hero.label != "Plain MP4", timeout: 3), "right should move on from Plain MP4")
+        let elsewhere = hero.label
+        XCTAssert(titles.contains(elsewhere), "\(elsewhere) is not a trending title")
         remote.press(.select)
         let name = app.staticTexts["title.name"]
         XCTAssert(name.waitForExistence(timeout: 15), "Select should open the Discover title page")
@@ -149,13 +154,20 @@ final class HeroUITests: XCTestCase {
         XCTAssert(hero.waitForExistence(timeout: 10), "no hero banner on Home")
     }
 
-    /// Presses right until the focused banner shows `title`.
-    private func turn(to title: String, in expected: [String]) {
-        for _ in expected where hero.label != title {
+    /// Presses right until the focused banner shows `title`, at most once round.
+    private func turn(to title: String, among count: Int) {
+        for _ in 0..<count where hero.label != title {
             remote.press(.right)
             _ = waitUntil(self.hero.label == title, timeout: 2)
         }
         XCTAssertEqual(hero.label, title)
+    }
+
+    /// Which title of how many the banner shows, from its accessibility value ("2 of 8").
+    private var position: (index: Int, count: Int)? {
+        let words = (hero.value as? String ?? "").split(separator: " ")
+        guard words.count >= 3, let index = Int(words[words.count - 3]), let count = Int(words[words.count - 1]) else { return nil }
+        return (index, count)
     }
 
     /// Seerr through Quick Connect, approved by the app's own Jellyfin session.
