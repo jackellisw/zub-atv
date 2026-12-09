@@ -112,6 +112,7 @@ struct TitleView: View {
                 Button { model.play() } label: {
                     Label(playTitle, systemImage: "play.fill")
                 }
+                .buttonStyle(CompactButtonStyle(prominent: true))
                 .focused($focus, equals: .play)
                 .accessibilityIdentifier("title.play")
                 NavigationLink {
@@ -248,8 +249,9 @@ private struct EpisodeTile: View {
     }
 }
 
-/// Every stream the addons returned, in their order: quality, addon, size. Picking one plays
-/// it; the list stays underneath, so another source is one press away if that one fails.
+/// Every stream the addons returned, in their order: quality, addon, size, on one glass panel.
+/// Picking one plays it; the list stays underneath, so another source is one press away if
+/// that one fails.
 struct SourcesView: View {
     let title: String
     let streams: [AddonStream]
@@ -261,12 +263,16 @@ struct SourcesView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text(title).font(.title2.bold())
                 Text(streams.count == 1 ? "1 source" : "\(streams.count) sources").foregroundStyle(theme.secondaryText)
-                ForEach(Array(streams.enumerated()), id: \.offset) { _, stream in
-                    Button { play(stream) } label: {
-                        SourceRow(stream: stream)
+                VStack(spacing: 6) {
+                    ForEach(Array(streams.enumerated()), id: \.offset) { _, stream in
+                        Button { play(stream) } label: {
+                            SourceRow(stream: stream)
+                        }
+                        .buttonStyle(SourceRowStyle())
                     }
-                    .buttonStyle(SourceRowStyle())
                 }
+                .padding(SourceRowStyle.inset)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: SourceRowStyle.radius + SourceRowStyle.inset, style: .continuous))
             }
             .frame(maxWidth: 1500, alignment: .leading)
             .padding(.vertical, 40)
@@ -301,7 +307,13 @@ private struct SourceRow: View {
     }
 }
 
+/// A row of a list on glass: plain at rest, the accent under focus.
 private struct SourceRowStyle: ButtonStyle {
+    static let radius: CGFloat = 18
+    /// Between a panel's edge and its rows, so their corners share a centre and a focused
+    /// row's lift stays inside the panel.
+    static let inset: CGFloat = 20
+
     func makeBody(configuration: Configuration) -> some View {
         Styled(configuration: configuration)
     }
@@ -316,7 +328,7 @@ private struct SourceRowStyle: ButtonStyle {
                 .padding(.horizontal, 32)
                 .padding(.vertical, 20)
                 .foregroundStyle(isFocused ? theme.onAccent : theme.text)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(isFocused ? theme.accent : theme.surface))
+                .controlFill(isFocused ? theme.focusFill : .none, in: RoundedRectangle(cornerRadius: SourceRowStyle.radius, style: .continuous))
                 .scaleEffect(isFocused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }
