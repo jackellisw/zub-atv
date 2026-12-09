@@ -160,6 +160,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssert(inApp, "\(place): Back left the app", file: file, line: line)
         XCTAssert(navigationHasFocus, "\(place): Back did not reach the \(sidebar.exists ? "side menu" : "tab bar"); focus is on \(focused(in: app)?.debugDescription ?? "nothing")", file: file, line: line)
         if !inApp { app.activate() }
+        XCTAssertFalse(app.buttons["home.hero"].exists, "\(place): Back from a page should stop at the navigation before opening Home", file: file, line: line)
         // Back on another section's tab or menu item opens Home; only Back there leaves the app.
         remote.press(.menu)
         XCTAssert(waitUntil(self.app.buttons["home.hero"].exists || !self.inApp, timeout: 5) && inApp,

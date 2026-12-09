@@ -19,6 +19,8 @@ struct MainView: View {
     }
 
     @State private var section = Section.home
+    /// Focus is inside a section's page rather than on the navigation.
+    @FocusedValue(\.inSection) private var inSection
     @Environment(\.look) private var look
 
     var body: some View {
@@ -32,6 +34,7 @@ struct MainView: View {
             }
         }
         .environment(session)
+        .background(BackOpensHome(action: section == .home || inSection == true ? nil : { section = .home }))
         .onChange(of: session.seerr.client == nil) { _, signedOut in
             // The Seerr sign-in ended while Discover was open.
             if signedOut, section == .discover { section = .home }
@@ -73,11 +76,65 @@ struct MainView: View {
                 SectionLabel(title: "Search", symbol: "magnifyingglass", menu: menu)
             }
             Tab(value: Section.settings) {
-                SettingsView()
+                SettingsView().focusedValue(\.inSection, true)
             } label: {
                 SectionLabel(title: "Settings", symbol: "gearshape", menu: menu)
             }
         }
+    }
+}
+
+/// Back on the tab bar or the side menu of any section but Home opens Home, so only Back on
+/// Home's leaves the app. tvOS hands Back on its navigation to the system, which goes to the
+/// Apple TV's Home screen, so Back from a page went page, navigation, out of the app.
+private struct BackOpensHome: UIViewRepresentable {
+    let action: (() -> Void)?
+
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+
+    func updateUIView(_ view: Anchor, context: Context) {
+        view.action = action
+    }
+
+    /// Puts a Back recognizer on the window, which every press passes through.
+    final class Anchor: UIView, UIGestureRecognizerDelegate {
+        var action: (() -> Void)?
+        private lazy var back: UITapGestureRecognizer = {
+            let back = UITapGestureRecognizer(target: self, action: #selector(goHome))
+            back.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
+            back.delegate = self
+            return back
+        }()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            back.view?.removeGestureRecognizer(back)
+            window?.addGestureRecognizer(back)
+        }
+
+        @objc private func goHome() {
+            action?()
+        }
+
+        /// Only Back with nothing presented and focus on the tab bar (the tab controller's own
+        /// view) or the side menu (drawn by the root controller), outside every section.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
+            guard action != nil, let window, let root = window.rootViewController, root.presentedViewController == nil,
+                  let focused = UIFocusSystem.focusSystem(for: window)?.focusedItem as? UIView else { return false }
+            let owner = focused.owningController
+            return owner is UITabBarController || owner === root
+        }
+    }
+}
+
+extension FocusedValues {
+    @Entry var inSection: Bool?
+}
+
+private extension UIView {
+    /// The view controller whose view this view is in.
+    var owningController: UIViewController? {
+        sequence(first: self as UIResponder, next: \.next).lazy.compactMap { $0 as? UIViewController }.first
     }
 }
 
@@ -118,6 +175,7 @@ private struct BrowseStack<Root: View>: View {
                     page(PersonView(person: person))
                 }
         }
+        .focusedValue(\.inSection, true)
     }
 
     /// Each page gets the action itself: under the side menu, tvOS gives pushed pages the
