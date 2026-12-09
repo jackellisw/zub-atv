@@ -54,6 +54,7 @@ struct TitleView: View {
         .background { backdrop }
         .toolbar(.hidden, for: .tabBar)
         .task { await model.load() }
+        .themeSong(model.isShow ? model.details?.tvdbID.map(String.init) : nil)
         // The player's last save can land just before or just after it closes.
         .onChange(of: session.playback.request == nil) { _, closed in
             if closed { model.progressChanged() }

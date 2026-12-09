@@ -26,6 +26,8 @@ struct DetailsView: View {
     @State private var scrolledDown = false
     /// Asking before a whole show is marked watched or unwatched.
     @State private var confirmingShow = false
+    /// The show's TVDB id, which its theme song is keyed by.
+    @State private var themeID: String?
 
     init(item: MediaItem, store: LibraryStore) {
         _item = State(initialValue: item)
@@ -76,6 +78,8 @@ struct DetailsView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { ArtworkClock.shared?.detailsAppeared() }
+        .themeSong(themeID)
+        .task(id: item.id) { themeID = await session.themeID(for: item) }
         .task(id: item.id) {
             await follow(.item(item.id)) { if let value = $0, value != item { item = value } }
         }

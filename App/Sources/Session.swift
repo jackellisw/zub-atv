@@ -3,6 +3,7 @@ import EmbyKit
 import Foundation
 import JellyfinKit
 import Observation
+import SeerrKit
 import ZenCache
 import ZenCore
 import ZenLook
@@ -16,6 +17,7 @@ final class Session {
     let store: LibraryStore
     let sync: LibrarySync
     let artwork: ArtworkCache
+    let themes: ThemeMusic
     let playback: PlaybackCoordinator
     let home: HomeModel
     let extras: DetailsExtras
@@ -34,6 +36,8 @@ final class Session {
     private(set) var lastSynced: Date?
 
     @ObservationIgnored var onUnauthorized: () -> Void = {}
+    /// TVDB ids Seerr gave for library shows that have only a TMDB id, by TMDB id; nil when TMDB has none.
+    @ObservationIgnored private var tvdbIDs: [Int: String?] = [:]
     @ObservationIgnored private var watchers: [Task<Void, Never>] = []
     @ObservationIgnored private var refreshing: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
@@ -52,7 +56,9 @@ final class Session {
         sync = LibrarySync(server: server, store: store)
         artwork = ArtworkCache(directory: directory, server: server)
         addonProgress = AddonProgressStore(backing: UserDefaults.standard, key: Self.addonProgressKey)
-        playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress)
+        let themes = ThemeMusic(cache: ThemeSongCache(directory: directory))
+        self.themes = themes
+        playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress, themes: themes)
         extras = DetailsExtras(server: server)
         var approve: (@Sendable (String) async throws -> Void)?
         if let jellyfin = server as? JellyfinServer {
@@ -110,6 +116,24 @@ final class Session {
             throw error
         }
         refresh()
+    }
+
+    /// The TVDB id a page's theme song is keyed by: the show's, for the show, a season or an
+    /// episode. A show with only a TMDB id asks Seerr, when signed in. Movies have no theme.
+    func themeID(for item: MediaItem) async -> String? {
+        let show: MediaItem? = switch item.placement {
+        case .standalone: item.kind == .series ? item : nil
+        case .season(let series, _): try? store.fetch(.item(series))
+        case .episode(let episode): try? store.fetch(.item(episode.seriesID))
+        }
+        guard let show else { return nil }
+        if let id = show.tvdbID { return id }
+        guard let tmdbID = show.tmdbID.flatMap(Int.init), seerr.client != nil else { return nil }
+        if let known = tvdbIDs[tmdbID] { return known }
+        guard let details = try? await seerr.call({ try await $0.details(.tv, tmdbID: tmdbID) }) else { return nil }
+        let id = details.tvdbID.map(String.init)
+        tvdbIDs[tmdbID] = id
+        return id
     }
 
     func close() {

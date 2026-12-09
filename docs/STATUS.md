@@ -84,6 +84,11 @@ These filled gaps the brief left open or changed a plan after measuring.
   Right from the last column enters it at the focused title's letter; each
   move up or down scrolls the grid to that letter's first title; Select or
   Left focuses that title. A jump scrolls only; nothing reloads.
+- **Theme songs** (asked for after the brief): a TV show's details page, its
+  seasons and episodes, and a Discover TV title play the show's theme once, as
+  Plex does, from Plex's public theme library by TVDB id. A show with only a
+  TMDB id gets its TVDB id from Seerr. The file is cached in `themes/`; Play
+  and leaving the app fade it out. Settings → Theme Music turns it off.
 - **Secrets** (server token, Seerr session, addon links with debrid keys) live
   in the Keychain. Settings, presets and addon progress live in UserDefaults.
   The library and artwork live in Caches and rebuild from the server.

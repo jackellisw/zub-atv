@@ -12,4 +12,5 @@ public struct CacheDirectory: Sendable {
 
     public var database: URL { root.appending(path: "library.sqlite") }
     public var artwork: URL { root.appending(path: "artwork", directoryHint: .isDirectory) }
+    public var themes: URL { root.appending(path: "themes", directoryHint: .isDirectory) }
 }

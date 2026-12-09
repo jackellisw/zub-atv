@@ -22,6 +22,7 @@ struct MainView: View {
     /// Focus is inside a section's page rather than on the navigation.
     @FocusedValue(\.inSection) private var inSection
     @Environment(\.look) private var look
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var playback = session.playback
@@ -42,6 +43,10 @@ struct MainView: View {
         .onChange(of: session.seerr.client?.session) {
             // Signed in or out of Seerr: trending titles, or the library's newest.
             Task { await session.hero.refresh(from: session.seerr, region: session.discover.region) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A trailer opening YouTube, say, or the Home button.
+            if phase != .active { session.themes.silence() }
         }
         .fullScreenCover(item: $playback.request) { request in
             PlaybackView(request: request, coordinator: session.playback)
