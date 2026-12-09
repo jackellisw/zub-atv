@@ -69,24 +69,61 @@ if [[ "$(api GET /System/Info/Public | json 'd.get("StartupWizardCompleted")')" 
   api POST /Startup/Complete
 fi
 
-# 3. Sign in.
-AUTH=$(api POST /Users/AuthenticateByName "{\"Username\":\"$USER_NAME\",\"Pw\":\"$PASSWORD\"}")
-TOKEN=$(json 'd["AccessToken"]' <<<"$AUTH")
-USER_ID=$(json 'd["User"]["Id"]' <<<"$AUTH")
+# 3. Sign in. The token an env file already holds is kept while it works: signing in again
+# from the same device id ends it, and test runs in other checkouts may be using it.
+sign_in() { # user env-file device-id; prints "token user-id"
+  local token
+  token=$(sed -n 's/^JELLYFIN_TOKEN=//p' "$2" 2>/dev/null || true)
+  if [[ -n "$token" ]] && TOKEN=$token api GET /Users/Me >/dev/null 2>&1; then
+    echo "$token $(TOKEN=$token api GET /Users/Me | json 'd["Id"]')"
+    return
+  fi
+  curl -fsS -X POST -H 'Content-Type: application/json' \
+    -H "Authorization: MediaBrowser Client=\"zen-test-server\", Device=\"script\", DeviceId=\"$3\", Version=\"1.0\"" \
+    "$URL/Users/AuthenticateByName" --data "{\"Username\":\"$1\",\"Pw\":\"$PASSWORD\"}" |
+    json 'd["AccessToken"] + " " + d["User"]["Id"]'
+}
+read -r TOKEN USER_ID < <(sign_in "$USER_NAME" "$STATE_DIR/.env" zen-test-server)
+[[ -n "$TOKEN" ]] || die "could not sign in as $USER_NAME"
+read -r SERVER_ID SERVER_NAME < <(api GET /System/Info/Public | json 'd["Id"] + " " + d["ServerName"]')
 
-write_env() {
-  cat >"$STATE_DIR/.env.tmp" <<EOF
-JELLYFIN_URL=$URL
-JELLYFIN_USER=$USER_NAME
-JELLYFIN_PASSWORD=$PASSWORD
-JELLYFIN_USER_ID=$USER_ID
-JELLYFIN_TOKEN=$TOKEN
-EOF
-  mv "$STATE_DIR/.env.tmp" "$STATE_DIR/.env"
-  log "ready at $URL (user $USER_NAME, id $USER_ID); wrote $STATE_DIR/.env"
+seed_next_up() { # user-id: each show's first episode played
+  api GET "/Items?userId=$1&Recursive=true&IncludeItemTypes=Episode&ParentIndexNumber=1&IndexNumber=1&IsPlayed=false" |
+    json '"\n".join(i["Id"] for i in d["Items"])' |
+    while read -r id && [[ -n "$id" ]]; do api POST "/UserPlayedItems/$id?userId=$1" >/dev/null; done
 }
 
-if counts_ok && trickplay_ok; then write_env; exit 0; fi
+write_env() { # file user user-id token
+  cat >"$1.tmp" <<EOF
+JELLYFIN_URL=$URL
+JELLYFIN_USER=$2
+JELLYFIN_PASSWORD=$PASSWORD
+JELLYFIN_USER_ID=$3
+JELLYFIN_TOKEN=$4
+JELLYFIN_SERVER_ID=$SERVER_ID
+JELLYFIN_SERVER_NAME=$SERVER_NAME
+EOF
+  mv "$1.tmp" "$1"
+}
+
+# UI test workers: users zen-w1..zen-wN (ZEN_WORKERS, default 4) with zen's password and Next Up
+# seed, each in .env.wN, so UI tests running in parallel never share watched state.
+WORKERS=${ZEN_WORKERS:-4}
+finish() {
+  local users token id
+  users=$(api GET /Users | json '"\n".join(u["Name"] for u in d)')
+  for ((n = 1; n <= WORKERS; n++)); do
+    grep -qx "zen-w$n" <<<"$users" ||
+      { log "creating user zen-w$n"; api POST /Users/New "{\"Name\":\"zen-w$n\",\"Password\":\"$PASSWORD\"}" >/dev/null; }
+    read -r token id < <(sign_in "zen-w$n" "$STATE_DIR/.env.w$n" "zen-test-server-w$n")
+    seed_next_up "$id"
+    write_env "$STATE_DIR/.env.w$n" "zen-w$n" "$id" "$token"
+  done
+  write_env "$STATE_DIR/.env" "$USER_NAME" "$USER_ID" "$TOKEN"
+  log "ready at $URL (user $USER_NAME, id $USER_ID; workers zen-w1..zen-w$WORKERS); wrote $STATE_DIR/.env and .env.w1..w$WORKERS"
+}
+
+if counts_ok && trickplay_ok; then finish; exit 0; fi
 
 # 4. Quick Connect.
 CONFIG=$(api GET /System/Configuration)
@@ -127,8 +164,7 @@ wait_for 120 "item counts ($EXPECT_MOVIES movies, $EXPECT_SERIES series, $EXPECT
 run_task RefreshTrickplayImages 600
 trickplay_ok || die "trickplay data missing after the trickplay task"
 
-# 7. Seed Next Up: mark each show's first episode played.
-api GET "/Items?Recursive=true&IncludeItemTypes=Episode&ParentIndexNumber=1&IndexNumber=1" | json '"\n".join(i["Id"] for i in d["Items"])' |
-  while read -r id && [[ -n "$id" ]]; do api POST "/UserPlayedItems/$id?userId=$USER_ID" >/dev/null; done
+# 7. Seed Next Up.
+seed_next_up "$USER_ID"
 
-write_env
+finish

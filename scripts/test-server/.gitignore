@@ -5,6 +5,7 @@ cache/
 seerr-config/
 emby-config/
 .env.emby
+.env.w*
 bulk/
 media-dv/
 dv-state/
