@@ -25,6 +25,13 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     #expect(page.items.allSatisfy { $0.availability == .unknown })
 }
 
+@Test func trendingTitlesNameTheirFirstGenre() throws {
+    let items = try fixture("discover_trending", as: PageDTO.self).titles.items
+    #expect(items.first { $0.title == "Avengers: Doomsday" }?.genre == "Science Fiction")
+    #expect(items.first { $0.title == "Clayface" }?.genre == "Horror")
+    #expect(items.allSatisfy { $0.genre != nil })
+}
+
 @Test func showsTakeTheirNameAndFirstAirDate() throws {
     let shows = try fixture("discover_tv", as: PageDTO.self).titles.items
     #expect(!shows.isEmpty)

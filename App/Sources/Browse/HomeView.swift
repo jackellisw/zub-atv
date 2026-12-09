@@ -43,7 +43,12 @@ struct HomeView: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
         }
         .background {
-            if followsFocus { FocusedBackdropView(artwork: focusedArtwork) }
+            if followsFocus {
+                FocusedBackdropView(artwork: focusedArtwork)
+            } else if rows.contains(.hero) {
+                // Reads the banner's title itself, so a new title redraws the glass and nothing else.
+                HeroGlass()
+            }
         }
         .onChange(of: followsFocus, initial: true) {
             // Until a card takes focus, the backdrop follows the first card on Home.

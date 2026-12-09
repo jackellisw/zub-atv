@@ -146,6 +146,34 @@ private let index: [TMDBKey: ItemID] = [TMDBKey(kind: .movie, id: 603): matrix.i
     #expect(decoded == items)
 }
 
+@Test func theBannerCarriesTheFactsItsLineShows() {
+    var film = onServer("jf-heat", .movie, "Heat")
+    film.genres = ["Crime", "Drama"]
+    film.officialRating = "R"
+    film.criticRating = 88
+    let movie = trending(.movie, 949, "Heat", rating: 7.9)
+    let hero = HeroItem.trending([movie], onServer: [TMDBKey(kind: .movie, id: 949): film.id], library: { $0 == film.id ? film : nil })[0]
+    #expect(hero.genre == "Crime")
+    #expect(hero.officialRating == "R")
+    #expect(hero.criticRating == 88)
+    #expect(hero.rating == 8.2, "the server's own rating leads")
+    #expect(hero.tmdbRating == 7.9, "TMDB's shows beside it")
+
+    var unrated = trending(.tv, 1, "Elsewhere", rating: 6.1)
+    unrated.genre = "Drama"
+    let tmdbOnly = HeroItem.trending([unrated], onServer: [:], library: { _ in nil })[0]
+    #expect(tmdbOnly.genre == "Drama")
+    #expect(tmdbOnly.rating == 6.1)
+    #expect(tmdbOnly.tmdbRating == nil, "TMDB's rating is already the star")
+}
+
+@Test func aBannerSavedBeforeItsFactsStillOpens() throws {
+    let saved = #"[{"title":"Old","mediaType":"movie","overview":"","backdrop":{"remote":{"_0":"https://example.com/b.jpg"}},"destination":{"library":{"_0":"jf-old"}}}]"#
+    let items = try JSONDecoder().decode([HeroItem].self, from: Data(saved.utf8))
+    #expect(items.map(\.title) == ["Old"])
+    #expect(items[0].genre == nil && items[0].officialRating == nil)
+}
+
 // MARK: Taking turns
 
 private func carousel(_ names: String...) -> HeroCarousel {

@@ -29,12 +29,19 @@ struct TitleDTO: Decodable {
     var voteAverage: Double?
     var voteCount: Int?
     var mediaInfo: MediaInfoDTO?
+    /// Lists name genres by id.
+    var genreIds: [Int]?
 
     // Details only.
+    var genres: [GenreDTO]?
     var imdbId: String?
     var externalIds: ExternalIdsDTO?
     var seasons: [SeasonDTO]?
     var relatedVideos: [VideoDTO]?
+
+    struct GenreDTO: Decodable {
+        var name: String?
+    }
 
     func summary(as type: MediaType) -> DiscoverTitle {
         let date = type == .movie ? releaseDate : firstAirDate
@@ -43,7 +50,8 @@ struct TitleDTO: Decodable {
             overview: overview ?? "",
             poster: posterPath.map(TMDBImage.init(path:)), backdrop: backdropPath.map(TMDBImage.init(path:)),
             availability: mediaInfo.map { Availability($0.status) } ?? .unknown,
-            rating: (voteCount ?? 0) > 0 ? voteAverage : nil
+            rating: (voteCount ?? 0) > 0 ? voteAverage : nil,
+            genre: genres?.first?.name ?? genreIds?.lazy.compactMap(TMDBGenre.name).first
         )
     }
 

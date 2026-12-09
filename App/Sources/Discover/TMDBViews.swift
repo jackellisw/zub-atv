@@ -45,9 +45,10 @@ final class RemoteImageCache: Sendable {
     }
 
     /// NSCache is thread-safe; reading it without awaiting lets a hit draw in the same frame.
+    /// Room for the hero banner's current and next backdrops at 3840 wide (33 MB each) besides posters.
     private nonisolated(unsafe) let memory: NSCache<NSString, Entry> = {
         let cache = NSCache<NSString, Entry>()
-        cache.totalCostLimit = 96 << 20
+        cache.totalCostLimit = 160 << 20
         return cache
     }()
 

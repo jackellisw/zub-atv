@@ -29,12 +29,20 @@ public struct HeroItem: Hashable, Codable, Sendable, Identifiable {
     public var backdrop: Artwork
     /// The server's logo. TMDB lists carry none.
     public var logo: ImageRef?
-    /// Out of 10.
+    /// Out of 10: the server's community rating, else TMDB's.
     public var rating: Double?
     /// "In Library" for a trending title the server has, else Seerr's status. The library's
     /// own titles, shown when nothing is trending, have none.
     public var badge: TitleBadge?
     public var destination: Destination
+    // Added after banners were first saved, so optional: a saved banner still opens.
+    public var genre: String?
+    /// The certificate, such as "PG-13" or "GB-15".
+    public var officialRating: String?
+    /// The critics' score out of 100, from the server.
+    public var criticRating: Double?
+    /// TMDB's score out of 10 when `rating` is the server's own, so both can show.
+    public var tmdbRating: Double?
 
     public var id: String {
         switch destination {
@@ -112,7 +120,9 @@ extension HeroItem {
             title: item.name, year: item.year ?? title?.year, mediaType: item.kind == .series ? .tv : .movie,
             overview: overview.isEmpty ? title?.overview ?? "" : overview,
             backdrop: backdrop, logo: item.logoRef, rating: item.communityRating ?? title?.rating,
-            badge: title == nil ? nil : .onServer, destination: .library(item.id)
+            badge: title == nil ? nil : .onServer, destination: .library(item.id),
+            genre: item.genres.first ?? title?.genre, officialRating: item.officialRating, criticRating: item.criticRating,
+            tmdbRating: item.communityRating == nil ? nil : title?.rating
         )
     }
 
@@ -121,7 +131,7 @@ extension HeroItem {
         self.init(
             title: title.title, year: title.year, mediaType: title.mediaType, overview: title.overview,
             backdrop: Self.artwork(backdrop), logo: nil, rating: title.rating,
-            badge: TitleBadge(title.availability), destination: .discover(title)
+            badge: TitleBadge(title.availability), destination: .discover(title), genre: title.genre
         )
     }
 

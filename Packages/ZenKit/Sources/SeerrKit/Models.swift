@@ -123,9 +123,25 @@ public struct DiscoverTitle: Hashable, Codable, Sendable, Identifiable {
     public var availability: Availability
     /// TMDB's average vote out of 10; nil until someone has voted.
     public var rating: Double? = nil
+    /// TMDB's first genre for the title, by name.
+    public var genre: String? = nil
 
     /// TMDB ids are unique only within a media type.
     public var id: String { "\(mediaType.rawValue)-\(tmdbID)" }
+}
+
+/// TMDB's genres by id, movie and TV lists together; they share the ids they have in common.
+/// TMDB keeps these fixed, so they live here instead of costing a request.
+enum TMDBGenre {
+    static func name(_ id: Int) -> String? { names[id] }
+
+    private static let names: [Int: String] = [
+        28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary",
+        18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
+        9648: "Mystery", 10749: "Romance", 878: "Science Fiction", 10770: "TV Movie", 53: "Thriller",
+        10752: "War", 37: "Western", 10759: "Action & Adventure", 10762: "Kids", 10763: "News",
+        10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap", 10767: "Talk", 10768: "War & Politics",
+    ]
 }
 
 public struct SeasonInfo: Hashable, Sendable {
