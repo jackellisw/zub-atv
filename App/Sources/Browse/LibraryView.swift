@@ -13,6 +13,7 @@ struct LibraryView: View {
 
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
     @State private var recent: [MediaItem] = []
     @State private var resuming: [MediaItem] = []
 
@@ -31,7 +32,10 @@ struct LibraryView: View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
                 HStack {
-                    Text(library.name).font(.title3.bold())
+                    // The side menu's pill already names the section.
+                    if look.navigation == .tabBar {
+                        Text(library.name).font(.title3.bold())
+                    }
                     Spacer()
                     AllTitlesLink(library: library)
                         .buttonStyle(CompactButtonStyle())
@@ -66,6 +70,7 @@ struct LibraryView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .backReachesSideMenu()
         .task(id: Source(rows: rows, session: session.seerr.client?.session)) {
             if !rows.isEmpty { discover.load(rows, from: session.seerr) }
         }

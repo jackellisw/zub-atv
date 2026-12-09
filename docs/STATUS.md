@@ -42,8 +42,24 @@ These filled gaps the brief left open or changed a plan after measuring.
 - **Library grid** is a UIKit collection view: SwiftUI's grid dropped frames
   even with plain cells (measured, PR #14).
 - **Preset contents** (the brief left this open): Home row order and
-  visibility, grid style per library, poster size, titles under posters,
-  details layout, accent colour, background. Built-ins: Zen, Cinema, Compact.
+  visibility, grid style per library, card size, captions (under, inside or
+  off), details layout, accent colour, background. Built-ins: Zen, Cinema,
+  Compact.
+- **Service-style looks** (asked for after the brief: "real preset themes"
+  like Netflix, Apple TV, HBO Max and Paramount+). A preset now also sets the
+  navigation (top tab bar, or tvOS's side menu), the hero (the banner, or a
+  taller billboard with Play for titles the server has), the card shape for
+  rows of titles and for Continue Watching (poster, 16:9 or 2:1), Top 10
+  numbers on Trending rows, the focus effect (lift, grow with a border, or an
+  outline ring), corners, a palette (graphite, black, navy-to-purple, navy),
+  row-title style and spacing. Built-ins: Netflix Style, Apple TV Style, Max
+  Style, Paramount+ Style, with no logos, brand fonts or artwork. Each can be
+  copied and edited in Settings → Look. Presets are version 3; older ones
+  open exactly as they looked. A look change only redraws: no sync and no
+  Seerr request; artwork for a card shape not shown before loads like any
+  first view. Changing navigation draws the sections again, so each opens at
+  its root. Light palettes were left out: no look needs one, and the player
+  and setup screens assume dark. Screenshots in `docs/screenshots/themes/`.
 - **Hero banner** (asked for after the brief): Home opens on up to eight
   trending movies and shows from Seerr. A title the server has opens its
   details page and shows the server's backdrop and logo; the rest open the

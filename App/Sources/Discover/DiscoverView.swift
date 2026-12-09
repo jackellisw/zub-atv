@@ -21,6 +21,7 @@ struct DiscoverView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .backReachesSideMenu()
         .overlay {
             if DiscoverModel.rows.allSatisfy({ discover.pages[$0]?.titles.isEmpty ?? true }) {
                 VStack(spacing: 20) {

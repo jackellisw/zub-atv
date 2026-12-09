@@ -35,6 +35,7 @@ struct HomeView: View {
                 .padding(.bottom, 60)
             }
             .scrollClipDisabled()
+            .backReachesSideMenu()
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
         }
         .background {

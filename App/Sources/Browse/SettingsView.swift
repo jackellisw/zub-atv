@@ -30,6 +30,7 @@ struct SettingsView: View {
             .padding(.vertical, 40)
         }
         .scrollClipDisabled()
+        .backReachesSideMenu()
         .confirmationDialog("Sign out of \(session.account.serverName)?", isPresented: $confirmingSignOut) {
             Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
         }

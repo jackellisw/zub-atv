@@ -3,7 +3,7 @@ import XCTest
 /// The service-style presets against the local Jellyfin (up.sh) and Seerr (seerr-up.sh): each
 /// applied from Settings → Look and photographed on Home, a library page, the full grid and a
 /// details page; and the side menu reaching every section, with Back returning to it.
-/// Each test starts signed out with the look reset (`-reset`).
+/// Each test starts signed in with the look reset (`-reset`).
 @MainActor
 final class ThemeUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -25,9 +25,8 @@ final class ThemeUITests: XCTestCase {
     /// the Trending rows that Netflix Style numbers; without it the test skips.
     func testServiceStyles() async throws {
         _ = try await SeerrTestServer.ready()
-        app.launch()
-        signInWithPassword(to: server, in: app)
-        XCTAssert(app.buttons["home.hero"].waitForExistence(timeout: 30), "no hero banner on Home")
+        launchSignedIn(app, to: server)
+        XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
         signInToSeerr()
 
         for (preset, name) in Self.styles {
@@ -38,6 +37,10 @@ final class ThemeUITests: XCTestCase {
             open("Home", showing: app.buttons["home.hero"])
             settle(3)
             snapshot("\(name)-home")
+            // Home's rows, with the look's cards and focus effect; Back from here reaches the menu.
+            enter(homeRow("Recently Added", in: app))
+            settle(2)
+            snapshot("\(name)-home-rows")
             if sideMenu {
                 showMenu()
                 settle()
@@ -48,11 +51,11 @@ final class ThemeUITests: XCTestCase {
 
             open("Movies", showing: app.buttons["library.Movies.all"])
             enter(pageRow("library.Movies.Trending"))
-            remote.press(.right)
+            toSecondCard()
             settle(3)
             snapshot("\(name)-library")
 
-            let grid = openGrid()
+            let grid = openAll()
             focus(grid.cells["Test Pattern"], in: app)
             settle()
             snapshot("\(name)-grid")
@@ -69,16 +72,15 @@ final class ThemeUITests: XCTestCase {
     /// from deep in a page comes back to it. Signed out of Seerr, the billboard shows the
     /// library's newest titles, so it offers Play.
     func testSideMenuReachesEverySection() throws {
-        app.launch()
-        signInWithPassword(to: server, in: app)
-        XCTAssert(app.buttons["home.hero"].waitForExistence(timeout: 30), "no hero banner on Home")
+        launchSignedIn(app, to: server)
+        XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
         apply("Netflix Style")
         XCTAssert(waitUntil(self.sidebar.exists, timeout: 5), "Netflix Style should show the side menu")
         XCTAssertFalse(app.tabBars.firstMatch.exists, "the tab bar should be gone")
 
         open("Home", showing: app.buttons["home.hero"])
         let play = app.buttons["home.hero.play"]
-        XCTAssert(play.waitForExistence(timeout: 5), "the billboard should offer Play for a title the server has")
+        XCTAssert(play.appears(within: 5), "the billboard should offer Play for a title the server has")
         focus(play, in: app)
         settle(2)
         snapshot("netflix-billboard-play")
@@ -102,9 +104,17 @@ final class ThemeUITests: XCTestCase {
             XCTAssert(waitUntil(self.focusIsInPage, timeout: 5), "Right should close the menu into \(section)")
         }
 
+        // Back from a row below the fold: the page scrolls up, then the menu opens; the app stays.
+        open("Home", showing: app.buttons["home.hero"])
+        enter(homeRow("Recently Added", in: app))
+        showMenu()
+        XCTAssertEqual(menuFocus, "Home", "Back from deep in Home should reach the menu")
+        remote.press(.right)
+        XCTAssert(waitUntil(self.focusIsInPage, timeout: 5), "Right should close the menu into Home")
+
         // Back from deep in a stack: a movie's details page, then its grid, then the menu.
         open("Movies", showing: app.buttons["library.Movies.all"])
-        let grid = openGrid()
+        let grid = openAll()
         select(grid.cells["Test Pattern"], in: app)
         openedDetails("Test Pattern")
         showMenu(presses: 6)
@@ -113,7 +123,7 @@ final class ThemeUITests: XCTestCase {
 
         // Switching back to a tab-bar look takes the side menu away.
         apply("Zen")
-        XCTAssert(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5), "Zen should bring the tab bar back")
+        XCTAssert(app.tabBars.buttons["Settings"].appears(within: 5), "Zen should bring the tab bar back")
         XCTAssertFalse(sidebar.exists, "the side menu should be gone")
     }
 
@@ -159,7 +169,7 @@ final class ThemeUITests: XCTestCase {
         showMenu(file: file, line: line)
         focus(menuItem(section), in: app, file: file, line: line)
         remote.press(.select)
-        XCTAssert(content.waitForExistence(timeout: 10), "\(section) did not open from the side menu", file: file, line: line)
+        XCTAssert(content.appears(within: 10), "\(section) did not open from the side menu", file: file, line: line)
         if menuHasFocus { remote.press(.right) }
         XCTAssert(waitUntil(self.focusIsInPage, timeout: 5), "focus did not move into \(section)", file: file, line: line)
     }
@@ -175,16 +185,19 @@ final class ThemeUITests: XCTestCase {
     private func openedDetails(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let name = app.descendants(matching: .any)["details.title"]
         let play = app.buttons["details.play"]
-        XCTAssert(name.waitForExistence(timeout: 15) && play.waitForExistence(timeout: 5), "details page did not open", file: file, line: line)
+        XCTAssert(name.appears(within: 15) && play.appears(within: 5), "details page did not open", file: file, line: line)
         XCTAssertEqual(name.label, title, file: file, line: line)
         XCTAssert(waitUntil(play.hasFocus, timeout: 5), "Play should have focus when the page opens", file: file, line: line)
     }
 
-    /// The library page's All button opens the grid.
-    private func openGrid(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    /// From the Movies page, which either navigation reaches: All Movies opens the grid.
+    /// (`openGrid` goes through the tab bar, which the side menu replaces.)
+    private func openAll(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let grid = app.collectionViews["grid.Movies"]
         select(app.buttons["library.Movies.all"], in: app, file: file, line: line)
-        XCTAssert(grid.waitForExistence(timeout: 10), "All did not open the Movies grid", file: file, line: line)
+        XCTAssert(grid.appears(within: 10), "All did not open the Movies grid", file: file, line: line)
+        // The grid exists as soon as the push starts; presses during it go nowhere.
+        settle(1)
         return grid
     }
 
@@ -192,11 +205,21 @@ final class ThemeUITests: XCTestCase {
     private func pageRow(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let row = app.otherElements[id]
         for _ in 0..<8 {
-            if row.waitForExistence(timeout: 4) { break }
+            if row.appears(within: 4) { break }
             remote.press(.down)
         }
         XCTAssert(row.exists, "the page never showed \(id)", file: file, line: line)
         return row
+    }
+
+    /// Left along a row to its first card, then Right to the second. One Left more would open
+    /// the side menu.
+    private func toSecondCard() {
+        for _ in 0..<8 where (focused(in: app)?.frame.minX ?? 0) > 300 {
+            remote.press(.left)
+            settle(0.4)
+        }
+        remote.press(.right)
     }
 
     /// Moves focus down the page until it is on one of `row`'s cards.
@@ -216,7 +239,7 @@ final class ThemeUITests: XCTestCase {
     private func signInToSeerr() {
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)
         select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].waitForExistence(timeout: 30), "Seerr Quick Connect never signed in")
+        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
     }
 
     private func settle(_ seconds: TimeInterval = 1.5) {

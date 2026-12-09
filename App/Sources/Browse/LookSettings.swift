@@ -14,13 +14,15 @@ struct LookSection: View {
             Text("Look")
                 .font(.system(size: 29))
                 .foregroundStyle(theme.secondaryText)
+            // Customize leads, so it stays at the left edge however many presets follow, with
+            // the sections below it a press away.
             HStack(spacing: 18) {
-                PresetChips()
                 Button { editing = true } label: {
                     Label("Customize", systemImage: "slider.horizontal.3")
                 }
                 .buttonStyle(CompactButtonStyle())
                 .accessibilityIdentifier("look.customize")
+                PresetChips()
             }
             .focusSection()
         }

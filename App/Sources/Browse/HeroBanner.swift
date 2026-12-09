@@ -117,7 +117,7 @@ struct HeroBanner: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .bottomLeading)
-            .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * (billboard ? 0.76 : 0.6) }
+            .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * (billboard ? 0.7 : 0.6) }
             // Up from any card in the row below comes back to the banner.
             .focusSection()
             .background {

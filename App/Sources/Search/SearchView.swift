@@ -93,6 +93,7 @@ struct SearchView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .backReachesSideMenu()
         .accessibilityIdentifier("search.results")
         .searchable(text: $model.query, prompt: "Movies and shows")
     }
