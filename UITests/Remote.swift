@@ -103,6 +103,16 @@ extension XCTestCase {
         select(app.buttons["signIn.submit"], in: app)
     }
 
+    /// Launches the app signed in to `server` (`-ZenAccount`), past setup: for the tests that
+    /// are not about signing in.
+    func launchSignedIn(_ app: XCUIApplication, to server: TestServer, file: StaticString = #filePath, line: UInt = #line) {
+        guard let account = server.account else {
+            return XCTFail("the server's .env has no JELLYFIN_SERVER_ID; run scripts/test-server/up.sh", file: file, line: line)
+        }
+        app.launchArguments += ["-ZenAccount", account]
+        app.launch()
+    }
+
     /// The player is up and playing `title`: Select shows its transport bar.
     func expectPlayer(playing title: String?, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let transport = app.descendants(matching: .any)["player.transport"]
@@ -155,8 +165,11 @@ struct TestServer: Sendable {
     let password: String
     let userID: String?
     let token: String?
+    var serverID: String?
+    var serverName: String?
 
-    /// The main test server (scripts/test-server/up.sh).
+    /// The main test server (scripts/test-server/up.sh), signed in as this run's user: zen, or
+    /// zen-wN on the Nth of scripts/ui-test.sh's parallel workers.
     static var main: TestServer? { load(.jellyfin, prefix: "JELLYFIN_") }
     /// The 425-movie server (scripts/test-server/bulk-up.sh).
     static var bulk: TestServer? { load(.jellyfin, prefix: "BULK_JELLYFIN_") }
@@ -166,7 +179,20 @@ struct TestServer: Sendable {
     private static func load(_ kind: Kind, prefix: String) -> TestServer? {
         let env = ProcessInfo.processInfo.environment
         guard let url = env[prefix + "URL"], let user = env[prefix + "USER"], let password = env[prefix + "PASSWORD"] else { return nil }
-        return TestServer(kind: kind, url: url, user: user, password: password, userID: env[prefix + "USER_ID"], token: env[prefix + "TOKEN"])
+        return TestServer(
+            kind: kind, url: url, user: user, password: password, userID: env[prefix + "USER_ID"], token: env[prefix + "TOKEN"],
+            serverID: env[prefix + "SERVER_ID"], serverName: env[prefix + "SERVER_NAME"]
+        )
+    }
+
+    /// The app's stored `Account` for this user, as JSON for `-ZenAccount`.
+    var account: String? {
+        guard let serverID, let userID, let token else { return nil }
+        let account: [String: String] = [
+            "kind": kind == .jellyfin ? "jellyfin" : "emby", "server": serverID, "serverName": serverName ?? "",
+            "baseURL": url, "user": userID, "userName": user, "token": token,
+        ]
+        return String(decoding: try! JSONSerialization.data(withJSONObject: account), as: UTF8.self)
     }
 
     /// Approves a Quick Connect code as the signed-in admin, as the Jellyfin web app would.

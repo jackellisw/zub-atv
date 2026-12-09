@@ -1,7 +1,7 @@
 import XCTest
 
 /// Presets against the local test server: each built-in applied and photographed,
-/// and a custom preset that survives a relaunch. Each test starts signed out with
+/// and a custom preset that survives a relaunch. Each test starts signed in with
 /// the look reset (`-reset`).
 @MainActor
 final class LookUITests: XCTestCase {
@@ -16,8 +16,7 @@ final class LookUITests: XCTestCase {
 
     /// Applies Zen, Cinema and Compact in turn and photographs Home, both grids and a details page.
     func testBuiltInPresets() throws {
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         homeRow("Next Up", in: app)
         homeRow("Recently Added", in: app)
 
@@ -55,8 +54,7 @@ final class LookUITests: XCTestCase {
 
     /// Hides Next Up, moves Movies to the top, saves the look as "Mine", then relaunches.
     func testCustomPresetPersists() throws {
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         homeRow("Next Up", in: app)
 
         openTab("Settings", showing: app.buttons["look.customize"], in: app)

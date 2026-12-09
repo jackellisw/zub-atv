@@ -15,8 +15,7 @@ final class LibrarySectionsUITests: XCTestCase {
     func testMoviesAndShowsPages() async throws {
         let server = try XCTUnwrap(TestServer.main, "run through scripts/ui-test.sh, which passes scripts/test-server/.env")
         _ = try await SeerrTestServer.ready()
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         homeRow("Recently Added", in: app)
 
         // Signed out of Seerr: the library's own rows and All, no TMDB rows.

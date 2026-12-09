@@ -3,7 +3,8 @@ import XCTest
 /// The details page's extras against the local test server, in each built-in look's layout
 /// (Zen: backdrop, Cinema: poster, Compact: minimal): HDR Demo's format badges, Test Pattern's
 /// More Like This and Cast & Crew rows, a person's titles, and a show's rows. The cast and
-/// genres come from the NFO files make-media.sh writes. Each test starts signed out (`-reset`).
+/// genres come from the NFO files make-media.sh writes. Each test starts signed in with the
+/// look reset (`-reset`).
 @MainActor
 final class DetailsUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -16,8 +17,7 @@ final class DetailsUITests: XCTestCase {
     }
 
     func testExtrasInEachLayout() throws {
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         homeRow("Recently Added", in: app)
 
         for preset in ["Zen", "Cinema", "Compact"] {

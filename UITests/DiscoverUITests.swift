@@ -164,10 +164,9 @@ final class DiscoverUITests: XCTestCase {
 
     // MARK: Steps
 
-    /// Jellyfin with the password, Seerr through Quick Connect approved by the app, then the fake addon.
+    /// Jellyfin signed in at launch, Seerr through Quick Connect approved by the app, then the fake addon.
     private func signInEverywhere() {
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         homeRow("Recently Added", in: app)
 
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)

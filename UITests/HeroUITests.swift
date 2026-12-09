@@ -2,7 +2,7 @@ import XCTest
 
 /// Home's hero banner against the local test servers: Jellyfin (up.sh) and Seerr
 /// (seerr-up.sh). The trending test skips without Seerr; the fallback and Look tests do not
-/// need it. Each test starts signed out with the look reset (`-reset`).
+/// need it. Each test starts signed in with the look reset (`-reset`).
 @MainActor
 final class HeroUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -35,8 +35,7 @@ final class HeroUITests: XCTestCase {
         // order is not checked; TMDB's trending list can shift between this read and the app's.
         let titles = Set(banner.map { $0.id == match.id && $0.isMovie ? "Plain MP4" : $0.title })
 
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
 
         // Signed out of Seerr, the banner shows the library's newest titles.
         XCTAssert(hero.waitForExistence(timeout: 10), "no hero banner on Home")
@@ -124,8 +123,7 @@ final class HeroUITests: XCTestCase {
 
     /// The banner is a Home row like the others: first in Look's list, and hidden from there.
     func testHidingTheBannerInLook() throws {
-        app.launch()
-        signInWithPassword(to: server, in: app)
+        launchSignedIn(app, to: server)
         XCTAssert(hero.waitForExistence(timeout: 30), "no hero banner on Home")
 
         openTab("Settings", showing: app.buttons["look.customize"], in: app)
