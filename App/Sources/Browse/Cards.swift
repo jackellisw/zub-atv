@@ -278,8 +278,8 @@ struct ItemCard: View {
     }
 }
 
-/// A card for Continue Watching and Next Up. Selecting it plays at once;
-/// the details page is one long press away.
+/// A card for Continue Watching and Next Up. Selecting it opens the item's details page (an
+/// episode's own), which offers Resume or Play; playing at once is one long press away.
 struct ResumeCard: View {
     let item: MediaItem
     @Environment(Session.self) private var session
@@ -289,7 +289,7 @@ struct ResumeCard: View {
 
     var body: some View {
         let style = CardStyle(look, .resume)
-        Button { session.playback.play(item: item) } label: {
+        Button { showDetails(item) } label: {
             CardFace(style: style, title: item.episode?.seriesName ?? item.name, subtitle: subtitle, prominent: true) {
                 ArtworkView(ref: style.shape == .poster ? item.posterRef : item.landscapeRef, pixelWidth: Int(style.width * scale))
             } badges: {
@@ -300,7 +300,12 @@ struct ResumeCard: View {
         .cardButtonStyle(style)
         .accessibilityLabel(item.name)
         .contextMenu {
-            Button("Go to \(item.kind == .episode ? "Show" : "Details")") { openDetails() }
+            Button(item.userData.isInProgress ? "Resume" : "Play") { session.playback.play(item: item) }
+            if let series = item.episode?.seriesID {
+                Button("Go to Show") {
+                    if let show = try? session.store.fetch(.item(series)) { showDetails(show) }
+                }
+            }
             Button("Mark as Watched") { Task { try? await session.setPlayed(true, item) } }
         }
     }
@@ -311,11 +316,6 @@ struct ResumeCard: View {
             return [label, item.name, left].compactMap { $0 }.joined(separator: " · ")
         }
         return left ?? item.year.map(String.init) ?? ""
-    }
-
-    private func openDetails() {
-        guard let series = item.episode?.seriesID else { return showDetails(item) }
-        if let show = try? session.store.fetch(.item(series)) { showDetails(show) }
     }
 }
 
