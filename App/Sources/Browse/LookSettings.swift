@@ -213,9 +213,6 @@ struct LookEditor: View {
 
     private func layoutSection(_ look: Preset) -> some View {
         section("Layout") {
-            OptionRow(title: "Navigation", value: look.navigation.title, id: "look.option.navigation") {
-                presets.edit { $0.navigation = $0.navigation.next }
-            }
             OptionRow(title: "Home Banner", value: look.hero.title, id: "look.option.hero") {
                 presets.edit { $0.hero = $0.hero.next }
             }
@@ -531,15 +528,6 @@ extension DetailsStyle {
 
 extension Palette {
     var title: String { rawValue.capitalized }
-}
-
-extension Navigation {
-    var title: String {
-        switch self {
-        case .tabBar: "Top Tabs"
-        case .sideMenu: "Side Menu"
-        }
-    }
 }
 
 extension HeroStyle {

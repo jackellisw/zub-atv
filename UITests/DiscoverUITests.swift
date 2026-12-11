@@ -301,8 +301,7 @@ final class DiscoverUITests: XCTestCase {
 
         openTab("Settings", showing: app.textFields["seerr.address"], in: app)
         XCTAssertEqual(app.textFields["seerr.address"].value as? String, seerr.url, "the address should start as Jellyfin's host on Seerr's port")
-        select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in: \(app.staticTexts["seerr.error"].exists ? app.staticTexts["seerr.error"].label : "")")
+        signInToSeerr(in: app)
         XCTAssert(app.tabBars.buttons["Discover"].appears(within: 5), "no Discover tab after the Seerr sign-in")
         // Sign Out replacing Sign In and the new tab move focus; start again from the tab bar.
         openTab("Settings", showing: app.textFields["addons.link"], in: app)
@@ -314,13 +313,7 @@ final class DiscoverUITests: XCTestCase {
         XCTAssert(row.label.contains("Zen Test Addon"), "addon row reads \(row.label)")
         settle()
         snapshot("settings")
-        // Menu takes focus from a tab's content back up to the tab bar.
-        let settingsTab = app.tabBars.buttons["Settings"]
-        for _ in 0..<3 where !settingsTab.hasFocus {
-            remote.press(.menu)
-            _ = waitUntil(settingsTab.hasFocus, timeout: 2)
-        }
-        XCTAssert(settingsTab.hasFocus, "Menu did not return to the tab bar")
+        backToTabBar("Settings", in: app)
     }
 
     /// Select on each step of the request sheet, if it opens: focus starts on Seerr's default

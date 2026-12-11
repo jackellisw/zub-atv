@@ -47,9 +47,8 @@ These filled gaps the brief left open or changed a plan after measuring.
   Compact.
 - **Service-style looks** (asked for after the brief: "real preset themes"
   like Netflix, Apple TV, HBO Max and Paramount+). A preset now also sets the
-  navigation (top tab bar, or tvOS's side menu), the hero (the banner, or a
-  taller billboard with Play for titles the server has), the card shape for
-  rows of titles and for Continue Watching (poster, 16:9 or 2:1), Top 10
+  hero (the banner, or a taller billboard with Play for titles the server
+  has), the card shape for rows of titles and for Continue Watching (poster, 16:9 or 2:1), Top 10
   numbers on Trending rows, the focus effect (lift, grow with a border, or an
   outline ring), corners, a palette (graphite, black, navy-to-purple, navy),
   row-title style and spacing. Built-ins: Netflix Style, Apple TV Style, Max
@@ -57,10 +56,16 @@ These filled gaps the brief left open or changed a plan after measuring.
   copied and edited in Settings → Look. Presets are version 3; older ones
   open exactly as they looked. A look change only redraws: no sync and no
   Seerr request; artwork for a card shape not shown before loads like any
-  first view. Changing navigation draws the sections again, so each opens at
-  its root. Light palettes were left out: no look needs one, and the player
+  first view. Light palettes were left out: no look needs one, and the player
   and setup screens assume dark. Screenshots in `docs/screenshots/themes/`,
   taken by `scripts/theme-ui-test.sh`.
+- **Top bar** (asked for after the brief): every look shares one top bar
+  laid out like Netflix's 2026 TV bar: the user's mark on the left, then
+  Search, Home, Discover, the libraries and Settings in the centre with the
+  selected one in a soft pill, and the app's mark on the right. The side menu
+  some looks used is gone; saved presets that chose it open with the top bar.
+  Libraries named Anime start out of the bar and Settings shows each library's
+  switch; a hidden library is still on Home and in Search.
 - **Hero banner** (asked for after the brief): Home opens on up to eight
   trending movies and shows from Seerr. A title the server has opens its
   details page and shows the server's backdrop and logo; the rest open the

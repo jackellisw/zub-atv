@@ -75,9 +75,7 @@ final class HomeLookUITests: XCTestCase {
         app.launchArguments = ["-reset", "-image-check"]
         launchSignedIn(app, to: server)
         XCTAssert(hero.appears(within: 30), "no hero banner on Home")
-        openTab("Settings", showing: app.textFields["seerr.address"], in: app)
-        select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        signInToSeerr(in: app)
         openTab("Home", showing: hero, in: app)
         // Trending titles replace the library's; their position reads "1 of 8".
         XCTAssert(waitUntil((self.hero.value as? String ?? "").hasSuffix("of 8"), timeout: 30), "no trending titles: \(hero.value ?? "")")

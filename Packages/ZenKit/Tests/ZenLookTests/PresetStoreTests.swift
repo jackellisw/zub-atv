@@ -22,13 +22,13 @@ private func scratch() -> UserDefaults {
     let defaults = scratch()
     let presets = store(defaults)
     presets.apply(Preset.netflixStyle.id)
-    #expect(presets.look.navigation == .sideMenu)
-    presets.edit { $0.navigation = .tabBar }
-    #expect(presets.look.navigation == .tabBar)
+    #expect(presets.look.corners == .square)
+    presets.edit { $0.corners = .round }
+    #expect(presets.look.corners == .round)
     #expect(presets.active == .netflixStyle, "built-ins are read-only")
     let copy = presets.saveAsNew(named: "My Netflix")
     #expect(presets.look.hero == .billboard)
-    #expect(presets.look.navigation == .tabBar)
+    #expect(presets.look.corners == .round)
     #expect(store(defaults).preset(copy)?.cards.numbersRanked == true)
 }
 
@@ -42,7 +42,6 @@ private func scratch() -> UserDefaults {
     #expect(presets.active.captions == .hidden)
     #expect(presets.look.posterSize == .large, "unsaved edits survive the upgrade")
     #expect(presets.look.captions == .hidden)
-    #expect(presets.look.navigation == .tabBar)
 }
 
 @MainActor @Test func applyingABuiltInShowsItAsIs() {

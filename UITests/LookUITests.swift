@@ -22,8 +22,7 @@ final class LookUITests: XCTestCase {
 
         for preset in ["Zen", "Cinema", "Compact"] {
             let name = preset.lowercased()
-            openTab("Settings", showing: app.buttons["look.customize"], in: app)
-            select(app.buttons["look.preset.\(preset)"], in: app)
+            applyPreset(preset, in: app)
 
             focus(app.tabBars.buttons["Home"], in: app)
             // Focus a card, so the Cinema background has a backdrop to follow.

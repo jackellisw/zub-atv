@@ -39,6 +39,7 @@ private struct RootView: View {
         .look(model.presets.look)
         .environment(model)
         .environment(model.presets)
+        .environment(model.topBar)
         .task { model.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }

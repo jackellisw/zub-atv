@@ -29,50 +29,6 @@ struct LookBackground: View {
     }
 }
 
-extension View {
-    /// Put on a section's root scroll view. Under the side menu, tvOS answers Back on a scrolled
-    /// page by scrolling to the top and leaving focus where it was; a lazy stack then drops the
-    /// focused row, focus is lost, and the next Back leaves the app instead of opening the menu.
-    /// So while the page is scrolled, Back scrolls it to the top and moves focus to its first
-    /// control; at the top, Back is tvOS's own and opens the menu.
-    func backReachesSideMenu() -> some View {
-        modifier(BackReachesSideMenu())
-    }
-}
-
-private struct BackReachesSideMenu: ViewModifier {
-    @Environment(\.look) private var look
-    @Environment(\.resetFocus) private var resetFocus
-    @Namespace private var page
-    @State private var position = ScrollPosition(edge: .top)
-    @State private var scrolled = false
-
-    func body(content: Content) -> some View {
-        if look.navigation == .sideMenu {
-            content
-                .scrollPosition($position)
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top > 1
-                } action: { _, value in
-                    if scrolled != value { scrolled = value }
-                }
-                .focusScope(page)
-                .onExitCommand(perform: back)
-        } else {
-            content
-        }
-    }
-
-    /// Nil hands Back to tvOS.
-    private var back: (() -> Void)? {
-        guard look.navigation == .sideMenu, scrolled else { return nil }
-        return {
-            withAnimation { position.scrollTo(edge: .top) }
-            resetFocus(in: page)
-        }
-    }
-}
-
 extension PosterSize {
     /// Points wide of a card of `shape` in a row.
     func cardWidth(_ shape: CardShape) -> CGFloat {

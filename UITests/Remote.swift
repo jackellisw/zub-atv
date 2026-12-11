@@ -56,6 +56,33 @@ extension XCTestCase {
         remote.press(.down)
     }
 
+    /// Menu until focus is back on `tab` in the tab bar.
+    func backToTabBar(_ tab: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.tabBars.buttons[tab]
+        for _ in 0..<4 where !button.hasFocus {
+            remote.press(.menu)
+            _ = waitUntil(button.hasFocus, timeout: 2)
+        }
+        XCTAssert(button.hasFocus, "Menu did not return to \(tab) in the tab bar", file: file, line: line)
+    }
+
+    /// Settings → Look: applies the preset `name`.
+    func applyPreset(_ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openTab("Settings", showing: app.buttons["look.customize"], in: app, file: file, line: line)
+        select(app.buttons["look.preset.\(name)"], in: app, file: file, line: line)
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+    }
+
+    /// Settings → Requests: signs in to Seerr with Quick Connect, which the app's own Jellyfin
+    /// session approves, and leaves focus in Settings.
+    func signInToSeerr(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openTab("Settings", showing: app.textFields["seerr.address"], in: app, file: file, line: line)
+        select(app.buttons["seerr.signIn"], in: app, file: file, line: line)
+        let error = app.staticTexts["seerr.error"]
+        XCTAssert(app.descendants(matching: .any)["seerr.status"].appears(within: 30),
+                  "Seerr Quick Connect never signed in\(error.exists ? ": \(error.label)" : "")", file: file, line: line)
+    }
+
     /// Opens library `name`'s tab and, unless the tab already shows it, its full grid through the
     /// page's All button. Returns the grid.
     @discardableResult
