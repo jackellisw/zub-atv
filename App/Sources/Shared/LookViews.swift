@@ -77,12 +77,12 @@ extension PosterSize {
     /// Points wide of a card of `shape` in a row.
     func cardWidth(_ shape: CardShape) -> CGFloat {
         switch (shape, self) {
-        case (.poster, .small): 160
-        case (.poster, .medium): 200
-        case (.poster, .large): 250
-        case (.landscape, .small): 340
-        case (.landscape, .medium): 420
-        case (.landscape, .large): 520
+        case (.poster, .small): 185
+        case (.poster, .medium): 230
+        case (.poster, .large): 285
+        case (.landscape, .small): 390
+        case (.landscape, .medium): 480
+        case (.landscape, .large): 595
         }
     }
 }
