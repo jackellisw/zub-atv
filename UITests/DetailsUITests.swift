@@ -51,6 +51,11 @@ final class DetailsUITests: XCTestCase {
             let ada = app.otherElements["details.cast"].buttons["Ada Lumen, The Engineer"]
             focus(ada, in: app)
             XCTAssert(app.otherElements["details.cast"].buttons["Mira Okafor, Director"].exists, "Cast & Crew should list the director")
+            let file = app.descendants(matching: .any)["details.file"]
+            XCTAssert(file.exists, "no file footer")
+            for fact in ["Test Pattern (2020).mkv", "H.264", "(1080p)", "AAC 2.0", "23.976 fps"] {
+                XCTAssert(file.label.contains(fact), "the footer should say \(fact): \(file.label)")
+            }
             settle()
             snapshot("\(name)-cast")
 

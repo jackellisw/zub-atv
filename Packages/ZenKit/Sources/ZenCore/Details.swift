@@ -44,7 +44,7 @@ public struct Person: Hashable, Codable, Sendable, Identifiable {
     }
 }
 
-/// What a title's file is, for the badges beside its facts.
+/// What a title's file is: badges beside its facts, and the file itself for the page's footer.
 public struct MediaFormat: Hashable, Codable, Sendable {
     public enum Resolution: String, Hashable, Codable, Sendable {
         case sd, hd, uhd
@@ -62,9 +62,11 @@ public struct MediaFormat: Hashable, Codable, Sendable {
     public var audio: AudioFormat?
     /// How many versions of the title the server has (a 4K and a 1080p file, say).
     public var versions: Int
+    public var file: MediaFile
 
-    public init(resolution: Resolution, range: DynamicRange, videoCodec: String, audio: AudioFormat?, versions: Int = 1) {
+    public init(resolution: Resolution, range: DynamicRange, videoCodec: String, audio: AudioFormat?, versions: Int = 1, file: MediaFile = .init()) {
         self.resolution = resolution; self.range = range; self.videoCodec = videoCodec; self.audio = audio; self.versions = versions
+        self.file = file
     }
 
     /// The badges in the order they are shown: resolution, dynamic range, audio, versions.
@@ -74,6 +76,74 @@ public struct MediaFormat: Hashable, Codable, Sendable {
         if let audio { badges.append(audio.badge) }
         if versions > 1 { badges.append("\(versions) Versions") }
         return badges
+    }
+
+    /// The footer's line, as Infuse writes it: "2.7 GB  H.264  (1080p)  E-AC3 2.0  8.7 Mbps  23.976 fps".
+    /// What the server did not say is left out.
+    public var fileFacts: [String] {
+        [
+            file.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) },
+            videoCodec.isEmpty ? nil : Self.videoName(videoCodec),
+            file.lines.map { "(\($0)p)" },
+            file.audio.map { $0.name(bitDepth: file.audioBitDepth) },
+            file.bitrate.map(Self.bitrate),
+            file.frameRate.map { "\($0.formatted(.number.precision(.fractionLength(0...3)).locale(Locale(identifier: "en_US_POSIX")))) fps" },
+        ].compactMap { $0 }
+    }
+
+    static func videoName(_ codec: String) -> String {
+        switch codec.lowercased() {
+        case "h264", "avc": "H.264"
+        case "hevc", "h265": "HEVC"
+        case "av1": "AV1"
+        case "vp9": "VP9"
+        case "vp8": "VP8"
+        case "mpeg2video": "MPEG-2"
+        case "mpeg4": "MPEG-4"
+        case "vc1": "VC-1"
+        case let other: other.uppercased()
+        }
+    }
+
+    static func bitrate(_ bits: Int) -> String {
+        bits >= 1_000_000
+            ? "\((Double(bits) / 1_000_000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US_POSIX")))) Mbps"
+            : "\(bits / 1000) kbps"
+    }
+}
+
+/// The file Play starts, as the details page's footer describes it. Every field is what the
+/// server reported, nil where it said nothing.
+public struct MediaFile: Hashable, Codable, Sendable {
+    /// The file's own name, without its folders: "Test Pattern (2020).mkv".
+    public var name: String?
+    /// Bytes.
+    public var size: Int64?
+    /// Bits per second, the whole file.
+    public var bitrate: Int?
+    public var width: Int?
+    public var height: Int?
+    public var frameRate: Double?
+    /// The audio track Play starts with, which is not always the one the badges name.
+    public var audio: AudioFormat?
+    public var audioBitDepth: Int?
+
+    public init(
+        name: String? = nil, size: Int64? = nil, bitrate: Int? = nil, width: Int? = nil, height: Int? = nil,
+        frameRate: Double? = nil, audio: AudioFormat? = nil, audioBitDepth: Int? = nil
+    ) {
+        self.name = name; self.size = size; self.bitrate = bitrate; self.width = width; self.height = height
+        self.frameRate = frameRate; self.audio = audio; self.audioBitDepth = audioBitDepth
+    }
+
+    /// The lines a broadcast name gives it, by either side as `Resolution` does: a 1920x800
+    /// film is 1080p.
+    public var lines: Int? {
+        guard let width, let height, width > 0, height > 0 else { return nil }
+        if width >= 3200 || height >= 1800 { return 2160 }
+        if width >= 1800 || height >= 1000 { return 1080 }
+        if width >= 1200 || height >= 700 { return 720 }
+        return height
     }
 }
 
@@ -121,6 +191,30 @@ public struct AudioFormat: Hashable, Codable, Sendable {
         default: nil
         }
         return [name, layout].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// The codec, a lossless one's bit depth, then the layout: "E-AC3 2.0", "FLAC 24-bit 5.1",
+    /// "TrueHD Atmos 7.1".
+    public func name(bitDepth: Int?) -> String {
+        let codec: String = switch self.codec {
+        case .trueHD(let atmos): atmos ? "TrueHD Atmos" : "TrueHD"
+        case .eac3(let atmos): atmos ? "E-AC3 Atmos" : "E-AC3"
+        case .dtsX: "DTS:X"
+        case .dtsHDMA: "DTS-HD MA"
+        case .dts: "DTS"
+        case .ac3: "AC3"
+        case .flac: "FLAC"
+        case .pcm: "PCM"
+        case .aac: "AAC"
+        case .opus: "Opus"
+        case .other(let name): name.uppercased()
+        }
+        let lossless = switch self.codec {
+        case .trueHD, .dtsX, .dtsHDMA, .flac, .pcm: true
+        default: false
+        }
+        let depth = lossless ? bitDepth.map { "\($0)-bit" } : nil
+        return [codec, depth, layout].compactMap { $0 }.joined(separator: " ")
     }
 
     /// 8 channels is 7.1, 6 is 5.1, 2 is 2.0.

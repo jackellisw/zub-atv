@@ -107,8 +107,12 @@ package struct PlaybackInfoResponseDTO: Decodable {
 
 package struct MediaSourceDTO: Decodable {
     package var Id: String
+    /// Where the server keeps the file, in its own file system: `/media/Movies/Title (2020)/Title (2020).mkv`.
+    package var Path: String?
     package var Container: String?
     package var Size: Int64?
+    /// Bits per second, the whole file.
+    package var Bitrate: Int?
     package var RunTimeTicks: Int64?
     package var DefaultAudioStreamIndex: Int?
     package var DefaultSubtitleStreamIndex: Int?

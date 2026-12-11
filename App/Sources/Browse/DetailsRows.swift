@@ -148,6 +148,39 @@ struct FactBadge: View {
     }
 }
 
+/// The foot of the details page, as Infuse's: the server and the file's name on the left, and
+/// on the right its size, codecs, bitrate and frame rate, for the file Play starts.
+struct FileFooter: View {
+    let server: String
+    let format: MediaFormat
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 40) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("on \(server)")
+                    .foregroundStyle(theme.secondaryText)
+                if let name = format.file.name {
+                    Text(name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            Spacer(minLength: 40)
+            HStack(spacing: 24) {
+                ForEach(format.fileFacts, id: \.self) { Text($0) }
+            }
+            .fixedSize()
+        }
+        .font(.system(size: 22, weight: .medium))
+        .foregroundStyle(theme.text.opacity(0.85))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 20)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("details.file")
+    }
+}
+
 /// A person's movies and shows in the library, newest first, in a row each.
 struct PersonView: View {
     let person: Person

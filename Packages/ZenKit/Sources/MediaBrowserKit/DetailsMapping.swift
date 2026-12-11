@@ -47,13 +47,25 @@ package extension PersonDTO {
 package extension [MediaSourceDTO] {
     /// The first source is the version Play starts; the others only count as versions.
     var format: MediaFormat? {
-        guard let streams = first?.MediaStreams, let video = streams.first(where: { $0.Type == "Video" }) else { return nil }
+        guard let source = first, let streams = source.MediaStreams, let video = streams.first(where: { $0.Type == "Video" }) else { return nil }
+        let audio = streams.filter { $0.Type == "Audio" }
+        let playing = audio.first { $0.Index == source.DefaultAudioStreamIndex } ?? audio.first { $0.IsDefault == true } ?? audio.first
         return MediaFormat(
             resolution: .init(width: video.Width ?? 0, height: video.Height ?? 0),
             range: video.range, videoCodec: video.Codec ?? "",
-            audio: AudioFormat.best(streams.filter { $0.Type == "Audio" }.map(\.audioFormat)),
-            versions: count
+            audio: AudioFormat.best(audio.map(\.audioFormat)),
+            versions: count,
+            file: MediaFile(
+                name: source.Path.flatMap(Self.fileName), size: source.Size, bitrate: source.Bitrate ?? video.BitRate,
+                width: video.Width, height: video.Height, frameRate: video.RealFrameRate ?? video.AverageFrameRate,
+                audio: playing?.audioFormat, audioBitDepth: playing?.BitDepth
+            )
         )
+    }
+
+    /// The last part of a path from a Linux, macOS or Windows server.
+    static func fileName(_ path: String) -> String? {
+        path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init)
     }
 }
 

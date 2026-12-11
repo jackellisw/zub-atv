@@ -69,6 +69,9 @@ struct DetailsView: View {
                 }
                 moreLikeThis
                 castAndCrew
+                if let format = mediaID.flatMap({ session.extras.formats[$0] }) {
+                    FileFooter(server: session.account.serverName, format: format)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 60)
