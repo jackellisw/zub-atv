@@ -12,6 +12,21 @@ public struct SeerrSession: Hashable, Codable, Sendable {
 public struct SeerrUser: Hashable, Sendable {
     public var id: Int
     public var displayName: String
+    public var permissions: SeerrPermissions = []
+}
+
+/// The bits of Seerr's `Permission` the app acts on. An admin holds every permission.
+public struct SeerrPermissions: OptionSet, Hashable, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    public static let admin = SeerrPermissions(rawValue: 2)
+    public static let manageRequests = SeerrPermissions(rawValue: 16)
+    public static let requestAdvanced = SeerrPermissions(rawValue: 8192)
+
+    /// May pick a request's server, quality profile and root folder. Seerr ignores those
+    /// choices from anyone else and applies its defaults.
+    public var canChooseRequestOptions: Bool { !isDisjoint(with: [.admin, .manageRequests, .requestAdvanced]) }
 }
 
 public enum SeerrError: Error, Hashable, Sendable {
@@ -181,6 +196,8 @@ public struct TitleDetails: Hashable, Sendable {
     public var certificates: [String: String] = [:]
     /// Minutes: a movie's length, or a show's episode length.
     public var runtime: Int?
+    /// A show TMDB tags as anime, which Seerr files with Sonarr's anime profile and folder.
+    public var isAnime = false
 
     /// The certificate in the first of `regions` that has one.
     public func certificate(in regions: [String]) -> String? {
@@ -220,4 +237,72 @@ public enum DiscoverRow: Hashable, Sendable {
     case upcomingMovies
     /// The most popular titles `provider` streams in `region`, an ISO 3166-1 code like "GB".
     case popularOn(MediaType, WatchProvider, region: String)
+}
+
+/// A Radarr (movies) or Sonarr (shows) that Seerr sends requests to, with the quality profile
+/// and root folder Seerr uses when a request names none.
+public struct RequestServer: Hashable, Sendable, Identifiable {
+    public var id: Int
+    public var name: String
+    public var is4K: Bool
+    public var isDefault: Bool
+    public var defaults: Destination
+    /// Sonarr's own profile and folder for anime, when it has them.
+    public var animeDefaults: Destination?
+
+    public struct Destination: Hashable, Sendable {
+        public var profile: Int
+        public var rootFolder: String
+    }
+}
+
+/// One server and what a request to it may choose from.
+public struct RequestServerOptions: Hashable, Sendable {
+    public var server: RequestServer
+    public var profiles: [QualityProfile]
+    public var rootFolders: [RootFolder]
+}
+
+public struct QualityProfile: Hashable, Sendable, Identifiable {
+    public var id: Int
+    public var name: String
+}
+
+public struct RootFolder: Hashable, Sendable, Identifiable {
+    public var path: String
+    /// Bytes free on the folder's disk, when the server reports it.
+    public var freeSpace: Int64?
+    public var id: String { path }
+}
+
+/// Which seasons of a show to request.
+public enum SeasonSelection: Hashable, Sendable {
+    /// Every season, specials aside, that is not already requested or available; Seerr works
+    /// out which when the request arrives.
+    case all
+    case some(Set<Int>)
+}
+
+public enum RequestMedia: Hashable, Sendable {
+    case movie(tmdbID: Int)
+    case show(tmdbID: Int, seasons: SeasonSelection)
+}
+
+/// Where a request goes, for a user who may choose: a server, one of its quality profiles and
+/// one of its root folders.
+public struct RequestDestination: Hashable, Sendable {
+    public var server: Int
+    public var profile: Int
+    public var rootFolder: String
+}
+
+/// A request ready to send. With no destination Seerr applies its own defaults.
+public struct RequestDraft: Hashable, Sendable {
+    public var media: RequestMedia
+    public var destination: RequestDestination?
+
+    public init(media: RequestMedia, destination: RequestDestination? = nil) {
+        self.media = media
+        self.destination = destination
+    }
 }

@@ -74,23 +74,51 @@ public struct SeerrClient: Sendable {
         return result.episodes.map(\.episode)
     }
 
-    /// Requests a movie with Seerr's default server and quality profile. Returns `.approved`
-    /// when the user may auto-approve, `.pending` otherwise.
-    public func requestMovie(tmdbID: Int) async throws -> RequestStatus {
-        try await request(RequestBodyDTO(mediaType: MediaType.movie.rawValue, mediaId: tmdbID))
+    /// The Radarr (movies) or Sonarr (shows) servers Seerr sends requests to, with its defaults for each.
+    public func servers(for type: MediaType) async throws -> [RequestServer] {
+        let result: [ServerDTO] = try await connection.get("/service/\(Self.service(type))")
+        return result.map(\.server)
     }
 
-    /// Requests some seasons of a show. Seerr drops seasons already requested or available,
-    /// and throws `.alreadyRequested` when none are left.
-    public func requestShow(tmdbID: Int, seasons: [Int]) async throws -> RequestStatus {
-        try await request(RequestBodyDTO(mediaType: MediaType.tv.rawValue, mediaId: tmdbID, seasons: seasons))
+    /// One server's quality profiles and root folders, which Seerr asks the server for.
+    public func serverOptions(for type: MediaType, server id: Int) async throws -> RequestServerOptions {
+        let result: ServerOptionsDTO = try await connection.get("/service/\(Self.service(type))/\(id)")
+        return result.options
     }
 
-    /// A 403 here is the request route's own refusal (quota, permission, blocklist); an
-    /// ended session also answers 403, which `currentUser()` tells apart.
-    private func request(_ body: RequestBodyDTO) async throws -> RequestStatus {
+    private static func service(_ type: MediaType) -> String {
+        type == .movie ? "radarr" : "sonarr"
+    }
+
+    /// The request sheet for `title`: the user's permissions and, when they may choose, every
+    /// server's options. A server Seerr cannot reach is left out; with none left, Seerr's
+    /// defaults apply.
+    public func requestFlow(for title: TitleDetails) async throws -> RequestFlow {
+        let user = try await currentUser()
+        let type = title.summary.mediaType
+        var options: [RequestServerOptions] = []
+        if user.permissions.canChooseRequestOptions {
+            let servers = ((try? await servers(for: type)) ?? []).filter { !$0.is4K }
+            let found = await withTaskGroup(of: RequestServerOptions?.self) { group in
+                for server in servers {
+                    group.addTask { try? await serverOptions(for: type, server: server.id) }
+                }
+                return await group.reduce(into: [Int: RequestServerOptions]()) { found, options in
+                    if let options { found[options.server.id] = options }
+                }
+            }
+            options = servers.compactMap { found[$0.id] }
+        }
+        return RequestFlow(title: title, permissions: user.permissions, servers: options)
+    }
+
+    /// Sends a request. Returns `.approved` when the user may auto-approve, `.pending` otherwise.
+    /// Seerr drops seasons already requested or available, and throws `.alreadyRequested` when
+    /// none are left. A 403 is the request route's own refusal (quota, permission, blocklist);
+    /// an ended session also answers 403, which `currentUser()` tells apart.
+    public func request(_ draft: RequestDraft) async throws -> RequestStatus {
         let errors: [Int: SeerrError] = [401: .signedOut, 403: .requestRefused, 409: .alreadyRequested]
-        let (data, response) = try await connection.send("POST", "/request", body: body, errors: errors)
+        let (data, response) = try await connection.send("POST", "/request", body: RequestBodyDTO(draft), errors: errors)
         // 202: every season asked for was already requested or available.
         guard response.statusCode == 201 else { throw SeerrError.alreadyRequested }
         return RequestStatus(try JSONDecoder().decode(RequestDTO.self, from: data).status)

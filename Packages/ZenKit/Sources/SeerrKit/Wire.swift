@@ -44,10 +44,18 @@ struct TitleDTO: Decodable {
     var releases: ReleasesDTO?
     /// A show's certificates.
     var contentRatings: ContentRatingsDTO?
+    var keywords: [KeywordDTO]?
 
     struct GenreDTO: Decodable {
         var name: String?
     }
+
+    struct KeywordDTO: Decodable {
+        var id: Int
+    }
+
+    /// TMDB's "anime" keyword, which Seerr checks to file a show as anime.
+    static let animeKeyword = 210024
 
     func summary(as type: MediaType) -> DiscoverTitle {
         let date = type == .movie ? releaseDate : firstAirDate
@@ -75,7 +83,8 @@ struct TitleDTO: Decodable {
             trailers: ["Trailer", "Teaser"].flatMap { type in (relatedVideos ?? []).filter { $0.type == type }.compactMap(\.page) },
             genres: (genres ?? []).compactMap(\.name),
             certificates: (type == .movie ? releases?.certificates : contentRatings?.certificates) ?? [:],
-            runtime: type == .movie ? runtime : episodeRunTime?.first
+            runtime: type == .movie ? runtime : episodeRunTime?.first,
+            isAnime: type == .tv && (keywords ?? []).contains { $0.id == Self.animeKeyword }
         )
     }
 }
@@ -224,8 +233,58 @@ struct UserDTO: Decodable {
     var id: Int
     var displayName: String?
     var jellyfinUsername: String?
+    var permissions: Int?
 
-    var user: SeerrUser { SeerrUser(id: id, displayName: displayName ?? jellyfinUsername ?? "") }
+    var user: SeerrUser {
+        SeerrUser(id: id, displayName: displayName ?? jellyfinUsername ?? "", permissions: SeerrPermissions(rawValue: permissions ?? 0))
+    }
+}
+
+/// A server as `/service/radarr` and `/service/sonarr` list it. The anime fields are Sonarr's.
+struct ServerDTO: Decodable {
+    var id: Int
+    var name: String
+    var is4k: Bool
+    var isDefault: Bool
+    var activeProfileId: Int
+    var activeDirectory: String
+    var activeAnimeProfileId: Int?
+    var activeAnimeDirectory: String?
+
+    var server: RequestServer {
+        RequestServer(
+            id: id, name: name, is4K: is4k, isDefault: isDefault,
+            defaults: .init(profile: activeProfileId, rootFolder: activeDirectory),
+            animeDefaults: activeAnimeProfileId.flatMap { profile in
+                activeAnimeDirectory.map { .init(profile: profile, rootFolder: $0) }
+            }
+        )
+    }
+}
+
+/// `/service/{radarr|sonarr}/{id}`: the server again, with what its service offers.
+struct ServerOptionsDTO: Decodable {
+    var server: ServerDTO
+    var profiles: [Profile]
+    var rootFolders: [Folder]
+
+    struct Profile: Decodable {
+        var id: Int
+        var name: String
+    }
+
+    struct Folder: Decodable {
+        var path: String?
+        var freeSpace: Int64?
+    }
+
+    var options: RequestServerOptions {
+        RequestServerOptions(
+            server: server.server,
+            profiles: profiles.map { QualityProfile(id: $0.id, name: $0.name) },
+            rootFolders: rootFolders.compactMap { folder in folder.path.map { RootFolder(path: $0, freeSpace: folder.freeSpace) } }
+        )
+    }
 }
 
 struct QuickConnectDTO: Decodable {
@@ -246,8 +305,42 @@ struct SecretDTO: Encodable {
     var secret: String
 }
 
+/// `POST /request`. Seerr reads `seasons` as a list of numbers or the string "all", and the
+/// destination fields only from users allowed to choose them.
 struct RequestBodyDTO: Encodable {
     var mediaType: String
     var mediaId: Int
-    var seasons: [Int]?
+    var seasons: Seasons?
+    var serverId: Int?
+    var profileId: Int?
+    var rootFolder: String?
+
+    enum Seasons: Encodable {
+        case all
+        case some([Int])
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            switch self {
+            case .all: try container.encode("all")
+            case .some(let numbers): try container.encode(numbers)
+            }
+        }
+    }
+
+    init(_ draft: RequestDraft) {
+        switch draft.media {
+        case .movie(let id):
+            (mediaType, mediaId) = (MediaType.movie.rawValue, id)
+        case .show(let id, let selection):
+            (mediaType, mediaId) = (MediaType.tv.rawValue, id)
+            seasons = switch selection {
+            case .all: .all
+            case .some(let numbers): .some(numbers.sorted())
+            }
+        }
+        serverId = draft.destination?.server
+        profileId = draft.destination?.profile
+        rootFolder = draft.destination?.rootFolder
+    }
 }

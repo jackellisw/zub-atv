@@ -24,7 +24,6 @@ struct TitleRoute: View {
 /// season and episode picker for addon playback.
 struct TitleView: View {
     @State private var model: TitleModel
-    @State private var choosingSeasons = false
     @FocusState private var focus: Control?
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
@@ -66,8 +65,8 @@ struct TitleView: View {
             // Play turns up after the addons answer; take focus to it unless the viewer moved on.
             if case .found(let found) = streams, !found.isEmpty, focus == nil || focus == .request { focus = .play }
         }
-        .sheet(isPresented: $choosingSeasons) {
-            SeasonRequestSheet(seasons: model.seasons) { model.requestShow(seasons: $0) }
+        .sheet(item: $model.requestFlow) { flow in
+            RequestSheet(title: model.title.title, flow: flow) { model.request($0) }
         }
     }
 
@@ -126,9 +125,7 @@ struct TitleView: View {
             // TMDB's trailers are web videos only; they open in the YouTube or Vimeo app.
             TrailerButton(trailers: model.details.map { Trailers(remote: $0.trailers) }, id: "title.trailer")
             if model.canRequest {
-                Button {
-                    if model.isShow { choosingSeasons = true } else { model.requestMovie() }
-                } label: {
+                Button { model.startRequest() } label: {
                     Label(model.isShow ? "Request…" : "Request", systemImage: "plus")
                 }
                 .disabled(model.requesting)
@@ -308,7 +305,7 @@ private struct SourceRow: View {
 }
 
 /// A row of a list on glass: plain at rest, the accent under focus.
-private struct SourceRowStyle: ButtonStyle {
+struct SourceRowStyle: ButtonStyle {
     static let radius: CGFloat = 18
     /// Between a panel's edge and its rows, so their corners share a centre and a focused
     /// row's lift stays inside the panel.
@@ -332,55 +329,5 @@ private struct SourceRowStyle: ButtonStyle {
                 .scaleEffect(isFocused ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.14), value: isFocused)
         }
-    }
-}
-
-/// Which seasons to request. Seasons already requested or available show their status instead.
-private struct SeasonRequestSheet: View {
-    let seasons: [SeasonInfo]
-    let request: ([Int]) -> Void
-    @State private var chosen: Set<Int> = []
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Request Seasons").font(.title2.bold())
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(seasons, id: \.number) { season in
-                        let open = season.availability.canRequest
-                        Button {
-                            if chosen.contains(season.number) { chosen.remove(season.number) } else { chosen.insert(season.number) }
-                        } label: {
-                            HStack {
-                                Image(systemName: chosen.contains(season.number) ? "checkmark.circle.fill" : "circle")
-                                Text(season.name)
-                                Spacer()
-                                Text(open ? "\(season.episodeCount) episodes" : TitleBadge(season.availability)?.label ?? "")
-                                    .opacity(0.7)
-                            }
-                            .font(.system(size: 27, weight: .medium))
-                        }
-                        .buttonStyle(SourceRowStyle())
-                        .disabled(!open)
-                    }
-                }
-                .padding(20)
-            }
-            HStack(spacing: 22) {
-                Button("Request \(chosen.count == 1 ? "1 Season" : "\(chosen.count) Seasons")") {
-                    request(chosen.sorted())
-                    dismiss()
-                }
-                .disabled(chosen.isEmpty)
-                Button("All Seasons") {
-                    request(seasons.filter(\.availability.canRequest).map(\.number))
-                    dismiss()
-                }
-            }
-            .buttonStyle(CompactButtonStyle())
-        }
-        .frame(width: 1100, height: 760)
     }
 }

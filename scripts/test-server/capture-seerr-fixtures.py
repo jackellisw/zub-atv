@@ -47,6 +47,10 @@ save("discover_tv", call("GET", "/discover/tv?page=1"))
 save("search_big_buck_bunny", call("GET", "/search?query=Big%20Buck%20Bunny&page=1"))
 save("quickconnect_initiate", call("POST", "/auth/jellyfin/quickconnect/initiate"))
 save("tv_season", call("GET", f"/tv/{SHOW}/season/1"))
+# The fake Radarr and Sonarr seerr-up.sh registers, which fake-arr.py serves.
+for service in ("radarr", "sonarr"):
+    save(f"service_{service}", call("GET", f"/service/{service}"))
+    save(f"service_{service}_0", call("GET", f"/service/{service}/0"))
 
 clear("movie", MOVIE)
 clear("tv", SHOW)

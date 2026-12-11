@@ -6,12 +6,12 @@ import Testing
 // scripts/test-server/capture-seerr-fixtures.py. TMDB data drifts between captures, so
 // these assert stable facts (ids, titles, dates) and shapes, not counts.
 
-private func fixture<T: Decodable>(_ name: String, as type: T.Type = T.self) throws -> T {
+func fixture<T: Decodable>(_ name: String, as type: T.Type = T.self) throws -> T {
     let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
     return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
 }
 
-private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
+func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     try fixture(name, as: TitleDTO.self).details(as: type)
 }
 
@@ -128,8 +128,8 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
 }
 
 @Test func usersAndQuickConnectParse() throws {
-    #expect(try fixture("auth_jellyfin", as: UserDTO.self).user == SeerrUser(id: 1, displayName: "zen"))
-    #expect(try fixture("auth_me", as: UserDTO.self).user == SeerrUser(id: 1, displayName: "zen"))
+    #expect(try fixture("auth_jellyfin", as: UserDTO.self).user == SeerrUser(id: 1, displayName: "zen", permissions: .admin))
+    #expect(try fixture("auth_me", as: UserDTO.self).user == SeerrUser(id: 1, displayName: "zen", permissions: .admin))
     let code = try fixture("quickconnect_initiate", as: QuickConnectDTO.self)
     #expect(code.code.count == 6)
     #expect(code.secret.count >= 8)
@@ -169,4 +169,57 @@ private func details(_ name: String, _ type: MediaType) throws -> TitleDetails {
     #expect(TMDBImage.Size.atLeast(880) == .w1280)
     #expect(TMDBImage.Size.atLeast(1281) == .original)
     #expect(TMDBImage(path: "/a.jpg").url(width: 3840).absoluteString == "https://image.tmdb.org/t/p/original/a.jpg")
+}
+
+@Test func onlyAdvancedRequestersChooseWhereARequestGoes() {
+    let request = SeerrPermissions(rawValue: 32)
+    #expect(!request.canChooseRequestOptions)
+    #expect(request.union(.requestAdvanced).canChooseRequestOptions)
+    #expect(SeerrPermissions.manageRequests.canChooseRequestOptions)
+    #expect(SeerrPermissions.admin.canChooseRequestOptions)
+}
+
+@Test func serversCarrySeerrsDefaults() throws {
+    let radarr = try #require(try fixture("service_radarr", as: [ServerDTO].self).first?.server)
+    #expect(radarr.name == "Zen Test Radarr")
+    #expect(radarr.isDefault && !radarr.is4K)
+    #expect(radarr.defaults == .init(profile: 4, rootFolder: "/data/movies"))
+    #expect(radarr.animeDefaults == nil)
+    let sonarr = try #require(try fixture("service_sonarr", as: [ServerDTO].self).first?.server)
+    #expect(sonarr.defaults == .init(profile: 6, rootFolder: "/data/tv"))
+    #expect(sonarr.animeDefaults == .init(profile: 4, rootFolder: "/data/anime"))
+}
+
+@Test func serverOptionsListProfilesAndFolders() throws {
+    let radarr = try fixture("service_radarr_0", as: ServerOptionsDTO.self).options
+    #expect(radarr.server.id == 0)
+    #expect(radarr.profiles.map(\.name) == ["Any", "HD-1080p", "Ultra-HD", "HD - 720p/1080p"])
+    #expect(radarr.rootFolders.map(\.path) == ["/data/movies", "/data/kids-movies"])
+    #expect(radarr.rootFolders.first?.freeSpace == 3_000_000_000_000)
+    let sonarr = try fixture("service_sonarr_0", as: ServerOptionsDTO.self).options
+    #expect(sonarr.profiles.map(\.id) == [1, 4, 6])
+    #expect(sonarr.server.animeDefaults?.rootFolder == "/data/anime")
+}
+
+@Test func animeShowsAreTaggedSo() throws {
+    let anime = try JSONDecoder().decode(TitleDTO.self, from: Data(#"{"id":1,"name":"Frieren","keywords":[{"id":210024,"name":"anime"}]}"#.utf8))
+    #expect(anime.details(as: .tv).isAnime)
+    #expect(try !details("tv_unrequested", .tv).isAnime)
+}
+
+/// The JSON `POST /request` receives for `draft`, as a dictionary so key order does not matter.
+private func body(_ draft: RequestDraft) throws -> NSDictionary {
+    try JSONSerialization.jsonObject(with: JSONEncoder().encode(RequestBodyDTO(draft))) as! NSDictionary
+}
+
+@Test func requestBodiesSayOnlyWhatWasChosen() throws {
+    #expect(try body(RequestDraft(media: .movie(tmdbID: 10378))) == ["mediaType": "movie", "mediaId": 10378])
+    #expect(try body(RequestDraft(media: .show(tmdbID: 1396, seasons: .all))) == ["mediaType": "tv", "mediaId": 1396, "seasons": "all"])
+    let some = RequestDraft(
+        media: .show(tmdbID: 1396, seasons: .some([3, 1])),
+        destination: RequestDestination(server: 0, profile: 4, rootFolder: "/data/anime")
+    )
+    #expect(try body(some) == [
+        "mediaType": "tv", "mediaId": 1396, "seasons": [1, 3], "serverId": 0, "profileId": 4, "rootFolder": "/data/anime",
+    ])
 }

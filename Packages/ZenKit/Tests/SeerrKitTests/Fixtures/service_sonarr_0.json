@@ -1,0 +1,44 @@
+{
+ "server": {
+  "id": 0,
+  "name": "Zen Test Sonarr",
+  "is4k": false,
+  "isDefault": true,
+  "activeDirectory": "/data/tv",
+  "activeProfileId": 6,
+  "activeAnimeProfileId": 4,
+  "activeAnimeDirectory": "/data/anime",
+  "activeTags": [],
+  "activeAnimeTags": []
+ },
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Any"
+  },
+  {
+   "id": 4,
+   "name": "HD-1080p"
+  },
+  {
+   "id": 6,
+   "name": "HD - 720p/1080p"
+  }
+ ],
+ "rootFolders": [
+  {
+   "id": 1,
+   "freeSpace": 3000000000000,
+   "path": "/data/tv",
+   "totalSpace": 8000000000000
+  },
+  {
+   "id": 2,
+   "freeSpace": 1000000000000,
+   "path": "/data/anime",
+   "totalSpace": 2000000000000
+  }
+ ],
+ "languageProfiles": null,
+ "tags": []
+}
