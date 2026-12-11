@@ -55,6 +55,9 @@ final class ThemeUITests: XCTestCase {
             snapshot("\(name)-details")
             remote.press(.menu)
             XCTAssert(waitUntil(grid.cells["Test Pattern"].hasFocus), "Menu did not return to the grid")
+            // Back to the Movies page, which the next style opens on: the tab keeps its stack.
+            remote.press(.menu)
+            XCTAssert(app.buttons["library.Movies.all"].appears(within: 5), "Menu did not return to the Movies page")
         }
     }
 
