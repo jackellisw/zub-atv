@@ -25,6 +25,31 @@ public enum PlayerError: Error, Hashable, Sendable {
     case playbackFailed(String)
 }
 
+/// What the viewer tunes while watching. Speed and timing last for one file; zoom is kept
+/// across launches in `PlayerSettings`.
+public struct PlaybackAdjustments: Hashable, Sendable {
+    public var speed: Double = 1
+    /// Seconds; positive plays the audio later.
+    public var audioDelay: TimeInterval = 0
+    /// Seconds; positive shows subtitles later.
+    public var subtitleDelay: TimeInterval = 0
+    public var zoom = VideoZoom.fit
+
+    public init(zoom: VideoZoom = .fit) {
+        self.zoom = zoom
+    }
+}
+
+/// How the picture fills the screen.
+public enum VideoZoom: String, CaseIterable, Hashable, Codable, Sendable {
+    /// The whole picture, with bars where its shape differs from the screen's.
+    case fit
+    /// No bars: the picture fills the screen and its edges are cropped.
+    case fill
+    /// No bars and no cropping: the picture is stretched to the screen's shape.
+    case stretch
+}
+
 /// What the app's player controls talk to. Each engine (mpv now, the native
 /// Dolby Vision path later) implements it, and `EngineChooser` picks one per source.
 @MainActor
@@ -43,6 +68,8 @@ public protocol PlayerEngine: AnyObject, Observable {
     var collectsStats: Bool { get set }
     /// Whether the UI currently displays the transport bar buffer indicator.
     var observesBuffer: Bool { get set }
+    /// Whether `apply` honours audio and subtitle delays. AVPlayer has no way to shift either.
+    var supportsTimingOffsets: Bool { get }
 
     func load(_ source: PlaybackSource)
     func play()
@@ -51,6 +78,8 @@ public protocol PlayerEngine: AnyObject, Observable {
     func seek(by offset: TimeInterval)
     func selectAudio(_ index: Int?)
     func selectSubtitle(_ index: Int?)
+    /// Takes effect at once, and holds for the files loaded after.
+    func apply(_ adjustments: PlaybackAdjustments)
     func stop()
 
     #if canImport(UIKit)

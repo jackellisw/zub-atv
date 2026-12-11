@@ -13,7 +13,10 @@ public final class PlayerController {
     public private(set) var source: PlaybackSource
     public private(set) var controls = PlayerControls() {
         didSet {
-            let visible = controls.mode != .hidden
+            let visible = switch controls.mode {
+            case .scrubber, .scrubbing: true
+            case .hidden, .panel: false
+            }
             if engine.observesBuffer != visible { engine.observesBuffer = visible }
         }
     }
@@ -29,11 +32,22 @@ public final class PlayerController {
     public private(set) var preview: CGImage?
     /// Set once, when the session is over; the screen then dismisses.
     public private(set) var end: PlaybackEnd?
+    public private(set) var settings: PlayerSettings {
+        didSet { settingsStore.update { $0 = settings } }
+    }
+    /// Speed, timing and zoom as the viewer set them. Double speed while select is held is not one.
+    public private(set) var adjustments = PlaybackAdjustments()
+
+    /// The speed playing now, double while select is held.
+    public var speed: Double { controls.isDoubleSpeed ? 2 : adjustments.speed }
 
     public static let controlsTimeout: Duration = .seconds(5)
+    /// Audio and subtitle delays stop at this many seconds either way.
+    public static let maxDelay: TimeInterval = 10
 
     @ObservationIgnored private let nextUp: (@Sendable (PlaybackSource) async -> PlaybackSource?)?
     @ObservationIgnored private let preferences: TrackPreferencesStore
+    @ObservationIgnored private let settingsStore: PlayerSettingsStore
     @ObservationIgnored private let makeThumbnails: (TrickplayManifest) -> TrickplayThumbnails
     @ObservationIgnored private var thumbnails: TrickplayThumbnails?
     @ObservationIgnored private var schedule = ProgressSchedule()
@@ -74,11 +88,14 @@ public final class PlayerController {
     }
 
     public init(
-        session: PlaybackSession, engine: any PlayerEngine, preferences: TrackPreferencesStore,
+        session: PlaybackSession, engine: any PlayerEngine, preferences: TrackPreferencesStore, settings: PlayerSettingsStore,
         thumbnails: @escaping (TrickplayManifest) -> TrickplayThumbnails = { TrickplayThumbnails(manifest: $0) }
     ) {
         self.engine = engine
         self.preferences = preferences
+        settingsStore = settings
+        self.settings = settings.value
+        adjustments = PlaybackAdjustments(zoom: settings.value.zoom)
         source = session.source
         nextUp = session.nextUp
         makeThumbnails = thumbnails
@@ -121,13 +138,28 @@ public final class PlayerController {
 
     public var selectedAudio: AudioTrack? { source.audio.first { $0.index == engine.selectedAudioIndex } }
 
+    /// When playback reaches the end, if it plays on from here.
+    public func endsAt(_ now: Date = .now) -> Date? {
+        Clock.endsAt(position: engine.currentTime, duration: duration, speed: speed, now: now)
+    }
+
+    /// The options panel's tabs and rows, as things stand.
+    public func panel(at now: Date = .now) -> PlayerPanel {
+        PlayerPanel(source: source, state: PlayerPanel.State(
+            position: engine.currentTime, duration: duration, audio: engine.selectedAudioIndex, subtitle: engine.selectedSubtitleIndex,
+            showsStats: showsStats, clickSkipsChapters: settings.clickSkipsChapters, adjustments: adjustments,
+            supportsTimingOffsets: engine.supportsTimingOffsets, engine: engine.stats.engine, endsAt: endsAt(now)
+        ))
+    }
+
     // MARK: Input
 
     public func handle(_ input: RemoteInput, at now: ContinuousClock.Instant = .now) {
         guard end == nil else { return }
         lastInput = now
         let context = PlayerControls.Context(
-            position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil, now: now
+            position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil,
+            clickStops: settings.clickSkipsChapters ? source.chapters.map(\.start) : [], now: now
         )
         for command in controls.handle(input, context) {
             apply(command, at: now)
@@ -150,30 +182,50 @@ public final class PlayerController {
         }
     }
 
-    /// Select on the transport bar's Subtitles or Audio button.
-    public func open(_ menu: TrackMenu, at now: ContinuousClock.Instant = .now) {
+    /// Focus moved to another tab of the options panel.
+    public func show(_ tab: PanelTab, at now: ContinuousClock.Instant = .now) {
         lastInput = now
-        controls.open(menu)
+        controls.show(tab)
     }
 
-    /// Plays `track` and closes the track menu.
-    public func selectAudio(_ track: AudioTrack) {
-        controls.closeMenu()
-        engine.selectAudio(track.index)
-        preferences.update { $0.remember(audio: track, in: source) }
-        log.notice("chose audio \(track.index) (\(track.language ?? "-", privacy: .public)) for \(self.memoryScope, privacy: .public)")
+    /// Select on a row of the options panel.
+    public func perform(_ action: PanelAction, at now: ContinuousClock.Instant = .now) {
+        guard end == nil else { return }
+        lastInput = now
+        switch action {
+        case .subtitle(let index):
+            let track = source.subtitles.first { $0.index == index }
+            engine.selectSubtitle(track?.index)
+            preferences.update { $0.remember(subtitle: track, audio: selectedAudio, in: source) }
+            log.notice("chose subtitle \(track.map { "\($0.index) (\($0.language ?? "-"))" } ?? "off", privacy: .public) for \(self.memoryScope, privacy: .public)")
+        case .audio(let index):
+            guard let track = source.audio.first(where: { $0.index == index }) else { return }
+            engine.selectAudio(track.index)
+            preferences.update { $0.remember(audio: track, in: source) }
+            log.notice("chose audio \(track.index) (\(track.language ?? "-", privacy: .public)) for \(self.memoryScope, privacy: .public)")
+        case .chapter(let start):
+            controls.leavePanel()
+            seek(to: start, at: now)
+            log.notice("chapter at \(start, privacy: .public)")
+        case .clickSkipsChapters(let on):
+            settings.clickSkipsChapters = on
+        case .showStats(let on):
+            showsStats = on
+        case .speed(let speed):
+            adjust { $0.speed = speed }
+        case .audioDelay(let delay):
+            adjust { $0.audioDelay = min(max(delay, -Self.maxDelay), Self.maxDelay) }
+        case .subtitleDelay(let delay):
+            adjust { $0.subtitleDelay = min(max(delay, -Self.maxDelay), Self.maxDelay) }
+        case .zoom(let zoom):
+            settings.zoom = zoom
+            adjust { $0.zoom = zoom }
+        }
     }
 
-    /// Shows `track`, or nil for none, and closes the track menu.
-    public func selectSubtitle(_ track: SubtitleTrack?) {
-        controls.closeMenu()
-        engine.selectSubtitle(track?.index)
-        preferences.update { $0.remember(subtitle: track, audio: selectedAudio, in: source) }
-        log.notice("chose subtitle \(track.map { "\($0.index) (\($0.language ?? "-"))" } ?? "off", privacy: .public) for \(self.memoryScope, privacy: .public)")
-    }
-
-    public func toggleStats() {
-        showsStats.toggle()
+    /// The trickplay frame at `time`, for chapter cards. Nil without a manifest.
+    public func thumbnail(at time: TimeInterval) async -> CGImage? {
+        await thumbnails?.thumbnail(at: time)
     }
 
     /// Menu with nothing left to close, or the end of the last source.
@@ -225,9 +277,23 @@ public final class PlayerController {
             case .upNext?: playNext()
             case nil: break
             }
+        case .doubleSpeed: engine.apply(applied)
         case .dismissCard: overlay.dismiss()
         case .exit: finish()
         }
+    }
+
+    private func adjust(_ change: (inout PlaybackAdjustments) -> Void) {
+        change(&adjustments)
+        engine.apply(applied)
+        log.notice("adjusted: speed \(self.adjustments.speed, privacy: .public) audio \(self.adjustments.audioDelay, privacy: .public) s subtitles \(self.adjustments.subtitleDelay, privacy: .public) s zoom \(self.adjustments.zoom.rawValue, privacy: .public)")
+    }
+
+    /// What the engine plays with: the viewer's adjustments at the speed playing now.
+    private var applied: PlaybackAdjustments {
+        var applied = adjustments
+        applied.speed = speed
+        return applied
     }
 
     private func seek(to time: TimeInterval, at now: ContinuousClock.Instant) {
@@ -247,7 +313,9 @@ public final class PlayerController {
         previewLookup?.cancel()
         previewTarget = nil
         preview = nil
+        adjustments = PlaybackAdjustments(zoom: settings.zoom)
         engine.load(next)
+        engine.apply(adjustments)
         guard let selection = preferences.preferences.pick(for: next) else { return }
         if let audio = selection.audio { engine.selectAudio(audio) }
         engine.selectSubtitle(selection.subtitle)

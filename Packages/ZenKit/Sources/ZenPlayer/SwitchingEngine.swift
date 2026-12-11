@@ -34,6 +34,8 @@ public final class SwitchingEngine: PlayerEngine {
     @ObservationIgnored private var source: PlaybackSource?
     @ObservationIgnored private var audio: Choice?
     @ObservationIgnored private var subtitle: Choice?
+    /// Carried to whichever engine plays, including one that takes over mid-file.
+    @ObservationIgnored private var adjustments = PlaybackAdjustments()
     @ObservationIgnored private var engines: [EngineKind: any PlayerEngine] = [:]
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var watchdog: Task<Void, Never>?
@@ -136,6 +138,13 @@ public final class SwitchingEngine: PlayerEngine {
         }
     }
 
+    public var supportsTimingOffsets: Bool { active?.engine.supportsTimingOffsets ?? false }
+
+    public func apply(_ adjustments: PlaybackAdjustments) {
+        self.adjustments = adjustments
+        active?.engine.apply(adjustments)
+    }
+
     public func stop() {
         generation += 1
         watchdog?.cancel()
@@ -175,6 +184,7 @@ public final class SwitchingEngine: PlayerEngine {
         if let active, active.kind != kind { active.engine.stop() }
         engine.collectsStats = collectsStats
         engine.observesBuffer = observesBuffer
+        engine.apply(adjustments)
         active = Active(kind: kind, engine: engine, note: note)
         #if canImport(UIKit)
         show(engine.videoView)
