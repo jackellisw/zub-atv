@@ -30,6 +30,17 @@ public struct LetterIndex: Equatable, Sendable {
 
     /// "A" to "Z" by the name's first character, accents and case folded; "#" otherwise.
     public static func letter(for sortName: String) -> Character {
+        guard let firstByte = sortName.utf8.first else { return "#" }
+        // Fast path for ASCII: avoids ICU Unicode folding on ~99% of titles.
+        if firstByte < 128 {
+            if firstByte >= 65 && firstByte <= 90 { // 'A'...'Z'
+                return Character(UnicodeScalar(firstByte))
+            }
+            if firstByte >= 97 && firstByte <= 122 { // 'a'...'z'
+                return Character(UnicodeScalar(firstByte - 32))
+            }
+            return "#"
+        }
         guard let first = sortName.first else { return "#" }
         let folded = String(first).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).uppercased()
         guard folded.count == 1, let letter = folded.first, ("A"..."Z").contains(letter) else { return "#" }

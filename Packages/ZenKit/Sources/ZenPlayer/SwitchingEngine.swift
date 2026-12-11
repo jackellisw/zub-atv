@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import Synchronization
 import ZenCore
 #if canImport(UIKit)
 import UIKit
@@ -36,10 +37,17 @@ public final class SwitchingEngine: PlayerEngine {
     @ObservationIgnored private var engines: [EngineKind: any PlayerEngine] = [:]
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var deadlineTask: Task<Void, Never>?
     @ObservationIgnored private let makeEngine: @MainActor (EngineKind) -> any PlayerEngine
     @ObservationIgnored private let hdrEligible: @MainActor () -> Bool
     @ObservationIgnored private let forced: EngineKind?
     @ObservationIgnored private let timeout: Duration
+    @ObservationIgnored public var collectsStats = false {
+        didSet { active?.engine.collectsStats = collectsStats }
+    }
+    @ObservationIgnored public var observesBuffer = false {
+        didSet { active?.engine.observesBuffer = observesBuffer }
+    }
     #if canImport(UIKit)
     private let container = UIView()
     #endif
@@ -56,6 +64,11 @@ public final class SwitchingEngine: PlayerEngine {
         #if canImport(UIKit)
         container.backgroundColor = .black
         #endif
+    }
+
+    isolated deinit {
+        watchdog?.cancel()
+        deadlineTask?.cancel()
     }
 
     // MARK: PlayerEngine
@@ -87,6 +100,7 @@ public final class SwitchingEngine: PlayerEngine {
     public func load(_ source: PlaybackSource) {
         generation += 1
         watchdog?.cancel()
+        deadlineTask?.cancel()
         self.source = source
         audio = nil
         subtitle = nil
@@ -125,6 +139,7 @@ public final class SwitchingEngine: PlayerEngine {
     public func stop() {
         generation += 1
         watchdog?.cancel()
+        deadlineTask?.cancel()
         choosing = false
         active?.engine.stop()
     }
@@ -158,6 +173,8 @@ public final class SwitchingEngine: PlayerEngine {
     private func start(_ kind: EngineKind, _ source: PlaybackSource, at position: TimeInterval, note: String, paused: Bool = false) {
         let engine = engine(kind)
         if let active, active.kind != kind { active.engine.stop() }
+        engine.collectsStats = collectsStats
+        engine.observesBuffer = observesBuffer
         active = Active(kind: kind, engine: engine, note: note)
         #if canImport(UIKit)
         show(engine.videoView)
@@ -181,25 +198,75 @@ public final class SwitchingEngine: PlayerEngine {
         }
     }
 
-    /// Watches the native engine for as long as it plays this source: a failure, or no first
-    /// frame by the deadline, hands the source to mpv.
+    /// Watches the native engine reactively via Observation for as long as it plays this source:
+    /// a failure hands over immediately, and a one-shot timer enforces the first-frame deadline
+    /// with zero periodic polling during playback.
     private func watch(_ engine: any PlayerEngine) {
         watchdog?.cancel()
+        deadlineTask?.cancel()
         let generation = generation
-        let deadline = ContinuousClock.now + timeout
-        watchdog = Task { [weak self, timeout = timeout] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(100))
-                guard let self, self.generation == generation, self.active?.engine === engine else { return }
-                switch engine.state {
-                case .failed(let error):
-                    return self.handOver(because: Self.describe(error))
-                case .loading where ContinuousClock.now >= deadline:
-                    return self.handOver(because: "no first frame in \(timeout)")
-                default:
-                    continue
-                }
+        let timeout = timeout
+        deadlineTask = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled, let self, self.generation == generation, self.active?.engine === engine else { return }
+            if engine.state == .loading {
+                self.handOver(because: "no first frame in \(timeout)")
             }
+        }
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                let keepWatching: Bool = {
+                    guard let self, self.generation == generation, self.active?.engine === engine else { return false }
+                    let state = engine.state
+                    if case .failed(let error) = state {
+                        self.handOver(because: Self.describe(error))
+                        return false
+                    }
+                    if state != .loading {
+                        self.deadlineTask?.cancel()
+                    }
+                    return true
+                }()
+                guard keepWatching else { return }
+                guard await Self.waitForStateChange(of: engine) else { return }
+            }
+        }
+    }
+
+    private final class ObservationGate: @unchecked Sendable {
+        var continuation: CheckedContinuation<Bool, Never>?
+        var resumed = false
+    }
+
+    /// Suspends until `engine.state` changes, returning false on cancellation.
+    private static func waitForStateChange(of engine: any PlayerEngine) async -> Bool {
+        let gate = Mutex(ObservationGate())
+        @Sendable func finish(_ changed: Bool) {
+            let continuation = gate.withLock { g -> CheckedContinuation<Bool, Never>? in
+                guard !g.resumed else { return nil }
+                g.resumed = true
+                let c = g.continuation
+                g.continuation = nil
+                return c
+            }
+            continuation?.resume(returning: changed)
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                withObservationTracking {
+                    _ = engine.state
+                } onChange: {
+                    Task { @MainActor in finish(true) }
+                }
+                let alreadyDone = gate.withLock { g -> Bool in
+                    if g.resumed { return true }
+                    g.continuation = continuation
+                    return false
+                }
+                if alreadyDone { continuation.resume(returning: false) }
+            }
+        } onCancel: {
+            finish(false)
         }
     }
 
@@ -207,6 +274,7 @@ public final class SwitchingEngine: PlayerEngine {
     private func handOver(because reason: String) {
         guard let active, active.kind == .native, let source else { return }
         watchdog?.cancel()
+        deadlineTask?.cancel()
         let state = active.engine.state
         let position = state == .loading || state == .idle ? source.startPosition : active.engine.currentTime
         log.error("native engine gave up on \(source.title, privacy: .public): \(reason, privacy: .public); mpv takes over at \(position, privacy: .public) s")

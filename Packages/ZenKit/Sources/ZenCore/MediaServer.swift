@@ -36,6 +36,10 @@ public protocol MediaServer: Sendable {
     /// The trailer files the server keeps with `item`, which `ItemDetails.trailers` counts.
     func localTrailers(of item: ItemID) async throws -> [ItemID]
 
+    /// The audio file of the server's own theme song for a show or movie, with the token in the
+    /// URL, or nil when the server holds none.
+    func themeSong(of item: ItemID) async throws -> URL?
+
     func playbackSource(for item: ItemID) async throws -> PlaybackSource
 
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws

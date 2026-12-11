@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.theme) private var theme
     @State private var confirmingSignOut = false
     @AppStorage(ThemeMusic.enabledKey) private var themeMusic = true
+    @AppStorage(ThemeMusic.volumeKey) private var themeVolume = ThemeVolume.medium
 
     var body: some View {
         ScrollView(.vertical) {
@@ -26,6 +27,14 @@ struct SettingsView: View {
                         Label(themeMusic ? "Theme Music On" : "Theme Music Off", systemImage: themeMusic ? "music.note" : "speaker.slash")
                     }
                     .accessibilityIdentifier("settings.themeMusic")
+                    Button {
+                        themeVolume = themeVolume.next
+                        session.themes.volumeChanged()
+                    } label: {
+                        Label("Theme Volume: \(themeVolume.rawValue.capitalized)", systemImage: themeVolume.symbol)
+                    }
+                    .disabled(!themeMusic)
+                    .accessibilityIdentifier("settings.themeVolume")
                     Button("Sign Out") { confirmingSignOut = true }
                         .accessibilityIdentifier("settings.signOut")
                 }

@@ -42,6 +42,17 @@ final class PlaybackCoordinator {
     private let themes: ThemeMusic
     @ObservationIgnored private var resolving: Task<Void, Never>?
     @ObservationIgnored private var saves: Task<Void, Never>?
+    /// Reused across plays so mpv/MoltenVK and AVPlayer stay warm instead of re-initializing cold every time.
+    @ObservationIgnored private var warmEngine: SwitchingEngine?
+    /// Pre-resolved `PlaybackSource` for the title currently open on DetailsView.
+    @ObservationIgnored private var prefetched: Prefetch?
+
+    private struct Prefetch {
+        let itemID: ItemID
+        let expires: ContinuousClock.Instant
+        let task: Task<PlaybackSource, Error>
+        var resolved: PlaybackSource?
+    }
 
     init(server: any MediaServer, store: LibraryStore, addonProgress: AddonProgressStore, themes: ThemeMusic) {
         self.server = server
@@ -54,13 +65,65 @@ final class PlaybackCoordinator {
         }
     }
 
+    /// Returns the shared warm playback engine, creating it on first use.
+    func engine() -> SwitchingEngine {
+        if let warmEngine { return warmEngine }
+        let engine = SwitchingEngine()
+        warmEngine = engine
+        return engine
+    }
+
+    /// Pre-resolves playback info while the viewer is on DetailsView so pressing Play starts
+    /// immediately without waiting for 3 server round-trips.
+    func prefetch(item: MediaItem) {
+        let now = ContinuousClock.now
+        if let existing = prefetched, existing.itemID == item.id, now < existing.expires {
+            return
+        }
+        prefetched?.task.cancel()
+        let server = server
+        let id = item.id
+        let expires = now + .seconds(90)
+        let task = Task<PlaybackSource, Error> {
+            try await server.playbackSource(for: id)
+        }
+        prefetched = Prefetch(itemID: id, expires: expires, task: task, resolved: nil)
+        Task { [weak self] in
+            guard let source = try? await task.value,
+                  let self, self.prefetched?.itemID == id, self.prefetched?.task == task
+            else { return }
+            self.prefetched?.resolved = source
+        }
+    }
+
     /// Plays a movie or an episode, from its resume point unless `fromStart`.
     /// An episode moves on to the next one when it ends.
     func play(item: MediaItem, fromStart: Bool = false) {
         let server = server
         let nextUp = item.kind == .episode ? nextEpisode() : nil
-        play(Title(id: item.id.rawValue, name: item.name)) {
-            var source = try await server.playbackSource(for: item.id)
+        let title = Title(id: item.id.rawValue, name: item.name)
+        let now = ContinuousClock.now
+        let match = prefetched.flatMap { $0.itemID == item.id && now < $0.expires ? $0 : nil }
+        prefetched = nil
+
+        // Instant start path: if DetailsView already finished pre-resolving, skip the
+        // loading screen completely and open the player in the same frame.
+        if var ready = match?.resolved {
+            resolving?.cancel()
+            themes.silence()
+            if fromStart { ready.startPosition = 0 }
+            request = .playing(title, PlaybackSession(source: ready, reporter: reporter, nextUp: nextUp))
+            return
+        }
+
+        let inFlight = match?.task
+        play(title) {
+            var source: PlaybackSource
+            if let inFlight, let prefetchedSource = try? await inFlight.value {
+                source = prefetchedSource
+            } else {
+                source = try await server.playbackSource(for: item.id)
+            }
             if fromStart { source.startPosition = 0 }
             return (source, nextUp)
         }
@@ -90,8 +153,19 @@ final class PlaybackCoordinator {
     }
 
     func ended(_ end: PlaybackEnd) {
+        prefetched?.task.cancel()
+        prefetched = nil
         request = nil
         finished()
+    }
+
+    func close() {
+        resolving?.cancel()
+        prefetched?.task.cancel()
+        prefetched = nil
+        saves?.cancel()
+        warmEngine?.stop()
+        warmEngine = nil
     }
 
     /// The episode after the one that just played, in broadcast order from the cache.
@@ -117,7 +191,7 @@ struct PlaybackView: View {
     var body: some View {
         switch request {
         case .playing(_, let session):
-            PlayerScreen(session: session) { end in coordinator.ended(end) }
+            PlayerScreen(session: session, engine: coordinator.engine()) { end in coordinator.ended(end) }
                 .ignoresSafeArea()
         case .resolving(let title):
             card {

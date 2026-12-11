@@ -46,9 +46,11 @@ struct LibraryGridView: View {
         }
         .task(id: sort) {
             let query = LibraryQuery.items(in: library, sortedBy: sort)
-            items = (try? session.store.fetch(query)) ?? []
+            let snapshot = try? session.store.snapshot(query)
+            let initial = snapshot?.value ?? []
+            items = initial
             do {
-                for try await value in session.store.observe(query) where value != items {
+                for try await value in session.store.observeChanges(to: query, initial: initial, since: snapshot?.revision ?? session.store.currentRevision) where value != items {
                     items = value
                 }
             } catch {}

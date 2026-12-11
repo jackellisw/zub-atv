@@ -17,13 +17,19 @@ public struct Tint: Hashable, Sendable {
     /// winning hue's pixels are averaged. An image with no colour to speak of gives its average grey.
     /// - Parameter rgba: the pixels as 8-bit red, green, blue and alpha, alpha ignored.
     public init(rgba: [UInt8]) {
+        self = rgba.withUnsafeBufferPointer(Self.init(rgbaBuffer:))
+    }
+
+    /// Zero-copy variant for callers holding a raw RGBA pixel buffer (e.g. from a `CGContext`).
+    public init(rgbaBuffer rgba: UnsafeBufferPointer<UInt8>) {
         let bins = 24
         var votes = [Double](repeating: 0, count: bins)
         var sums = [(Double, Double, Double)](repeating: (0, 0, 0), count: bins)
         var average = (0.0, 0.0, 0.0)
         let pixels = rgba.count / 4
         for p in 0..<pixels {
-            let (r, g, b) = (Double(rgba[p * 4]) / 255, Double(rgba[p * 4 + 1]) / 255, Double(rgba[p * 4 + 2]) / 255)
+            let base = p &* 4
+            let (r, g, b) = (Double(rgba[base]) / 255, Double(rgba[base &+ 1]) / 255, Double(rgba[base &+ 2]) / 255)
             average = (average.0 + r, average.1 + g, average.2 + b)
             let chroma = max(r, g, b) - min(r, g, b)
             guard chroma > 0.04 else { continue }

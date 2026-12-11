@@ -19,6 +19,9 @@ struct DetailsView: View {
     @State private var selected: ItemID?
     @State private var seasons: [MediaItem]
     @State private var episodes: [MediaItem]
+    @State private var nextEpisode: MediaItem?
+    @State private var episodesBySeason: [ItemID: [MediaItem]]
+    private let initialRevision: UInt64
     @State private var failure: String?
     /// The logo that has loaded; until then the title is text.
     @State private var shownLogo: ImageRef?
@@ -30,25 +33,47 @@ struct DetailsView: View {
     @State private var confirmingShow = false
     /// The facts, rating sources and footer Settings has turned on.
     @AppStorage(DetailsFields.key) private var fields = DetailsFields()
-    /// The show's TVDB id, which its theme song is keyed by.
-    @State private var themeID: String?
+    /// Where the page's theme song is looked for.
+    @State private var themeSources: [ThemeSource] = []
 
     init(item: MediaItem, store: LibraryStore) {
         let route = DetailsRoute(opening: item, store: store)
         let item = route.title
         _item = State(initialValue: item)
         _selected = State(initialValue: route.episode)
-        // Read before the first frame, so focus lands on Play rather than on
-        // whichever button existed before the episodes loaded.
-        let isSeries = item.kind == .series
-        _seasons = State(initialValue: isSeries ? (try? store.fetch(.seasons(of: item.id))) ?? [] : [])
-        _episodes = State(initialValue: isSeries ? (try? store.fetch(.episodes(ofSeries: item.id))) ?? [] : [])
+        initialRevision = store.currentRevision
+        // Read before the first frame in a single SQLite transaction, so focus lands on Play
+        // rather than on whichever button existed before the episodes loaded.
+        let initialSeasons: [MediaItem]
+        let initialEpisodes: [MediaItem]
+        if item.kind == .series,
+           let pair = try? store.fetch(.seasons(of: item.id), .episodes(ofSeries: item.id)) {
+            initialSeasons = pair.0
+            initialEpisodes = pair.1
+        } else {
+            initialSeasons = []
+            initialEpisodes = []
+        }
+        _seasons = State(initialValue: initialSeasons)
+        _episodes = State(initialValue: initialEpisodes)
+        _nextEpisode = State(initialValue: initialEpisodes.nextToPlay)
+        _episodesBySeason = State(initialValue: Self.groupEpisodes(initialEpisodes))
+    }
+
+    private static func groupEpisodes(_ episodes: [MediaItem]) -> [ItemID: [MediaItem]] {
+        var grouped: [ItemID: [MediaItem]] = [:]
+        for episode in episodes {
+            if let seasonID = episode.episode?.seasonID {
+                grouped[seasonID, default: []].append(episode)
+            }
+        }
+        return grouped
     }
 
     /// What Play starts: the item itself, or a show's selected episode, else its next one.
     private var target: MediaItem? {
         guard item.kind == .series else { return item }
-        return episodes.first { $0.id == selected } ?? episodes.nextToPlay
+        return episodes.first { $0.id == selected } ?? nextEpisode
     }
 
     /// Format badges describe the file Play starts: a show's selected episode, else its first.
@@ -65,7 +90,7 @@ struct DetailsView: View {
                 hero
                     .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * 0.62 }
                 if !seasons.isEmpty {
-                    SeasonsSection(seasons: seasons, episodes: episodes, selected: target?.id) { selected = $0 } togglePlayed: { season in
+                    SeasonsSection(seasons: seasons, episodesBySeason: episodesBySeason, selected: target?.id) { selected = $0 } togglePlayed: { season in
                         setPlayed(!season.userData.played, season)
                     }
                 }
@@ -79,7 +104,9 @@ struct DetailsView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 300 } action: { _, down in scrolledDown = down }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 300 } action: { _, down in
+            if scrolledDown != down { scrolledDown = down }
+        }
         .background {
             backdrop.overlay {
                 theme.background.opacity(scrolledDown ? 0.75 : 0).ignoresSafeArea()
@@ -88,18 +115,30 @@ struct DetailsView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { ArtworkClock.shared?.detailsAppeared() }
-        .themeSong(themeID)
-        .task(id: item.id) { themeID = await session.themeID(for: item) }
+        .themeSong(themeSources)
+        .task(id: item.id) { themeSources = await session.themeSources(for: item) }
         .task(id: item.id) {
-            await follow(.item(item.id)) { if let value = $0, value != item { item = value } }
-        }
-        .task(id: item.id) {
-            guard item.kind == .series else { return }
-            await follow(.seasons(of: item.id)) { if $0 != seasons { seasons = $0 } }
-        }
-        .task(id: item.id) {
-            guard item.kind == .series else { return }
-            await follow(.episodes(ofSeries: item.id)) { if $0 != episodes { episodes = $0 } }
+            let id = item.id
+            if item.kind == .series {
+                async let watchItem: Void = followChanges(.item(id), initial: item, since: initialRevision) {
+                    if let value = $0, value != item { item = value }
+                }
+                async let watchSeasons: Void = followChanges(.seasons(of: id), initial: seasons, since: initialRevision) {
+                    if $0 != seasons { seasons = $0 }
+                }
+                async let watchEpisodes: Void = followChanges(.episodes(ofSeries: id), initial: episodes, since: initialRevision) {
+                    if $0 != episodes {
+                        episodes = $0
+                        nextEpisode = $0.nextToPlay
+                        episodesBySeason = Self.groupEpisodes($0)
+                    }
+                }
+                _ = await (watchItem, watchSeasons, watchEpisodes)
+            } else {
+                await followChanges(.item(id), initial: item, since: initialRevision) {
+                    if let value = $0, value != item { item = value }
+                }
+            }
         }
         .task(id: extrasKey) {
             let extras = session.extras
@@ -108,6 +147,9 @@ struct DetailsView: View {
             async let ratings: Void = extras.loadRatings(for: item, from: session.seerr)
             _ = await (details, similar, ratings)
             extrasSettled = true
+        }
+        .task(id: target?.id) {
+            if let target { session.playback.prefetch(item: target) }
         }
     }
 
@@ -140,11 +182,14 @@ struct DetailsView: View {
         }
     }
 
-    /// Applies each new result of `query` until the page goes away. A failed read
-    /// ends the updates; the page keeps what it shows.
-    private func follow<Value>(_ query: LibraryQuery<Value>, _ apply: (Value) -> Void) async {
+    /// Applies each new result of `query` until the page goes away, without duplicating the
+    /// initial synchronous read. A failed read ends the updates; the page keeps what it shows.
+    @MainActor
+    private func followChanges<Value>(_ query: LibraryQuery<Value>, initial: Value, since: UInt64, _ apply: @MainActor (Value) -> Void) async {
         do {
-            for try await value in session.store.observe(query) { apply(value) }
+            for try await value in session.store.observeChanges(to: query, initial: initial, since: since) {
+                apply(value)
+            }
         } catch {}
     }
 
@@ -462,7 +507,7 @@ struct DetailsRoute {
 /// tab switches season; a long press on a tab marks the whole season watched or unwatched.
 private struct SeasonsSection: View {
     let seasons: [MediaItem]
-    let episodes: [MediaItem]
+    let episodesBySeason: [ItemID: [MediaItem]]
     /// The episode the page is on.
     let selected: ItemID?
     /// Focus on an episode selects it.
@@ -472,18 +517,20 @@ private struct SeasonsSection: View {
     @FocusState private var focused: ItemID?
     @Environment(\.theme) private var theme
 
-    init(seasons: [MediaItem], episodes: [MediaItem], selected: ItemID?, select: @escaping (ItemID) -> Void, togglePlayed: @escaping (MediaItem) -> Void) {
+    init(seasons: [MediaItem], episodesBySeason: [ItemID: [MediaItem]], selected: ItemID?, select: @escaping (ItemID) -> Void, togglePlayed: @escaping (MediaItem) -> Void) {
         self.seasons = seasons
-        self.episodes = episodes
+        self.episodesBySeason = episodesBySeason
         self.selected = selected
         self.select = select
         self.togglePlayed = togglePlayed
-        let initial = episodes.first { $0.id == selected }?.episode?.seasonID
+        let initial = selected.flatMap { selected in
+            episodesBySeason.first { $0.value.contains { $0.id == selected } }?.key
+        }
         _season = State(initialValue: initial ?? seasons.first?.id)
     }
 
     var body: some View {
-        let shown = episodes.filter { $0.episode?.seasonID == season }
+        let shown = season.flatMap { episodesBySeason[$0] } ?? []
         VStack(alignment: .leading, spacing: 12) {
             SeasonTabs(seasons: seasons.map { ($0.id, $0.name) }, selected: $season) { id in
                 if let season = seasons.first(where: { $0.id == id }) {

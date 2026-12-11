@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Starts (or reuses) the zen-seerr test server and links it to the zen-jellyfin server
 # from ./up.sh through Seerr's own setup API: Jellyfin admin zen/zenpass becomes Seerr's
-# admin, both libraries are enabled and setup is marked done. Re-running on a ready server
-# only checks that sign-in works. Seerr fetches TMDB data itself, so it needs internet.
+# admin, both libraries are enabled, setup is marked done and fake-arr.py is added as its
+# Radarr and Sonarr. Re-running on a ready server only checks that sign-in works. Seerr fetches TMDB data itself, so it needs internet.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -67,6 +67,23 @@ if [[ "$(json 'd["initialized"]' <<<"$PUBLIC")" != True ]]; then
   # 4. Mark setup done, which unlocks discover, search and requests for every user.
   log "finishing setup"
   api POST /settings/initialize >/dev/null
+fi
+
+# 5. A Radarr and a Sonarr, both fake-arr.py (which ui-test.sh starts), so the request sheet has
+# quality profiles and root folders to offer. Seerr saves them without calling them.
+ARR='"hostname":"host.docker.internal","port":7020,"apiKey":"zen","useSsl":false,"tags":[],"is4k":false,
+  "isDefault":true,"syncEnabled":false,"preventSearch":true,"tagRequests":false,"overrideRule":[]'
+if [[ "$(api GET /settings/radarr | json 'len(d)')" == 0 ]]; then
+  log "adding the fake Radarr"
+  api POST /settings/radarr "{$ARR,\"name\":\"Zen Test Radarr\",\"baseUrl\":\"/radarr\",\"activeProfileId\":4,
+    \"activeProfileName\":\"HD-1080p\",\"activeDirectory\":\"/data/movies\",\"minimumAvailability\":\"released\"}" >/dev/null
+fi
+if [[ "$(api GET /settings/sonarr | json 'len(d)')" == 0 ]]; then
+  log "adding the fake Sonarr"
+  api POST /settings/sonarr "{$ARR,\"name\":\"Zen Test Sonarr\",\"baseUrl\":\"/sonarr\",\"activeProfileId\":6,
+    \"activeProfileName\":\"HD - 720p/1080p\",\"activeDirectory\":\"/data/tv\",\"activeAnimeProfileId\":4,
+    \"activeAnimeProfileName\":\"HD-1080p\",\"activeAnimeDirectory\":\"/data/anime\",\"animeTags\":[],
+    \"seriesType\":\"standard\",\"animeSeriesType\":\"anime\",\"enableSeasonFolders\":true,\"monitorNewItems\":\"all\"}" >/dev/null
 fi
 
 api GET /auth/me | json 'd["permissions"]' >/dev/null

@@ -40,10 +40,10 @@ public struct SegmentOverlay: Hashable, Sendable {
     }
 
     /// Moves to the card for `position`. Returns true when the countdown has run out,
-    /// which means: start the next source.
+    /// which means: start the next source. Allocation-free on every tick.
     @discardableResult
     public mutating func update(position: TimeInterval, duration: TimeInterval?, segments: [MediaSegment], hasNext: Bool) -> Bool {
-        let entered = Self.windows(duration: duration, segments: segments, hasNext: hasNext).first { $0.range.contains(position) }
+        let entered = Self.matchingWindow(at: position, duration: duration, segments: segments, hasNext: hasNext)
         switch (state, entered) {
         case (.dismissed(let window), let entered?) where entered.range == window:
             return false
@@ -89,26 +89,35 @@ public struct SegmentOverlay: Hashable, Sendable {
         }
     }
 
-    /// Where each card shows. Intro and recap get a skip card. The outro gets Next Episode when
-    /// there is a next source and Skip Credits when there is not; with no outro, Next Episode
-    /// shows for the last 30 seconds and counts down to the end.
-    private static func windows(duration: TimeInterval?, segments: [MediaSegment], hasNext: Bool) -> [(range: Range<TimeInterval>, card: WindowCard)] {
-        var windows: [(range: Range<TimeInterval>, card: WindowCard)] = []
-        for segment in segments where segment.end > segment.start {
+    /// Finds the window covering `position` without allocating an intermediate array.
+    private static func matchingWindow(
+        at position: TimeInterval,
+        duration: TimeInterval?,
+        segments: [MediaSegment],
+        hasNext: Bool
+    ) -> (range: Range<TimeInterval>, card: WindowCard)? {
+        var hasOutro = false
+        for segment in segments {
+            if segment.kind == .outro { hasOutro = true }
+            guard segment.end > segment.start else { continue }
+            let range = segment.start..<segment.end
+            guard range.contains(position) else { continue }
             switch segment.kind {
             case .intro, .recap:
-                windows.append((segment.start..<segment.end, .skip(segment)))
+                return (range, .skip(segment))
             case .outro:
                 let card: WindowCard = hasNext ? .upNext(countdown: creditsCountdown, latest: segment.end) : .skip(segment)
-                windows.append((segment.start..<segment.end, card))
+                return (range, card)
             case .preview, .commercial:
-                break
+                continue
             }
         }
-        if hasNext, !segments.contains(where: { $0.kind == .outro }), let duration, duration > fallbackLeadIn {
-            // Half-open, so the window reaches the last frame mpv reports before `duration`.
-            windows.append(((duration - fallbackLeadIn)..<(duration + 1), .upNext(countdown: .infinity, latest: duration)))
+        if hasNext, !hasOutro, let duration, duration > fallbackLeadIn {
+            let range = (duration - fallbackLeadIn)..<(duration + 1)
+            if range.contains(position) {
+                return (range, .upNext(countdown: .infinity, latest: duration))
+            }
         }
-        return windows
+        return nil
     }
 }

@@ -11,11 +11,20 @@ import ZenCore
 public final class PlayerController {
     public let engine: any PlayerEngine
     public private(set) var source: PlaybackSource
-    public private(set) var controls = PlayerControls()
+    public private(set) var controls = PlayerControls() {
+        didSet {
+            let visible = controls.mode != .hidden
+            if engine.observesBuffer != visible { engine.observesBuffer = visible }
+        }
+    }
     public private(set) var overlay = SegmentOverlay()
     /// The source automatic next episode will play, once looked up.
     public private(set) var next: PlaybackSource?
-    public private(set) var showsStats = false
+    public private(set) var showsStats = false {
+        didSet {
+            if engine.collectsStats != showsStats { engine.collectsStats = showsStats }
+        }
+    }
     /// The trickplay thumbnail for the scrub target. Nil without a manifest: the screen shows the time only.
     public private(set) var preview: CGImage?
     /// Set once, when the session is over; the screen then dismisses.

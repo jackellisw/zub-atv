@@ -44,10 +44,63 @@ struct TitleDTO: Decodable {
     var releases: ReleasesDTO?
     /// A show's certificates.
     var contentRatings: ContentRatingsDTO?
+    var keywords: [KeywordDTO]?
+    var tagline: String?
+    var status: String?
+    var originalLanguage: String?
+    var productionCompanies: [NameDTO]?
+    var networks: [NameDTO]?
+    var budget: Int?
+    var revenue: Int?
+    var lastAirDate: String?
+    var nextEpisodeToAir: EpisodeAirDTO?
+    var numberOfEpisodes: Int?
+    var createdBy: [CreatorDTO]?
+    var credits: CreditsDTO?
 
     struct GenreDTO: Decodable {
         var name: String?
     }
+
+    struct KeywordDTO: Decodable {
+        var id: Int
+    }
+
+    struct NameDTO: Decodable {
+        var name: String?
+    }
+
+    struct EpisodeAirDTO: Decodable {
+        var airDate: String?
+    }
+
+    /// TMDB's own snake case, unlike the rest of the response.
+    struct CreatorDTO: Decodable {
+        var id: Int
+        var name: String?
+        var profile_path: String?
+    }
+
+    struct CreditsDTO: Decodable {
+        var cast: [Person]?
+        var crew: [Person]?
+
+        struct Person: Decodable {
+            var id: Int
+            var name: String?
+            var character: String?
+            var job: String?
+            var profilePath: String?
+        }
+    }
+
+    /// Crew jobs the title page names, in the order it names them.
+    static let crewRoles: [(job: String, role: Credit.Role)] = [("Director", .director), ("Screenplay", .writer), ("Writer", .writer)]
+    /// The billed cast the title page shows, at most.
+    static let castLimit = 20
+
+    /// TMDB's "anime" keyword, which Seerr checks to file a show as anime.
+    static let animeKeyword = 210024
 
     func summary(as type: MediaType) -> DiscoverTitle {
         let date = type == .movie ? releaseDate : firstAirDate
@@ -75,8 +128,40 @@ struct TitleDTO: Decodable {
             trailers: ["Trailer", "Teaser"].flatMap { type in (relatedVideos ?? []).filter { $0.type == type }.compactMap(\.page) },
             genres: (genres ?? []).compactMap(\.name),
             certificates: (type == .movie ? releases?.certificates : contentRatings?.certificates) ?? [:],
-            runtime: type == .movie ? runtime : episodeRunTime?.first
+            runtime: type == .movie ? runtime : episodeRunTime?.first,
+            isAnime: type == .tv && (keywords ?? []).contains { $0.id == Self.animeKeyword },
+            tagline: tagline.flatMap { $0.isEmpty ? nil : $0 },
+            status: status,
+            originalLanguage: originalLanguage,
+            studios: ((type == .movie ? productionCompanies : networks) ?? []).compactMap(\.name),
+            budget: budget.flatMap { $0 > 0 ? $0 : nil },
+            revenue: revenue.flatMap { $0 > 0 ? $0 : nil },
+            lastAirDate: type == .tv ? lastAirDate : nil,
+            nextAirDate: nextEpisodeToAir?.airDate,
+            episodeCount: numberOfEpisodes,
+            credits: people
         )
+    }
+
+    /// A show's creators or a movie's directors and writers, each person once, then the cast.
+    private var people: [Credit] {
+        var makers = (createdBy ?? []).compactMap { creator in
+            creator.name.map { Credit(personID: creator.id, name: $0, role: .creator, photo: creator.profile_path.map(TMDBImage.init(path:))) }
+        }
+        for (job, role) in Self.crewRoles {
+            for person in credits?.crew ?? [] where person.job == job && !makers.contains(where: { $0.personID == person.id }) {
+                if let name = person.name {
+                    makers.append(Credit(personID: person.id, name: name, role: role, photo: person.profilePath.map(TMDBImage.init(path:))))
+                }
+            }
+        }
+        let cast = (credits?.cast ?? []).prefix(Self.castLimit).compactMap { person in
+            person.name.map { name in
+                let character = person.character.flatMap { $0.isEmpty ? nil : $0 }
+                return Credit(personID: person.id, name: name, role: .actor(character), photo: person.profilePath.map(TMDBImage.init(path:)))
+            }
+        }
+        return makers + cast
     }
 }
 
@@ -129,10 +214,16 @@ struct RatingsDTO: Decodable {
     var rt: RottenTomatoes?
     var imdb: IMDb?
 
+    var ratings: TitleRatings {
+        TitleRatings(critics: rt?.criticsScore, audience: rt?.audienceScore, imdb: imdb?.criticsScore)
+    }
+
     /// Also the whole answer of `/tv/{id}/ratings`.
     struct RottenTomatoes: Decodable {
         var criticsScore: Double?
         var audienceScore: Double?
+
+        var ratings: TitleRatings { TitleRatings(critics: criticsScore, audience: audienceScore) }
     }
 
     /// IMDb's rating out of 10, which Seerr calls `criticsScore`.
@@ -224,8 +315,58 @@ struct UserDTO: Decodable {
     var id: Int
     var displayName: String?
     var jellyfinUsername: String?
+    var permissions: Int?
 
-    var user: SeerrUser { SeerrUser(id: id, displayName: displayName ?? jellyfinUsername ?? "") }
+    var user: SeerrUser {
+        SeerrUser(id: id, displayName: displayName ?? jellyfinUsername ?? "", permissions: SeerrPermissions(rawValue: permissions ?? 0))
+    }
+}
+
+/// A server as `/service/radarr` and `/service/sonarr` list it. The anime fields are Sonarr's.
+struct ServerDTO: Decodable {
+    var id: Int
+    var name: String
+    var is4k: Bool
+    var isDefault: Bool
+    var activeProfileId: Int
+    var activeDirectory: String
+    var activeAnimeProfileId: Int?
+    var activeAnimeDirectory: String?
+
+    var server: RequestServer {
+        RequestServer(
+            id: id, name: name, is4K: is4k, isDefault: isDefault,
+            defaults: .init(profile: activeProfileId, rootFolder: activeDirectory),
+            animeDefaults: activeAnimeProfileId.flatMap { profile in
+                activeAnimeDirectory.map { .init(profile: profile, rootFolder: $0) }
+            }
+        )
+    }
+}
+
+/// `/service/{radarr|sonarr}/{id}`: the server again, with what its service offers.
+struct ServerOptionsDTO: Decodable {
+    var server: ServerDTO
+    var profiles: [Profile]
+    var rootFolders: [Folder]
+
+    struct Profile: Decodable {
+        var id: Int
+        var name: String
+    }
+
+    struct Folder: Decodable {
+        var path: String?
+        var freeSpace: Int64?
+    }
+
+    var options: RequestServerOptions {
+        RequestServerOptions(
+            server: server.server,
+            profiles: profiles.map { QualityProfile(id: $0.id, name: $0.name) },
+            rootFolders: rootFolders.compactMap { folder in folder.path.map { RootFolder(path: $0, freeSpace: folder.freeSpace) } }
+        )
+    }
 }
 
 struct QuickConnectDTO: Decodable {
@@ -246,8 +387,42 @@ struct SecretDTO: Encodable {
     var secret: String
 }
 
+/// `POST /request`. Seerr reads `seasons` as a list of numbers or the string "all", and the
+/// destination fields only from users allowed to choose them.
 struct RequestBodyDTO: Encodable {
     var mediaType: String
     var mediaId: Int
-    var seasons: [Int]?
+    var seasons: Seasons?
+    var serverId: Int?
+    var profileId: Int?
+    var rootFolder: String?
+
+    enum Seasons: Encodable {
+        case all
+        case some([Int])
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            switch self {
+            case .all: try container.encode("all")
+            case .some(let numbers): try container.encode(numbers)
+            }
+        }
+    }
+
+    init(_ draft: RequestDraft) {
+        switch draft.media {
+        case .movie(let id):
+            (mediaType, mediaId) = (MediaType.movie.rawValue, id)
+        case .show(let id, let selection):
+            (mediaType, mediaId) = (MediaType.tv.rawValue, id)
+            seasons = switch selection {
+            case .all: .all
+            case .some(let numbers): .some(numbers.sorted())
+            }
+        }
+        serverId = draft.destination?.server
+        profileId = draft.destination?.profile
+        rootFolder = draft.destination?.rootFolder
+    }
 }

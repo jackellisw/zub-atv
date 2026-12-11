@@ -32,17 +32,25 @@ public enum MediaBrowserError: Error, Hashable, Sendable {
 package struct Connection: Sendable {
     package var dialect: Dialect
     package var baseURL: URL
-    package var device: ClientDevice
-    package var token: String?
+    package var device: ClientDevice {
+        didSet { cachedAuthorization = Self.makeAuthorization(device: device, token: token) }
+    }
+    package var token: String? {
+        didSet { cachedAuthorization = Self.makeAuthorization(device: device, token: token) }
+    }
     package var session: URLSession
     package var timeout: TimeInterval = 60
+    private var cachedAuthorization: String
 
     package init(dialect: Dialect, baseURL: URL, device: ClientDevice, token: String?, session: URLSession) {
         self.dialect = dialect; self.baseURL = baseURL; self.device = device; self.token = token; self.session = session
+        self.cachedAuthorization = Self.makeAuthorization(device: device, token: token)
     }
 
     /// The `Authorization` header, which both servers read. Jellyfin 12 ignores the legacy `X-Emby-*` forms.
-    package var authorization: String {
+    package var authorization: String { cachedAuthorization }
+
+    private static func makeAuthorization(device: ClientDevice, token: String?) -> String {
         var fields = [("Client", "Zen Media"), ("Device", device.name), ("DeviceId", device.id), ("Version", device.appVersion)]
         if let token { fields.append(("Token", token)) }
         return "MediaBrowser " + fields.map { "\($0)=\"\(Self.headerEscape($1))\"" }.joined(separator: ", ")
@@ -112,9 +120,11 @@ package enum Wire {
         return try decoder.decode(type, from: data)
     }
 
-    /// Both servers send up to seven fractional digits, which the ISO 8601 parsers reject,
-    /// so the fraction is cut to milliseconds first.
+    /// Both servers send up to seven fractional digits, which the ISO 8601 parsers reject.
+    /// Fast zero-allocation ASCII parser for `YYYY-MM-DDTHH:MM:SS(.frac)?(Z|±HH:?MM)` with
+    /// fallback for unusual forms.
     package static func parseDate(_ text: String) -> Date? {
+        if let parsed = parseFastISO8601(text) { return parsed }
         var main = Substring(text)
         var zone = "Z"
         if main.hasSuffix("Z") {
@@ -128,6 +138,83 @@ package enum Wire {
             main = main[..<dot]
         }
         return try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse("\(main).\(fraction)\(zone)")
+    }
+
+    private static func parseFastISO8601(_ text: String) -> Date? {
+        var s = text
+        return s.withUTF8 { buf -> Date? in
+            let n = buf.count
+            // Minimum length: "YYYY-MM-DDTHH:MM:SSZ" = 20 bytes
+            guard n >= 19 else { return nil }
+            @inline(__always) func digit(_ i: Int) -> Int? {
+                let c = buf[i]
+                guard c >= 48 && c <= 57 else { return nil }
+                return Int(c - 48)
+            }
+            @inline(__always) func two(_ i: Int) -> Int? {
+                guard let a = digit(i), let b = digit(i + 1) else { return nil }
+                return a * 10 + b
+            }
+            @inline(__always) func four(_ i: Int) -> Int? {
+                guard let a = two(i), let b = two(i + 2) else { return nil }
+                return a * 100 + b
+            }
+
+            guard buf[4] == 45, buf[7] == 45, (buf[10] == 84 || buf[10] == 116 || buf[10] == 32),
+                  buf[13] == 58, buf[16] == 58,
+                  let year = four(0), let month = two(5), let day = two(8),
+                  let hour = two(11), let minute = two(14), let second = two(17),
+                  month >= 1 && month <= 12, day >= 1 && day <= 31,
+                  hour <= 23, minute <= 59, second <= 60
+            else { return nil }
+
+            var idx = 19
+            var millis = 0
+            if idx < n && buf[idx] == 46 { // '.'
+                idx += 1
+                var scale = 100
+                var digitsRead = 0
+                while idx < n, let d = digit(idx) {
+                    if scale > 0 {
+                        millis += d * scale
+                        scale /= 10
+                    }
+                    digitsRead += 1
+                    idx += 1
+                }
+                guard digitsRead > 0 else { return nil }
+            }
+
+            var tzOffsetSeconds = 0
+            if idx < n {
+                let tz = buf[idx]
+                if tz == 90 || tz == 122 { // 'Z' or 'z'
+                    idx += 1
+                } else if tz == 43 || tz == 45 { // '+' or '-'
+                    let sign = tz == 43 ? 1 : -1
+                    idx += 1
+                    guard idx + 2 <= n, let tzH = two(idx) else { return nil }
+                    idx += 2
+                    if idx < n && buf[idx] == 58 { idx += 1 }
+                    guard idx + 2 <= n, let tzM = two(idx) else { return nil }
+                    idx += 2
+                    tzOffsetSeconds = sign * (tzH * 3600 + tzM * 60)
+                } else {
+                    return nil
+                }
+            }
+            guard idx == n else { return nil }
+
+            // Howard Hinnant's civil-from-days algorithm (days since 1970-01-01).
+            let y = year - (month <= 2 ? 1 : 0)
+            let era = (y >= 0 ? y : y - 399) / 400
+            let yoe = y - era * 400
+            let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+            let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+            let days = Int64(era) * 146097 + Int64(doe) - 719468
+            let wholeSeconds = days * 86400 + Int64(hour * 3600 + minute * 60 + second - tzOffsetSeconds)
+            return Date(timeIntervalSince1970: Double(wholeSeconds) + Double(millis) / 1000.0)
+        }
     }
 
     static let ticksPerSecond: Double = 10_000_000

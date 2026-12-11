@@ -48,15 +48,19 @@ private struct BackReachesSideMenu: ViewModifier {
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
-        content
-            .scrollPosition($position)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > 1
-            } action: { _, value in
-                scrolled = value
-            }
-            .focusScope(page)
-            .onExitCommand(perform: back)
+        if look.navigation == .sideMenu {
+            content
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 1
+                } action: { _, value in
+                    if scrolled != value { scrolled = value }
+                }
+                .focusScope(page)
+                .onExitCommand(perform: back)
+        } else {
+            content
+        }
     }
 
     /// Nil hands Back to tvOS.
@@ -73,12 +77,12 @@ extension PosterSize {
     /// Points wide of a card of `shape` in a row.
     func cardWidth(_ shape: CardShape) -> CGFloat {
         switch (shape, self) {
-        case (.poster, .small): 160
-        case (.poster, .medium): 200
-        case (.poster, .large): 250
-        case (.landscape, .small): 340
-        case (.landscape, .medium): 420
-        case (.landscape, .large): 520
+        case (.poster, .small): 185
+        case (.poster, .medium): 230
+        case (.poster, .large): 285
+        case (.landscape, .small): 390
+        case (.landscape, .medium): 480
+        case (.landscape, .large): 595
         }
     }
 }
@@ -156,32 +160,53 @@ struct BlurredArtwork: View {
         .animation(.easeInOut(duration: 0.4), value: shown?.ref)
         .task(id: ref) {
             guard let ref else { return }
-            if let image = await Blur.image(ref, artwork: session.artwork) { shown = Shown(ref: ref, image: image) }
+            if let hit = Blur.cached(ref) {
+                shown = Shown(ref: ref, image: hit)
+                return
+            }
+            // Wait briefly when switching uncached backdrops so fast swipes across a row
+            // never decode and blur intermediate cards.
+            if shown != nil {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+            }
+            if let image = await Blur.image(ref, artwork: session.artwork), !Task.isCancelled {
+                shown = Shown(ref: ref, image: image)
+            }
         }
     }
 }
 
 private enum Blur {
-    private static let context = CIContext()
+    private static let context = CIContext(options: [.cacheIntermediates: false])
     nonisolated(unsafe) private static let cache: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
         cache.countLimit = 40
         return cache
     }()
 
+    private static func key(_ ref: ImageRef) -> NSString {
+        "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)" as NSString
+    }
+
+    static func cached(_ ref: ImageRef) -> CGImage? {
+        cache.object(forKey: key(ref))
+    }
+
     @MainActor
     static func image(_ ref: ImageRef, artwork: ArtworkCache) async -> CGImage? {
-        let key = "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
-        guard let small = try? await artwork.image(ref, width: 320) else { return nil }
+        let k = key(ref)
+        if let hit = cache.object(forKey: k) { return hit }
+        // 160 px wide with sigma 6 matches 320 px sigma 12 visually at 1/4 the pixels.
+        guard let small = try? await artwork.image(ref, width: 160) else { return nil }
         guard let blurred = await Task.detached(priority: .userInitiated, operation: { blur(small) }).value else { return nil }
-        cache.setObject(blurred, forKey: key)
+        cache.setObject(blurred, forKey: k)
         return blurred
     }
 
     private static func blur(_ image: CGImage) -> CGImage? {
         let input = CIImage(cgImage: image)
-        let output = input.clampedToExtent().applyingGaussianBlur(sigma: 12).cropped(to: input.extent)
+        let output = input.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: input.extent)
         return context.createCGImage(output, from: input.extent)
     }
 }

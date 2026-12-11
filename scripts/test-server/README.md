@@ -9,6 +9,7 @@ A local Jellyfin in Docker (`zen-jellyfin`, http://localhost:8096) with generate
     ./emby-up.sh      # start Emby (zen-emby, http://localhost:8097) on the same media, write .env.emby
     ./dv-up.sh        # start zen-jellyfin-dv (http://localhost:8099) on media-dv/, state and .env in dv-state/
     ./fake-addon.py   # a Stremio addon at http://127.0.0.1:7010/manifest.json streaming the test media (ui-test.sh starts it and leaves it running)
+    ./fake-arr.py     # a Radarr and a Sonarr at http://127.0.0.1:7020/radarr and /sonarr for Seerr's request options (ui-test.sh starts it too)
     ./down.sh         # remove all three containers, keep config and media
     ./reset.sh        # down + delete config/cache/seerr-config/emby-config/.env/.env.emby, so the next up starts from scratch
 
@@ -20,7 +21,7 @@ Titles come from NFO files and online metadata is off, so names never change. Th
 
 `derive-format-fixtures.py` writes the Dolby Atmos and DTS-HD MA format fixtures, which ffmpeg cannot encode, from real recordings with the audio streams swapped.
 
-Seerr (`ghcr.io/seerr-team/seerr:v3.5.2`) is set up through its own API: the first Jellyfin sign-in links the server and makes `zen` Seerr's admin, both libraries are enabled, and setup is marked done. It reaches Jellyfin at `host.docker.internal:8096` and needs internet for TMDB. `capture-seerr-fixtures.py` records SeerrKit's test fixtures from it, and SeerrKit's live tests run whenever it is up.
+Seerr (`ghcr.io/seerr-team/seerr:v3.5.2`) is set up through its own API: the first Jellyfin sign-in links the server and makes `zen` Seerr's admin, both libraries are enabled, setup is marked done, and `fake-arr.py` is added as Seerr's Radarr (profiles Any, HD-1080p default, Ultra-HD, HD - 720p/1080p; folders `/data/movies` default and `/data/kids-movies`) and Sonarr (Any, HD-1080p, HD - 720p/1080p default; `/data/tv` default, `/data/anime` for anime). Seerr asks them for the request sheet's quality profiles and folders; they keep nothing, so an approved request goes nowhere. It reaches Jellyfin at `host.docker.internal:8096` and needs internet for TMDB. `capture-seerr-fixtures.py` records SeerrKit's test fixtures from it, and SeerrKit's live tests run whenever it is up.
 
 `fake-addon.py` is a Stremio addon for the app's Discover UI tests. It answers for two real titles Seerr's TMDB data resolves, Big Buck Bunny (`tt1254207`, three streams: 1080p, 4K HDR, 720p MP4) and Breaking Bad (`tt0903747`, one stream for any episode), with links to the test media it serves itself through `serve-media.py`'s byte-range handler; every other id gets no streams. `DiscoverUITests` skip without Seerr. One of them gives Plain MP4 the TMDB id of the day's first Popular Movie for its length, and removes it again.
 

@@ -31,7 +31,11 @@ struct HomeView: View {
                                 if leads { withAnimation { scroller.scrollTo(row, anchor: .top) } }
                             }
                         } else {
-                            HomeRowView(row: row, items: home.items[row] ?? [])
+                            HomeRowView(
+                                row: row,
+                                items: home.items[row] ?? [],
+                                recentlyAdded: row == .recentlyAdded ? home.recentlyAddedCards : []
+                            )
                         }
                     }
                 }
@@ -39,7 +43,9 @@ struct HomeView: View {
             }
             .scrollClipDisabled()
             .backReachesSideMenu()
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in
+                if topInset != inset { topInset = inset }
+            }
         }
         .background {
             if followsFocus {
@@ -89,12 +95,13 @@ struct HomeView: View {
 private struct HomeRowView: View {
     let row: HomeRow
     let items: [MediaItem]
+    let recentlyAdded: [RecentlyAdded]
 
     var body: some View {
         CardRow(title: row.title, id: "home.\(row.title)") {
             switch row {
             case .recentlyAdded:
-                ForEach(RecentlyAdded.group(items, limit: 20)) { card in
+                ForEach(recentlyAdded) { card in
                     ItemCard(item: card.item, newEpisodes: card.newEpisodes)
                 }
             case .continueWatching, .nextUp:

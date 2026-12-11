@@ -45,12 +45,19 @@ enum Live {
         guard let media = details["mediaInfo"] as? [String: Any], let id = media["id"] as? Int else { return }
         try await client.connection.send("DELETE", "/media/\(id)")
     }
+
+    /// The fake Radarr and Sonarr (scripts/test-server/fake-arr.py) answer, so Seerr can list their options.
+    static func fakeArrIsUp() async -> Bool {
+        await (try? URLSession.shared.data(from: URL(string: "http://127.0.0.1:7020/radarr/api/v3/system/status")!)) != nil
+    }
 }
 
 @Suite(.enabled("needs a set-up Seerr (scripts/test-server/up.sh, then seerr-up.sh)") { await Live.seerrIsReady() })
 struct LiveTests {
     static let bigBuckBunny = 10378
     static let breakingBad = 1396
+    /// Requested by one test only, since the tests run at once.
+    static let theWire = 1438
 
     @Test func passwordSignIn() async throws {
         let session = try await Live.signIn.signIn(username: Live.user, password: Live.password)
@@ -150,11 +157,12 @@ struct LiveTests {
         try await Live.clear(.movie, Self.bigBuckBunny)
         #expect(try await client.details(.movie, tmdbID: Self.bigBuckBunny).summary.availability == .unknown)
 
-        let status = try await client.requestMovie(tmdbID: Self.bigBuckBunny)
+        let movie = RequestDraft(media: .movie(tmdbID: Self.bigBuckBunny))
+        let status = try await client.request(movie)
         #expect([.pending, .approved].contains(status))
         let after = try await client.details(.movie, tmdbID: Self.bigBuckBunny).summary.availability
         #expect([.pending, .processing].contains(after))
-        await #expect(throws: SeerrError.alreadyRequested) { try await client.requestMovie(tmdbID: Self.bigBuckBunny) }
+        await #expect(throws: SeerrError.alreadyRequested) { try await client.request(movie) }
         try await Live.clear(.movie, Self.bigBuckBunny)
     }
 
@@ -162,12 +170,44 @@ struct LiveTests {
         let client = try await Live.shared.value
         try await Live.clear(.tv, Self.breakingBad)
 
-        let status = try await client.requestShow(tmdbID: Self.breakingBad, seasons: [1])
+        let first = RequestDraft(media: .show(tmdbID: Self.breakingBad, seasons: .some([1])))
+        let status = try await client.request(first)
         #expect([.pending, .approved].contains(status))
         let seasons = try await client.details(.tv, tmdbID: Self.breakingBad).seasons
         #expect([.pending, .processing].contains(try #require(seasons.first).availability))
         #expect(seasons.dropFirst().allSatisfy { $0.availability == .unknown })
-        await #expect(throws: SeerrError.alreadyRequested) { try await client.requestShow(tmdbID: Self.breakingBad, seasons: [1]) }
+        await #expect(throws: SeerrError.alreadyRequested) { try await client.request(first) }
         try await Live.clear(.tv, Self.breakingBad)
+    }
+
+    @Test(.enabled("needs scripts/test-server/fake-arr.py") { await Live.fakeArrIsUp() })
+    func theRequestSheetOffersTheServersOptions() async throws {
+        let client = try await Live.shared.value
+        let show = try await client.details(.tv, tmdbID: Self.breakingBad)
+        let flow = try await client.requestFlow(for: show)
+        #expect(flow.servers.map(\.server.name) == ["Zen Test Sonarr"], "run seerr-up.sh to register the fake Sonarr")
+        #expect(flow.steps == [.seasons, .profile, .rootFolder, .confirm])
+        #expect(flow.draft.destination == RequestDestination(server: 0, profile: 6, rootFolder: "/data/tv"))
+    }
+
+    /// Every season, to the profile and folder chosen: Seerr records both on the request.
+    @Test(.enabled("needs scripts/test-server/fake-arr.py") { await Live.fakeArrIsUp() })
+    func anAdvancedRequestGoesWhereItWasSent() async throws {
+        let client = try await Live.shared.value
+        try await Live.clear(.tv, Self.theWire)
+        let draft = RequestDraft(
+            media: .show(tmdbID: Self.theWire, seasons: .all),
+            destination: RequestDestination(server: 0, profile: 4, rootFolder: "/data/anime")
+        )
+        _ = try await client.request(draft)
+        let data = try await client.connection.send("GET", "/tv/\(Self.theWire)").data
+        let media = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["mediaInfo"] as? [String: Any])
+        let request = try #require((media["requests"] as? [[String: Any]])?.first)
+        #expect(request["profileId"] as? Int == 4)
+        #expect(request["rootFolder"] as? String == "/data/anime")
+        #expect(request["serverId"] as? Int == 0)
+        let seasons = (request["seasons"] as? [[String: Any]])?.compactMap { $0["seasonNumber"] as? Int }
+        #expect(seasons == (try await client.details(.tv, tmdbID: Self.theWire)).seasons.map(\.number))
+        try await Live.clear(.tv, Self.theWire)
     }
 }

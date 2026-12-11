@@ -19,13 +19,18 @@ final class TitleModel {
 
     let title: DiscoverTitle
     private(set) var details: TitleDetails?
+    /// Rotten Tomatoes' and IMDb's scores, once Seerr answers; nil when no source knows the title.
+    private(set) var ratings: TitleRatings?
     /// For a show: the episode Play and Sources are for.
     private(set) var episode: EpisodeRef?
     private(set) var episodes: [Int: [EpisodeInfo]] = [:]
     private(set) var streams = Streams.searching
     /// Seconds into the movie or episode where it was left.
     private(set) var resume: TimeInterval = 0
+    /// Fetching the request sheet's options, or sending a request.
     private(set) var requesting = false
+    /// The request sheet's starting point while it is open.
+    var requestFlow: RequestFlow?
     private(set) var failure: String?
 
     private let seerr: SeerrAccount
@@ -61,8 +66,9 @@ final class TitleModel {
 
     func load() async {
         guard details == nil else { return }
+        let title = title
+        Task { ratings = try? await seerr.call { try await $0.ratings(title.mediaType, tmdbID: title.tmdbID) } }
         do {
-            let title = title
             details = try await seerr.call { try await $0.details(title.mediaType, tmdbID: title.tmdbID) }
         } catch {
             failure = SeerrAccount.describe(error)
@@ -190,33 +196,48 @@ final class TitleModel {
 
     // MARK: Requesting
 
-    func requestMovie() {
-        let id = title.tmdbID
-        request { try await $0.requestMovie(tmdbID: id) }
-    }
-
-    func requestShow(seasons: [Int]) {
-        let id = title.tmdbID
-        request { try await $0.requestShow(tmdbID: id, seasons: seasons) }
-    }
-
-    private func request(_ send: @escaping (SeerrClient) async throws -> RequestStatus) {
+    /// Asks Seerr what the request sheet should offer, then opens it, or sends the request
+    /// straight away when there is nothing to ask.
+    func startRequest() {
+        guard let details, !requesting else { return }
         requesting = true
         failure = nil
         Task {
-            defer { requesting = false }
             do {
-                _ = try await seerr.call(send)
-            } catch SeerrError.alreadyRequested {
-                // Someone else asked first; the refreshed status below shows it.
+                let flow = try await seerr.call { try await $0.requestFlow(for: details) }
+                if flow.asksNothing {
+                    await send(flow.draft)
+                } else {
+                    requestFlow = flow
+                }
             } catch {
                 failure = SeerrAccount.describe(error)
-                return
             }
-            let title = title
-            if let fresh = try? await seerr.call({ try await $0.details(title.mediaType, tmdbID: title.tmdbID) }) {
-                details = fresh
-            }
+            requesting = false
+        }
+    }
+
+    func request(_ draft: RequestDraft) {
+        requesting = true
+        Task {
+            await send(draft)
+            requesting = false
+        }
+    }
+
+    private func send(_ draft: RequestDraft) async {
+        failure = nil
+        do {
+            _ = try await seerr.call { try await $0.request(draft) }
+        } catch SeerrError.alreadyRequested {
+            // Someone else asked first; the refreshed status below shows it.
+        } catch {
+            failure = SeerrAccount.describe(error)
+            return
+        }
+        let title = title
+        if let fresh = try? await seerr.call({ try await $0.details(title.mediaType, tmdbID: title.tmdbID) }) {
+            details = fresh
         }
     }
 }

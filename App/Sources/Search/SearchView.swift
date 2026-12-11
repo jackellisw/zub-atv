@@ -16,12 +16,14 @@ final class SearchModel {
 
     private(set) var library: [MediaItem] = []
     private(set) var tmdb: [DiscoverTitle] = []
+    private(set) var results = SearchResults()
     private(set) var searchingTMDB = false
     private(set) var failure: String?
 
     private let store: LibraryStore
     private let seerr: SeerrAccount
     private let discover: DiscoverModel
+    @ObservationIgnored private var localSearch: Task<Void, Never>?
     @ObservationIgnored private var remote: Task<Void, Never>?
 
     init(session: Session) {
@@ -30,19 +32,34 @@ final class SearchModel {
         discover = session.discover
     }
 
-    var results: SearchResults {
-        SearchResults(library: library, tmdb: tmdb, onServer: discover.onServer)
-    }
-
     var canSearchTMDB: Bool { seerr.client != nil }
+
+    private func rebuildResults() {
+        results = SearchResults(library: library, tmdb: tmdb, onServer: discover.onServer)
+    }
 
     private func search() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        library = text.isEmpty ? [] : (try? store.fetch(.search(text, limit: 40))) ?? []
+        localSearch?.cancel()
+        if text.isEmpty {
+            library = []
+            rebuildResults()
+        } else {
+            let store = store
+            localSearch = Task {
+                let hits = await Task.detached(priority: .userInitiated) {
+                    (try? store.fetch(.search(text, limit: 40))) ?? []
+                }.value
+                guard !Task.isCancelled else { return }
+                library = hits
+                rebuildResults()
+            }
+        }
         remote?.cancel()
         guard !text.isEmpty, canSearchTMDB else {
             tmdb = []
             searchingTMDB = false
+            rebuildResults()
             return
         }
         searchingTMDB = true
@@ -55,10 +72,12 @@ final class SearchModel {
                 guard !Task.isCancelled else { return }
                 tmdb = page.items
                 failure = nil
+                rebuildResults()
             } catch {
                 guard !Task.isCancelled else { return }
                 tmdb = []
                 failure = SeerrAccount.describe(error)
+                rebuildResults()
             }
             searchingTMDB = false
         }

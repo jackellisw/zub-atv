@@ -18,6 +18,10 @@ public final class AVEngine: PlayerEngine {
     public private(set) var selectedSubtitleIndex: Int?
     public private(set) var stats = PlayerStats()
     public var videoView: UIView { view }
+    @ObservationIgnored public var collectsStats = false {
+        didSet { if collectsStats && !oldValue { Task { await refreshStats() } } }
+    }
+    @ObservationIgnored public var observesBuffer = false
 
     private let view = AVPlayerView()
     private let player = AVPlayer()
@@ -30,6 +34,7 @@ public final class AVEngine: PlayerEngine {
     @ObservationIgnored private var source: PlaybackSource?
     /// The current item and what was learned about it once it was ready.
     @ObservationIgnored private var opened: Opened?
+    @ObservationIgnored private var statusContinuation: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var pendingAudio: TrackChoice?
     @ObservationIgnored private var pendingSubtitle: TrackChoice?
     /// Where the item starts; a seek before the item is ready moves it.
@@ -76,14 +81,14 @@ public final class AVEngine: PlayerEngine {
                 Task { @MainActor [weak self] in self?.markFirstFrame() }
             },
         ]
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.timeChanged(time) }
         }
         statsTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
-                await self.refreshStats()
+                if self.collectsStats { await self.refreshStats() }
             }
         }
     }
@@ -195,21 +200,29 @@ public final class AVEngine: PlayerEngine {
         let asset = AVURLAsset(url: loader == nil ? variant.url : MasterPlaylistLoader.asset(for: variant.url), options: options)
         if let loader { asset.resourceLoader.setDelegate(loader, queue: loader.queue) }
         let item = AVPlayerItem(asset: asset)
+        // Keep forward buffer snappy on LAN so startup and seeks don't wait to over-buffer.
+        item.preferredForwardBufferDuration = 5
         opened = Opened(item: item, variant: variant, loader: loader)
         selectedAudioIndex = variant.audioIndex
         watch(item)
         player.replaceCurrentItem(with: item)
 
-        while item.status == .unknown, generation == self.generation {
-            try? await Task.sleep(for: .milliseconds(20))
+        // Wait directly on KVO status transition instead of polling every 20 ms.
+        if item.status == .unknown, generation == self.generation {
+            await withCheckedContinuation { continuation in
+                statusContinuation = continuation
+            }
         }
         guard generation == self.generation, item.status == .readyToPlay else { return }
         milestone("ready to play")
         playback.phase = .opened
         if item.duration.isNumeric { duration = item.duration.seconds }
 
-        let audible = try? await asset.loadMediaSelectionGroup(for: .audible)
-        let legible = try? await asset.loadMediaSelectionGroup(for: .legible)
+        // Load media selection groups and display criteria concurrently instead of sequentially.
+        async let audibleTask = try? asset.loadMediaSelectionGroup(for: .audible)
+        async let legibleTask = try? asset.loadMediaSelectionGroup(for: .legible)
+        async let criteriaTask = try? asset.load(.preferredDisplayCriteria)
+        let (audible, legible, criteria) = await (audibleTask, legibleTask, criteriaTask)
         guard generation == self.generation else { return }
         opened?.audible = audible
         opened?.legible = legible
@@ -220,16 +233,15 @@ public final class AVEngine: PlayerEngine {
             await withCheckedContinuation { done in item.seek(to: target) { _ in done.resume() } }
             guard generation == self.generation else { return }
         }
-        await matchDisplay(asset)
+        await matchDisplay(criteria)
         guard generation == self.generation else { return }
         started = true
         if wantsPlay { player.play() }
         markFirstFrame()
     }
 
-    private func matchDisplay(_ asset: AVURLAsset) async {
+    private func matchDisplay(_ criteria: AVDisplayCriteria?) async {
         guard let window = view.window, let video = source?.video else { return }
-        let criteria = try? await asset.load(.preferredDisplayCriteria)
         await display.match(criteria, key: "native \(video.frameRate ?? 0) \(video.range)", in: window)
     }
 
@@ -263,6 +275,9 @@ public final class AVEngine: PlayerEngine {
     private func closeItem() {
         generation += 1
         started = false
+        let pending = statusContinuation
+        statusContinuation = nil
+        pending?.resume()
         itemObservations.forEach { $0.invalidate() }
         itemObservations = []
         itemObservers.forEach(NotificationCenter.default.removeObserver)
@@ -346,7 +361,12 @@ public final class AVEngine: PlayerEngine {
     }
 
     private func itemStatusChanged() async {
-        guard let item = opened?.item, item.status == .failed else { return }
+        guard let item = opened?.item else { return }
+        if item.status != .unknown, let pending = statusContinuation {
+            statusContinuation = nil
+            pending.resume()
+        }
+        guard item.status == .failed else { return }
         let logged = await item.errorLog?.events.last
         let error = item.error as NSError?
         let underlying = error?.userInfo[NSUnderlyingErrorKey] as? NSError
@@ -375,6 +395,7 @@ public final class AVEngine: PlayerEngine {
     private func timeChanged(_ time: CMTime) {
         guard started, !playback.seeking, time.isNumeric else { return }
         currentTime = time.seconds
+        guard observesBuffer || collectsStats else { return }
         bufferedRange = opened?.item.loadedTimeRanges.lazy.map(\.timeRangeValue)
             .first { $0.start.seconds <= time.seconds && time.seconds <= $0.end.seconds }
             .map { $0.start.seconds...$0.end.seconds }
