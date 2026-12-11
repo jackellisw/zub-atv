@@ -30,6 +30,12 @@ package struct ItemDTO: Decodable {
     package var CriticRating: Double?
     package var Genres: [String]?
     package var ProviderIds: [String: String]?
+    /// Asked for only by the details page, like `People`.
+    package var Studios: [NameDTO]?
+    package var ProductionLocations: [String]?
+    /// A show's run: `Continuing` or `Ended`.
+    package var Status: String?
+    package var EndDate: Date?
     package var DateCreated: Date?
     package var Etag: String?
     package var UserData: UserDataDTO?
@@ -60,6 +66,10 @@ package struct ItemDTO: Decodable {
     package var RemoteTrailers: [MediaURLDTO]?
     /// Jellyfin only. Media source id, then thumbnail width, then the sheet layout.
     package var Trickplay: [String: [String: TrickplayInfoDTO]]?
+}
+
+package struct NameDTO: Decodable {
+    package var Name: String?
 }
 
 package struct PersonDTO: Decodable {

@@ -91,6 +91,50 @@ final class DetailsUITests: XCTestCase {
         snapshot("compact-show-extras")
     }
 
+    /// Test Pattern's director and writer show under its overview; Settings > Details Page turns
+    /// the director and the file footer off, and back on.
+    func testFactsAndFooterFollowSettings() throws {
+        launchSignedIn(app, to: server)
+        homeRow("Recently Added", in: app)
+        let movies = openGrid("Movies", in: app)
+        select(movies.cells["Test Pattern"], in: app)
+        let director = app.descendants(matching: .any)["details.fact.director"]
+        let writers = app.descendants(matching: .any)["details.fact.writers"]
+        let file = app.descendants(matching: .any)["details.file"]
+        XCTAssert(director.appears(within: 10), "Test Pattern shows no director")
+        XCTAssert(director.label.contains("Mira Okafor"), "the director should be Mira Okafor: \(director.label)")
+        XCTAssert(writers.label.contains("Jon Vale"), "the writer should be Jon Vale: \(writers.label)")
+        XCTAssert(file.exists, "no file footer")
+        settle()
+        snapshot("facts-on")
+
+        let toggles = ["settings.details.fact.director", "settings.details.file"]
+        func flip() {
+            for id in toggles {
+                select(app.buttons[id], in: app)
+            }
+        }
+        remote.press(.menu)
+        XCTAssert(waitUntil(movies.cells["Test Pattern"].hasFocus), "Menu did not return to the grid")
+        openTab("Settings", showing: app.buttons["look.customize"], in: app)
+        flip()
+        XCTAssertEqual(app.buttons["settings.details.fact.director"].value as? String, "Off")
+        settle()
+        snapshot("settings-details")
+        openGrid("Movies", in: app)
+        select(movies.cells["Test Pattern"], in: app)
+        XCTAssert(writers.appears(within: 10), "the writer should still show")
+        XCTAssertFalse(director.exists, "the director should be turned off")
+        XCTAssertFalse(file.exists, "the footer should be turned off")
+        snapshot("facts-off")
+
+        remote.press(.menu)
+        XCTAssert(waitUntil(movies.cells["Test Pattern"].hasFocus), "Menu did not return to the grid")
+        openTab("Settings", showing: app.buttons["look.customize"], in: app)
+        flip()
+        XCTAssertEqual(app.buttons["settings.details.fact.director"].value as? String, "On")
+    }
+
     private func settle() {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
     }

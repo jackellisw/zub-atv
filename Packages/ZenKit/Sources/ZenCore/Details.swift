@@ -8,9 +8,27 @@ public struct ItemDetails: Hashable, Sendable {
     /// Nil for an item with no file, such as a series with no episodes.
     public var format: MediaFormat?
     public var trailers: Trailers
+    public var facts: TitleFacts
 
-    public init(people: [Person] = [], format: MediaFormat? = nil, trailers: Trailers = .init()) {
-        self.people = people; self.format = format; self.trailers = trailers
+    public init(people: [Person] = [], format: MediaFormat? = nil, trailers: Trailers = .init(), facts: TitleFacts = .init()) {
+        self.people = people; self.format = format; self.trailers = trailers; self.facts = facts
+    }
+}
+
+/// What the server says about a title beyond its library row: who made it, where, and for a
+/// show, whether it is still running. Empty where the server's metadata says nothing.
+public struct TitleFacts: Hashable, Sendable {
+    public enum Status: String, Hashable, Sendable { case continuing, ended }
+
+    /// Studios for a movie, networks for a show.
+    public var studios: [String]
+    public var countries: [String]
+    public var status: Status?
+    /// The year a show ended.
+    public var endYear: Int?
+
+    public init(studios: [String] = [], countries: [String] = [], status: Status? = nil, endYear: Int? = nil) {
+        self.studios = studios; self.countries = countries; self.status = status; self.endYear = endYear
     }
 }
 
