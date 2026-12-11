@@ -42,11 +42,6 @@ final class HomeLookUITests: XCTestCase {
             XCTAssertFalse(stills.isEmpty, "\(name): Next Up has no cards")
             XCTAssert(stills.allSatisfy { $0.width > $0.height * 1.2 }, "\(name): Next Up should be stills, not \(stills)")
 
-            // Under the side menu the app opens with the menu focused; Right goes into the page.
-            if app.collectionViews["Sidebar"].exists {
-                remote.press(.right)
-                settle(1)
-            }
             // Home's rows are all built at once, so the row is there before focus goes near it.
             let recent = homeRow("Recently Added", in: app)
             _ = waitUntil(recent.buttons.count >= 3, timeout: 10)
