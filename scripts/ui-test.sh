@@ -219,12 +219,19 @@ def wait_for(name, why):
 
 # Each worker signs in as a zen-wN no other run holds; without .env.wN files, as zen.
 workers = sorted(glob.glob(f"{server}/.env.w*"), key=lambda p: int(p.rsplit("w", 1)[1]))
-users = [path for path in workers if lease(os.path.basename(path).removeprefix(".env."))][:len(udids)]
+# Only as many as there are simulators, so other checkouts' runs get the rest.
+users = []
+for path in workers:
+    if len(users) == len(udids):
+        break
+    if lease(os.path.basename(path).removeprefix(".env.")):
+        users.append(path)
 if workers and not users:
     print("waiting for another run to free a worker user", flush=True)
     while not users:
         time.sleep(5)
-        users = [path for path in workers if lease(os.path.basename(path).removeprefix(".env."))][:1]
+        users = [next((path for path in workers if lease(os.path.basename(path).removeprefix(".env."))), None)]
+        users = [path for path in users if path]
 if not workers:
     users = [f"{server}/.env"]
 
