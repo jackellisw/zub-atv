@@ -20,6 +20,7 @@ struct TopBarSection: View {
                 }
             }
             .buttonStyle(CompactButtonStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
             .focusSection()
         }
     }

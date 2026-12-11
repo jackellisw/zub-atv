@@ -185,11 +185,11 @@ final class NavigationUITests: XCTestCase {
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
         let pages: [(String, XCUIElement)] = [
-            ("Home", app.buttons["home.hero"]), ("Movies", app.buttons["library.Movies.all"]),
-            ("Shows", app.buttons["library.Shows.all"]), ("Search", app.descendants(matching: .any)["search.results"]),
+            ("Search", app.descendants(matching: .any)["search.results"]), ("Home", app.buttons["home.hero"]),
+            ("Movies", app.buttons["library.Movies.all"]), ("Shows", app.buttons["library.Shows.all"]),
         ]
         focus(app.tabBars.buttons["Home"], in: app)
-        for index in [1, 2, 3, 2, 1, 0, 1, 0] {
+        for index in [2, 3, 2, 1, 0, 1, 2, 1] {
             let (name, page) = pages[index]
             remote.press(app.tabBars.buttons[name].frame.midX > focused(in: app)!.frame.midX ? .right : .left)
             XCTAssert(waitUntil(self.app.tabBars.buttons[name].hasFocus, timeout: 2), "focus did not move to \(name); it is on \(focused(in: app)?.debugDescription ?? "nothing")")

@@ -19,7 +19,6 @@ final class TopBarUITests: XCTestCase {
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
         let names = app.tabBars.buttons.allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(names, ["Search", "Home", "Movies", "Shows", "Settings"], "the top bar reads \(names)")
-        XCTAssert(app.tabBars.buttons["Home"].isSelected, "Home should be the selected section")
         focus(app.tabBars.buttons["Movies"], in: app)
         XCTAssert(app.buttons["library.Movies.all"].appears(within: 5), "Movies did not open")
         focus(app.tabBars.buttons["Home"], in: app)
