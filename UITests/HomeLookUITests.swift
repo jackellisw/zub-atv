@@ -42,11 +42,6 @@ final class HomeLookUITests: XCTestCase {
             XCTAssertFalse(stills.isEmpty, "\(name): Next Up has no cards")
             XCTAssert(stills.allSatisfy { $0.width > $0.height * 1.2 }, "\(name): Next Up should be stills, not \(stills)")
 
-            // Under the side menu the app opens with the menu focused; Right goes into the page.
-            if app.collectionViews["Sidebar"].exists {
-                remote.press(.right)
-                settle(1)
-            }
             // Home's rows are all built at once, so the row is there before focus goes near it.
             let recent = homeRow("Recently Added", in: app)
             _ = waitUntil(recent.buttons.count >= 3, timeout: 10)
@@ -75,9 +70,7 @@ final class HomeLookUITests: XCTestCase {
         app.launchArguments = ["-reset", "-image-check"]
         launchSignedIn(app, to: server)
         XCTAssert(hero.appears(within: 30), "no hero banner on Home")
-        openTab("Settings", showing: app.textFields["seerr.address"], in: app)
-        select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        signInToSeerr(in: app)
         openTab("Home", showing: hero, in: app)
         // Trending titles replace the library's; their position reads "1 of 8".
         XCTAssert(waitUntil((self.hero.value as? String ?? "").hasSuffix("of 8"), timeout: 30), "no trending titles: \(hero.value ?? "")")

@@ -15,107 +15,102 @@ final class NavigationUITests: XCTestCase {
         app.launchArguments = ["-reset"]
     }
 
-    /// From each control of Settings, and from each screen Settings opens (the Look editor, the
-    /// keyboard, Seerr's password form, the region menu), Back comes back through Settings to the
-    /// tab bar or the side menu, never to the Apple TV's Home screen. Under both navigations.
+    /// From every level of Settings, Back goes up one: from a row on a category's page to the
+    /// category, from the categories to the tab bar, never to the Apple TV's Home screen. The same
+    /// from what Settings opens: the Look editor, a picker's options, the keyboard, Seerr's
+    /// password form.
     func testBackFromSettingsStaysInApp() async throws {
         _ = try await SeerrTestServer.ready()
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
 
-        for look in ["Zen", "Netflix Style"] {
-            apply(look)
-            let controls = ["look.customize", "look.preset.Compact", "seerr.address", "seerr.signIn", "addons.link"]
-            for id in controls {
-                open("Settings", showing: app.buttons["look.customize"])
-                focus(app.descendants(matching: .any)[id], in: app)
-                backToNavigation(from: "\(look): \(id)")
-            }
-
-            // The Look editor, a full-screen cover: Back closes it onto Customize.
-            open("Settings", showing: app.buttons["look.customize"])
-            select(app.buttons["look.customize"], in: app)
-            XCTAssert(app.staticTexts["look.current"].appears(within: 5), "the Look editor did not open")
-            focus(app.buttons["look.option.palette"], in: app)
-            back(expecting: app.buttons["look.customize"], from: "\(look): the Look editor")
-            backToNavigation(from: "\(look): Customize after the editor")
-
-            // The keyboard of Seerr's address field.
-            open("Settings", showing: app.buttons["look.customize"])
-            select(app.textFields["seerr.address"], in: app)
-            XCTAssert(app.keyboards.firstMatch.appears(within: 5), "no keyboard for the Seerr address")
-            // Back while the keyboard is still sliding in goes nowhere.
-            pause(1.5)
-            remote.press(.menu)
-            XCTAssert(waitUntil(!self.app.keyboards.firstMatch.exists && self.app.textFields["seerr.address"].hasFocus, timeout: 5) && inApp,
-                      "\(look): Back should close the keyboard onto the Seerr address")
-            backToNavigation(from: "\(look): the Seerr address after the keyboard")
+        let rows = [
+            ("account", "settings.signOut"), ("look", "look.customize"), ("topBar", "settings.topBar.Movies"),
+            ("themeMusic", "settings.themeMusic"), ("requests", "seerr.signIn"), ("addons", "addons.link"), ("about", "settings.version"),
+        ]
+        for (page, row) in rows {
+            openSettings("settings.page.\(page)", in: app)
+            focus(app.descendants(matching: .any)[row], in: app)
+            back(expecting: app.buttons["settings.page.\(page)"], from: row)
+            backToNavigation(from: "the categories, after \(page)")
         }
+
+        // The Look editor: Back closes it onto Customize.
+        openSettings("settings.page.look", "look.customize", in: app)
+        XCTAssert(app.staticTexts["look.current"].appears(within: 5), "the Look editor did not open")
+        focus(app.buttons["look.option.palette"], in: app)
+        back(expecting: app.buttons["look.customize"], from: "the Look editor")
+        backToNavigation(from: "Customize after the editor")
+
+        // A picker's options: Back closes them onto the picker.
+        openSettings("settings.page.look", "look.preset", in: app)
+        focus(app.buttons["look.preset.Compact"], in: app)
+        back(expecting: app.buttons["look.preset"], from: "the presets")
+        backToNavigation(from: "Preset after its options")
+
+        // The keyboard of Seerr's address field.
+        openSettings("settings.page.requests", in: app)
+        select(app.textFields["seerr.address"], in: app)
+        XCTAssert(app.keyboards.firstMatch.appears(within: 5), "no keyboard for the Seerr address")
+        // Back while the keyboard is still sliding in goes nowhere.
+        pause(1.5)
+        remote.press(.menu)
+        XCTAssert(waitUntil(!self.app.keyboards.firstMatch.exists && self.app.textFields["seerr.address"].hasFocus, timeout: 5) && inApp,
+                  "Back should close the keyboard onto the Seerr address")
+        backToNavigation(from: "the Seerr address after the keyboard")
 
         // Seerr's password form, then Quick Connect from it, which the app's own Jellyfin session approves.
-        open("Settings", showing: app.buttons["look.customize"])
-        select(app.buttons["Use Password"], in: app)
+        openSettings("settings.page.requests", "seerr.usePassword", in: app)
         XCTAssert(app.secureTextFields["seerr.password"].appears(within: 5), "no password form")
         focus(app.secureTextFields["seerr.password"], in: app)
-        backToNavigation(from: "Netflix Style: Seerr's password form")
-        open("Settings", showing: app.buttons["look.customize"])
-        select(app.buttons["Use Quick Connect"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        backToNavigation(from: "Seerr's password form")
+        openSettings("settings.page.requests", "seerr.useQuickConnect", in: app)
+        XCTAssert(app.descendants(matching: .any)["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        // Discover joins the tab bar, which draws the page again.
+        XCTAssert(app.tabBars.buttons["Discover"].appears(within: 5), "no Discover in the tab bar")
+        pause(1)
 
-        // Signed in to Seerr: Sign Out and the region menu.
-        for look in ["Netflix Style", "Zen"] {
-            apply(look)
-            open("Settings", showing: app.buttons["look.customize"])
-            focus(app.buttons["seerr.signOut"], in: app)
-            backToNavigation(from: "\(look): Sign Out of Seerr")
-
-            open("Settings", showing: app.buttons["look.customize"])
-            // The menu's button takes focus as an element of its own, so the arrows go by place.
-            let region = app.buttons["seerr.region"]
-            focus(app.buttons["seerr.signOut"], in: app)
-            remote.press(.right)
-            XCTAssert(waitUntil(self.isOn(region), timeout: 5), "Right from Sign Out should reach the region menu")
-            remote.press(.select)
-            XCTAssert(waitUntil(!self.isOn(region), timeout: 5), "the region menu did not open")
-            back(expecting: app.buttons["seerr.region"], from: "\(look): the region menu")
-            backToNavigation(from: "\(look): the region button after its menu")
-        }
+        // Signed in to Seerr: the region's options, then Sign Out.
+        select(app.buttons["seerr.region"], in: app)
+        XCTAssert(app.buttons["seerr.region.GB"].appears(within: 5), "the region's options did not open")
+        back(expecting: app.buttons["seerr.region"], from: "the region's options")
+        // The sign-in drew the pages again, so the categories come back with focus on the first.
+        focus(app.buttons["seerr.signOut"], in: app)
+        remote.press(.menu)
+        XCTAssert(waitUntil(self.app.buttons["settings.page.requests"].exists && self.inApp, timeout: 5),
+                  "Back from Sign Out of Seerr should return to the categories")
+        backToNavigation(from: "the categories, after Sign Out of Seerr")
     }
 
     /// Discover, the section Seerr adds: Back from deep in its rows, and from a title page it
-    /// opens, comes back to the tab bar or the side menu.
+    /// opens, comes back to the tab bar.
     func testBackFromDiscoverStaysInApp() async throws {
         _ = try await SeerrTestServer.ready()
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
-        open("Settings", showing: app.buttons["look.customize"])
-        select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        signInToSeerr(in: app)
 
-        for look in ["Zen", "Netflix Style"] {
-            apply(look)
-            let trending = app.otherElements["discover.Trending"]
-            open("Discover", showing: trending)
-            backToNavigation(from: "\(look): Discover's first row")
+        let trending = app.otherElements["discover.Trending"]
+        open("Discover", showing: trending)
+        backToNavigation(from: "Discover's first row")
 
-            open("Discover", showing: trending)
-            XCTAssert(app.otherElements["discover.Popular Movies"].appears(within: 20), "Popular Movies never loaded")
-            for _ in 0..<4 { remote.press(.down) }
-            pause(1)
-            backToNavigation(from: "\(look): deep in Discover")
+        open("Discover", showing: trending)
+        XCTAssert(app.otherElements["discover.Popular Movies"].appears(within: 20), "Popular Movies never loaded")
+        for _ in 0..<4 { remote.press(.down) }
+        pause(1)
+        backToNavigation(from: "deep in Discover")
 
-            open("Discover", showing: trending)
-            remote.press(.down)
-            pause(1)
-            let card = focused(in: app)
-            remote.press(.select)
-            XCTAssert(app.staticTexts["title.name"].appears(within: 15), "\(look): the title page did not open")
-            pause(2)
-            remote.press(.menu)
-            XCTAssert(waitUntil(!self.app.staticTexts["title.name"].exists || !self.inApp, timeout: 5) && inApp,
-                      "\(look): Back from a title page should return to Discover; focus is on \(card?.debugDescription ?? "?")")
-            backToNavigation(from: "\(look): Discover after a title page")
-        }
+        open("Discover", showing: trending)
+        remote.press(.down)
+        pause(1)
+        let card = focused(in: app)
+        remote.press(.select)
+        XCTAssert(app.staticTexts["title.name"].appears(within: 15), "the title page did not open")
+        pause(2)
+        remote.press(.menu)
+        XCTAssert(waitUntil(!self.app.staticTexts["title.name"].exists || !self.inApp, timeout: 5) && inApp,
+                  "Back from a title page should return to Discover; focus is on \(card?.debugDescription ?? "?")")
+        backToNavigation(from: "Discover after a title page")
     }
 
     /// Holding Down from the top of Home runs through every row to the last, and holding Up
@@ -141,9 +136,7 @@ final class NavigationUITests: XCTestCase {
         _ = try await SeerrTestServer.ready()
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
-        openTab("Settings", showing: app.buttons["look.customize"], in: app)
-        select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        signInToSeerr(in: app)
         focus(app.tabBars.buttons["Movies"], in: app)
         XCTAssert(app.otherElements["library.Movies.Trending"].appears(within: 20), "Trending never loaded")
         pause(2)
@@ -212,11 +205,11 @@ final class NavigationUITests: XCTestCase {
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
         let pages: [(String, XCUIElement)] = [
-            ("Home", app.buttons["home.hero"]), ("Movies", app.buttons["library.Movies.all"]),
-            ("Shows", app.buttons["library.Shows.all"]), ("Search", app.descendants(matching: .any)["search.results"]),
+            ("Search", app.descendants(matching: .any)["search.results"]), ("Home", app.buttons["home.hero"]),
+            ("Movies", app.buttons["library.Movies.all"]), ("Shows", app.buttons["library.Shows.all"]),
         ]
         focus(app.tabBars.buttons["Home"], in: app)
-        for index in [1, 2, 3, 2, 1, 0, 1, 0] {
+        for index in [2, 3, 2, 1, 0, 1, 2, 1] {
             let (name, page) = pages[index]
             remote.press(app.tabBars.buttons[name].frame.midX > focused(in: app)!.frame.midX ? .right : .left)
             XCTAssert(waitUntil(self.app.tabBars.buttons[name].hasFocus, timeout: 2), "focus did not move to \(name); it is on \(focused(in: app)?.debugDescription ?? "nothing")")
@@ -254,16 +247,9 @@ final class NavigationUITests: XCTestCase {
                   "\(what) should reach \(row.identifier); focus is on \(focused(in: app)?.debugDescription ?? "nothing")", file: file, line: line)
     }
 
-    private var sidebar: XCUIElement { app.collectionViews["Sidebar"] }
-
-    private var menuHasFocus: Bool {
-        sidebar.exists && sidebar.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
-    }
-
-    /// The tab bar or the side menu has focus.
+    /// The tab bar has focus.
     private var navigationHasFocus: Bool {
-        if sidebar.exists { return menuHasFocus }
-        return app.tabBars.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
+        app.tabBars.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
     }
 
     /// Focus is on `element`, or on the element a menu's button puts in its place.
@@ -284,21 +270,21 @@ final class NavigationUITests: XCTestCase {
                   file: file, line: line)
     }
 
-    /// Back at most twice (a scrolled page goes to its top first) reaches the tab bar or the side
-    /// menu, with the app still on screen.
+    /// Back at most twice (a scrolled page goes to its top first) reaches the tab bar, with the
+    /// app still on screen.
     private func backToNavigation(from place: String, file: StaticString = #filePath, line: UInt = #line) {
         for _ in 0..<2 where !navigationHasFocus && inApp {
             remote.press(.menu)
             _ = waitUntil(self.navigationHasFocus || !self.inApp, timeout: 3)
         }
         XCTAssert(inApp, "\(place): Back left the app", file: file, line: line)
-        XCTAssert(navigationHasFocus, "\(place): Back did not reach the \(sidebar.exists ? "side menu" : "tab bar"); focus is on \(focused(in: app)?.debugDescription ?? "nothing")", file: file, line: line)
+        XCTAssert(navigationHasFocus, "\(place): Back did not reach the tab bar; focus is on \(focused(in: app)?.debugDescription ?? "nothing")", file: file, line: line)
         if !inApp { app.activate() }
         XCTAssertFalse(app.buttons["home.hero"].exists, "\(place): Back from a page should stop at the navigation before opening Home", file: file, line: line)
-        // Back on another section's tab or menu item opens Home; only Back there leaves the app.
+        // Back on another section's tab opens Home; only Back there leaves the app.
         remote.press(.menu)
         XCTAssert(waitUntil(self.app.buttons["home.hero"].exists || !self.inApp, timeout: 5) && inApp,
-                  "\(place): Back from the \(sidebar.exists ? "side menu" : "tab bar") should open Home, but \(inApp ? "Home did not open" : "it left the app")",
+                  "\(place): Back from the tab bar should open Home, but \(inApp ? "Home did not open" : "it left the app")",
                   file: file, line: line)
         if !inApp {
             app.activate()
@@ -306,26 +292,9 @@ final class NavigationUITests: XCTestCase {
         }
     }
 
-    /// Opens a section through whichever navigation the look has and waits for `content`.
+    /// Opens a section from the tab bar and waits for `content`.
     private func open(_ section: String, showing content: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        guard sidebar.exists else { return openTab(section, showing: content, in: app, file: file, line: line) }
-        for _ in 0..<4 where !menuHasFocus {
-            remote.press(.menu)
-            _ = waitUntil(self.menuHasFocus || !self.inApp, timeout: 2)
-        }
-        XCTAssert(menuHasFocus && inApp, "Back did not open the side menu", file: file, line: line)
-        focus(sidebar.cells.containing(NSPredicate(format: "label == %@", section)).firstMatch, in: app, file: file, line: line)
-        remote.press(.select)
-        XCTAssert(content.appears(within: 10), "\(section) did not open from the side menu", file: file, line: line)
-        if menuHasFocus { remote.press(.right) }
-        XCTAssert(waitUntil(!self.menuHasFocus, timeout: 5), "focus did not move into \(section)", file: file, line: line)
-    }
-
-    /// Settings → Look: the preset's chip. A change of navigation draws the sections again.
-    private func apply(_ preset: String, file: StaticString = #filePath, line: UInt = #line) {
-        open("Settings", showing: app.buttons["look.customize"], file: file, line: line)
-        select(app.buttons["look.preset.\(preset)"], in: app, file: file, line: line)
-        pause(2)
+        openTab(section, showing: content, in: app, file: file, line: line)
     }
 
     private func pause(_ seconds: TimeInterval) {

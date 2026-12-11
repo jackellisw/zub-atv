@@ -24,9 +24,7 @@ final class DetailsActionsUITests: XCTestCase {
         homeRow("Recently Added", in: app)
 
         for preset in ["Zen", "Cinema", "Compact", "Netflix Style", "Apple TV Style", "Max Style", "Paramount+ Style"] {
-            go(to: "Settings", showing: app.buttons["look.customize"])
-            select(app.buttons["look.preset.\(preset)"], in: app)
-            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            applyPreset(preset, in: app)
             openLongSaga()
             XCTAssert(waitUntil(self.app.buttons["details.play"].hasFocus), "\(preset): the page did not open on Play")
 
@@ -157,25 +155,9 @@ final class DetailsActionsUITests: XCTestCase {
 
     /// Opens a section through the tab bar, or through the side menu the Netflix and Max looks use.
     private func go(to section: String, until shown: () -> Bool) {
-        let sidebar = app.collectionViews["Sidebar"]
-        guard sidebar.exists else {
-            focus(app.tabBars.buttons[section], in: app)
-            XCTAssert(waitUntil(shown(), timeout: 5), "tab \(section) did not open")
-            remote.press(.down)
-            return
-        }
-        let menuFocused = { sidebar.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists }
-        for _ in 0..<6 where !menuFocused() {
-            remote.press(.menu)
-            _ = waitUntil(menuFocused(), timeout: 2)
-        }
-        select(sidebar.cells.containing(NSPredicate(format: "label == %@", section)).firstMatch, in: app)
-        XCTAssert(waitUntil(shown(), timeout: 10), "\(section) did not open from the side menu")
-        if menuFocused() { remote.press(.right) }
-    }
-
-    private func go(to section: String, showing content: XCUIElement) {
-        go(to: section) { content.exists }
+        focus(app.tabBars.buttons[section], in: app)
+        XCTAssert(waitUntil(shown(), timeout: 5), "tab \(section) did not open")
+        remote.press(.down)
     }
 
     /// Picks `action` in the dialog a whole-show change asks first; tvOS focuses its first action.

@@ -3,8 +3,8 @@ import ZenCore
 
 public struct PresetID: StringID { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 
-/// A named look: every built-in customisation option in one value, from how the app is
-/// navigated down to the colour of a progress bar. Saved presets decode leniently, so data
+/// A named look: every built-in customisation option in one value, from Home's banner down
+/// to the colour of a progress bar. Saved presets decode leniently, so data
 /// written by an older or newer version still opens: a missing or unrecognised field takes
 /// its default, and every default is how the app looked before that option existed.
 public struct Preset: Identifiable, Hashable, Sendable {
@@ -21,7 +21,6 @@ public struct Preset: Identifiable, Hashable, Sendable {
     public var name: String
 
     // Layout
-    public var navigation = Navigation.tabBar
     public var hero = HeroStyle.banner
     public var home = HomeLayout()
     public var grids = GridStyles()
@@ -71,11 +70,10 @@ extension Preset {
     // Every built-in keeps the standard spacing, so cards sit the same distance apart whichever
     // look is on.
 
-    /// Black, red, a side menu, a billboard with Play, small posters named inside the artwork,
+    /// Black, red, a billboard with Play, small posters named inside the artwork,
     /// Top 10 numbers on ranked rows, and a border that grows round the focused card.
     public static let netflixStyle: Preset = {
         var preset = Preset(id: "netflix-style", name: "Netflix Style")
-        preset.navigation = .sideMenu
         preset.hero = .billboard
         preset.grids = GridStyles(movies: .landscape, shows: .landscape)
         preset.cards = CardStyles(numbersRanked: true)
@@ -89,7 +87,7 @@ extension Preset {
         return preset
     }()
 
-    /// The tvOS TV app: top tabs, a full-bleed banner, white focus, the system lift, round
+    /// The tvOS TV app: a full-bleed banner, white focus, the system lift, round
     /// corners and large row titles.
     public static let appleTVStyle: Preset = {
         var preset = Preset(id: "appletv-style", name: "Apple TV Style")
@@ -100,10 +98,9 @@ extension Preset {
         return preset
     }()
 
-    /// A navy-to-purple wash, a side menu, the banner, an outline on focus and a deep blue accent.
+    /// A navy-to-purple wash, the banner, an outline on focus and a deep blue accent.
     public static let maxStyle: Preset = {
         var preset = Preset(id: "max-style", name: "Max Style")
-        preset.navigation = .sideMenu
         preset.grids = GridStyles(movies: .landscape, shows: .landscape)
         preset.focus = .outline
         preset.palette = .midnight
@@ -112,7 +109,7 @@ extension Preset {
         return preset
     }()
 
-    /// Dark blue with a bright blue accent, top tabs, a billboard, small posters and square corners.
+    /// Dark blue with a bright blue accent, a billboard, small posters and square corners.
     public static let paramountStyle: Preset = {
         var preset = Preset(id: "paramount-style", name: "Paramount+ Style")
         preset.hero = .billboard
@@ -132,14 +129,6 @@ extension Preset {
 }
 
 // MARK: Layout
-
-/// How the app's sections (Home, Discover, each library, Search, Settings) are reached.
-public enum Navigation: String, Codable, Sendable, CaseIterable {
-    /// tvOS's tab bar across the top.
-    case tabBar
-    /// A menu down the left edge. Back from a page opens it; moving right into the page closes it.
-    case sideMenu
-}
 
 /// How Home's banner of trending titles presents them.
 public enum HeroStyle: String, Codable, Sendable, CaseIterable {
@@ -374,7 +363,7 @@ public enum Spacing: String, Codable, Sendable, CaseIterable {
 
 extension Preset: Codable {
     private enum CodingKeys: String, CodingKey {
-        case version = "v", id, name, navigation, hero, home, grids, details
+        case version = "v", id, name, hero, home, grids, details
         case cards, posterSize, captions, focus, corners, palette, accent, background, rowTitles, spacing
         /// Version 2 and earlier: true for `captions` under, false for hidden.
         case showsTitles
@@ -384,7 +373,6 @@ extension Preset: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(PresetID.self, forKey: .id)
         name = c.lenient(.name) ?? "Untitled"
-        navigation = c.lenient(.navigation) ?? .tabBar
         hero = c.lenient(.hero) ?? .banner
         home = c.lenient(.home) ?? HomeLayout()
         // Rows a preset has not placed follow the placed ones, which would put the banner last.
@@ -411,7 +399,6 @@ extension Preset: Codable {
         try c.encode(Self.version, forKey: .version)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
-        try c.encode(navigation, forKey: .navigation)
         try c.encode(hero, forKey: .hero)
         try c.encode(home, forKey: .home)
         try c.encode(grids, forKey: .grids)

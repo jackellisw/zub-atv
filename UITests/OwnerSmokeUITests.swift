@@ -15,11 +15,10 @@ final class OwnerSmokeUITests: XCTestCase {
         let signedIn = Date()
         XCTAssert(app.tabBars.buttons["Home"].waitForExistence(timeout: 30), "sign-in never finished")
 
-        // The first full sync: Settings reads "Synced …" once every library has synced.
-        let settings = app.tabBars.buttons["Settings"]
-        focus(settings, in: app)
-        let synced = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Synced'")).firstMatch
-        XCTAssert(synced.waitForExistence(timeout: 180), "the first sync did not finish in 3 minutes")
+        // The first full sync: Settings → Account reads "Synced …" once every library has synced.
+        openSettings("settings.page.account", in: app)
+        let sync = app.buttons["settings.sync"]
+        XCTAssert(waitUntil((sync.value as? String ?? "").hasPrefix("Synced"), timeout: 180), "the first sync did not finish in 3 minutes")
         print("owner-smoke: sign-in to sync finished \(String(format: "%.1f", Date().timeIntervalSince(signedIn))) s")
         // No screenshot here: Settings shows the server's address.
 

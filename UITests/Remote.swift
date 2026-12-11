@@ -56,6 +56,65 @@ extension XCTestCase {
         remote.press(.down)
     }
 
+    /// Menu until focus is back on `tab` in the tab bar.
+    func backToTabBar(_ tab: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.tabBars.buttons[tab]
+        for _ in 0..<4 where !button.hasFocus {
+            remote.press(.menu)
+            _ = waitUntil(button.hasFocus, timeout: 2)
+        }
+        XCTAssert(button.hasFocus, "Menu did not return to \(tab) in the tab bar", file: file, line: line)
+    }
+
+    /// Opens Settings at its categories, then selects each of `rows` in turn: the page a row opens,
+    /// then a row on that page. Settings may still show a page from the last visit; Back closes it.
+    func openSettings(_ rows: String..., in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let categories = app.buttons["settings.page.look"]
+        let tabBarHasFocus = { app.tabBars.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists }
+        focus(app.tabBars.buttons["Settings"], in: app, file: file, line: line)
+        XCTAssert(waitUntil(app.staticTexts["settings.title"].exists || app.staticTexts["look.current"].exists, timeout: 5),
+                  "Settings did not open", file: file, line: line)
+        // Back with focus still on the tab bar would open Home, so only once it is in the page. A
+        // press while the bar is still sliding in goes nowhere.
+        for _ in 0..<3 where tabBarHasFocus() {
+            remote.press(.down)
+            _ = waitUntil(!tabBarHasFocus(), timeout: 1.5)
+        }
+        XCTAssertFalse(tabBarHasFocus(), "focus did not move down into Settings", file: file, line: line)
+        _ = waitUntil(categories.exists, timeout: 1)
+        for _ in 0..<4 where !categories.exists && !tabBarHasFocus() {
+            remote.press(.menu)
+            _ = waitUntil(categories.exists, timeout: 2)
+        }
+        XCTAssert(categories.exists, "Back did not return Settings to its categories", file: file, line: line)
+        for row in rows {
+            select(app.buttons[row], in: app, file: file, line: line)
+        }
+    }
+
+    /// Settings → Look → Preset: applies the preset `name`.
+    func applyPreset(_ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings("settings.page.look", "look.preset", in: app, file: file, line: line)
+        select(app.buttons["look.preset.\(name)"], in: app, file: file, line: line)
+        let preset = app.buttons["look.preset"]
+        XCTAssert(waitUntil((preset.value as? String) == name, timeout: 5),
+                  "choosing \(name) did not apply it; Preset reads \(preset.exists ? preset.value ?? "nothing" : "nothing")", file: file, line: line)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+    }
+
+    /// Settings → Requests: signs in to Seerr with Quick Connect, which the app's own Jellyfin
+    /// session approves, and leaves focus in Settings.
+    func signInToSeerr(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings("settings.page.requests", in: app, file: file, line: line)
+        select(app.buttons["seerr.signIn"], in: app, file: file, line: line)
+        let error = app.staticTexts["seerr.error"]
+        XCTAssert(app.descendants(matching: .any)["seerr.status"].appears(within: 30),
+                  "Seerr Quick Connect never signed in\(error.exists ? ": \(error.label)" : "")", file: file, line: line)
+        // Discover joins the tab bar, which draws Settings' page again.
+        XCTAssert(app.tabBars.buttons["Discover"].appears(within: 5), "no Discover in the tab bar", file: file, line: line)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+    }
+
     /// Opens library `name`'s tab and, unless the tab already shows it, its full grid through the
     /// page's All button. Returns the grid.
     @discardableResult

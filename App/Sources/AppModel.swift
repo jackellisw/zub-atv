@@ -18,6 +18,8 @@ final class AppModel {
     private(set) var phase: Phase = .launching
     /// Presets belong to the Apple TV, not the account, so they outlive sign-out.
     let presets = PresetStore(defaults: .standard)
+    /// Which libraries the top bar shows, by library id, kept beside the presets.
+    let topBar = TopBarLibraries(defaults: .standard)
     private let accounts = AccountStore()
 
     /// Opens the stored account without touching the network, or shows setup.
@@ -28,6 +30,7 @@ final class AppModel {
         if arguments.contains("-reset") {
             accounts.clear()
             presets.reset()
+            topBar.reset()
             Keychain.deleteAll()
             for key in [Session.addonProgressKey, SeerrAccount.addressKey] { UserDefaults.standard.removeObject(forKey: key) }
         }

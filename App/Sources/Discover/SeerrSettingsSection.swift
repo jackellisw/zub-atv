@@ -1,137 +1,74 @@
 import SwiftUI
 
-/// Settings → Requests (Seerr): the address, sign-in through the Jellyfin account, status, sign out.
-struct SeerrSettingsSection: View {
-    @Environment(Session.self) private var session
-    @Environment(\.theme) private var theme
+/// Settings → Requests (Seerr): the address, sign-in through the Jellyfin account, status,
+/// the streaming region, sign out.
+@MainActor
+enum SeerrSettings {
+    static let regions = ["GB", "IE", "US", "CA", "AU", "NZ", "DE", "FR", "ES", "IT", "NL", "SE", "NO", "DK"]
 
-    var body: some View {
-        @Bindable var seerr = session.seerr
-        VStack(alignment: .leading, spacing: 24) {
-            SettingsHeading("Requests (Seerr)", detail: "Discover, requests, and search beyond your library.")
-            switch seerr.state {
-            case .signedIn(let client, let name):
-                Text("Signed in as \(name ?? session.account.userName)  ·  \(client.session.baseURL.absoluteString)")
-                    .font(.system(size: 29))
-                    .accessibilityIdentifier("seerr.status")
-                HStack(spacing: 24) {
-                    Button("Sign Out of Seerr") { seerr.signOut() }
-                        .accessibilityIdentifier("seerr.signOut")
-                    RegionMenu()
-                }
-                .buttonStyle(CompactButtonStyle())
-            case .signedOut(let step):
-                signedOut(step, seerr: seerr)
-            }
-            if let failure = seerr.failure {
-                Text(failure)
-                    .foregroundStyle(theme.warning)
-                    .accessibilityIdentifier("seerr.error")
-            }
+    static func sections(_ seerr: SeerrAccount, discover: DiscoverModel, userName: String) -> [SettingsSection] {
+        let failure = seerr.failure.map { SettingsSection.Footer(text: $0, id: "seerr.error") }
+        switch seerr.state {
+        case .signedIn(let client, let name):
+            let region = SettingsRow.Picker(
+                value: regionName(discover.region),
+                options: regions.map { .init(id: "seerr.region.\($0)", title: regionName($0), isSelected: $0 == discover.region) },
+                choose: { id in discover.region = String(id.dropFirst("seerr.region.".count)) }
+            )
+            return [
+                SettingsSection(title: "Seerr", rows: [
+                    .info("seerr.status", "Signed In As", name ?? userName, detail: client.session.baseURL.absoluteString),
+                    SettingsRow(id: "seerr.region", title: "Streaming Region",
+                                detail: "The country whose streaming catalogues the library pages' \"Popular on…\" rows read.", kind: .picker(region)),
+                ], footer: failure),
+                SettingsSection(rows: [
+                    .action("seerr.signOut", "Sign Out of Seerr", role: .destructive) { seerr.signOut() },
+                ]),
+            ]
+        case .signedOut(let step):
+            return [SettingsSection(title: "Seerr", rows: signedOut(step, seerr: seerr), footer: failure)]
         }
     }
 
-    @ViewBuilder
-    private func signedOut(_ step: SeerrAccount.Step, seerr: SeerrAccount) -> some View {
-        @Bindable var seerr = seerr
+    private static func signedOut(_ step: SeerrAccount.Step, seerr: SeerrAccount) -> [SettingsRow] {
+        let address = SettingsRow(
+            id: "seerr.address", title: "Address", detail: "Seerr's address and port, like 192.168.1.20:5055.",
+            kind: .text(.init(text: Binding { seerr.address } set: { seerr.address = $0 }, prompt: "192.168.1.20:5055",
+                              contentType: .URL, keyboard: .URL))
+        )
+        let quickConnect = SettingsRow.action(
+            "seerr.signIn", "Sign In with Quick Connect", detail: "Signs in with your Jellyfin account; this Apple TV approves it."
+        ) { seerr.signInWithQuickConnect() }
+        let usePassword = SettingsRow.action("seerr.usePassword", "Use Password", detail: "Sign in with your Jellyfin username and password.") {
+            seerr.usePassword()
+        }
         switch step {
         case .idle:
-            HStack(spacing: 24) {
-                addressField(seerr)
-                Button("Sign In") { seerr.signInWithQuickConnect() }
-                    .accessibilityIdentifier("seerr.signIn")
-                Button("Use Password") { seerr.usePassword() }
-            }
-            .buttonStyle(CompactButtonStyle())
+            return [address, quickConnect, usePassword]
         case .quickConnect(let code):
-            HStack(spacing: 16) {
-                ProgressView()
-                Text("Signing in with your Jellyfin account\(code.map { " (code \($0))" } ?? "")…")
-                    .foregroundStyle(theme.secondaryText)
-                Button("Cancel") { seerr.cancel() }
-                Button("Use Password") { seerr.usePassword() }
-            }
-            .buttonStyle(CompactButtonStyle())
-            .accessibilityIdentifier("seerr.connecting")
+            return [
+                .info("seerr.connecting", "Signing In…", code.map { "Code \($0)" } ?? "", detail: "Signing in with your Jellyfin account."),
+                .action("seerr.cancel", "Cancel") { seerr.cancel() },
+                usePassword,
+            ]
         case .password, .working:
-            VStack(alignment: .leading, spacing: 20) {
-                addressField(seerr)
-                TextField("Jellyfin username", text: $seerr.username)
-                    .textContentType(.username)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .frame(width: 760)
-                SecureField("Jellyfin password", text: $seerr.password)
-                    .textContentType(.password)
-                    .onSubmit { seerr.signInWithPassword() }
-                    .frame(width: 760)
-                    .accessibilityIdentifier("seerr.password")
-                HStack(spacing: 24) {
-                    Button("Sign In") { seerr.signInWithPassword() }
-                        .disabled(step == .working || seerr.username.isEmpty)
-                        .accessibilityIdentifier("seerr.signInPassword")
-                    Button("Use Quick Connect") { seerr.signInWithQuickConnect() }
-                    if step == .working { ProgressView() }
-                }
-                .buttonStyle(CompactButtonStyle())
-            }
+            return [
+                address,
+                SettingsRow(id: "seerr.username", title: "Username", kind: .text(.init(
+                    text: Binding { seerr.username } set: { seerr.username = $0 }, prompt: "Jellyfin username", contentType: .username
+                ))),
+                SettingsRow(id: "seerr.password", title: "Password", kind: .text(.init(
+                    text: Binding { seerr.password } set: { seerr.password = $0 }, prompt: "Jellyfin password", isSecure: true,
+                    contentType: .password, submit: { seerr.signInWithPassword() }
+                ))),
+                .action("seerr.signInPassword", step == .working ? "Signing In…" : "Sign In",
+                        isEnabled: step != .working && !seerr.username.isEmpty) { seerr.signInWithPassword() },
+                .action("seerr.useQuickConnect", "Use Quick Connect") { seerr.signInWithQuickConnect() },
+            ]
         }
     }
 
-    private func addressField(_ seerr: SeerrAccount) -> some View {
-        @Bindable var seerr = seerr
-        return TextField("Seerr address, like 192.168.1.20:5055", text: $seerr.address)
-            .keyboardType(.URL)
-            .textContentType(.URL)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .frame(width: 760)
-            .accessibilityIdentifier("seerr.address")
-    }
-}
-
-/// The country whose streaming catalogues the library pages' "Popular on …" rows read.
-private struct RegionMenu: View {
-    static let regions = ["GB", "IE", "US", "CA", "AU", "NZ", "DE", "FR", "ES", "IT", "NL", "SE", "NO", "DK"]
-    @Environment(Session.self) private var session
-
-    var body: some View {
-        let discover = session.discover
-        Menu {
-            ForEach(Self.regions, id: \.self) { code in
-                Button(Self.name(code)) { discover.region = code }
-            }
-        } label: {
-            Text(label)
-        }
-        .accessibilityLabel(label)
-        .accessibilityIdentifier("seerr.region")
-    }
-
-    private var label: String {
-        "Streaming in \(Self.name(session.discover.region))"
-    }
-
-    private static func name(_ code: String) -> String {
+    private static func regionName(_ code: String) -> String {
         Locale.current.localizedString(forRegionCode: code) ?? code
-    }
-}
-
-/// A Settings section title with one line under it, labelled like the Look section.
-struct SettingsHeading: View {
-    let title: String
-    let detail: String
-    @Environment(\.theme) private var theme
-
-    init(_ title: String, detail: String) {
-        self.title = title
-        self.detail = detail
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 29)).foregroundStyle(theme.secondaryText)
-            Text(detail).font(.system(size: 22)).foregroundStyle(theme.secondaryText.opacity(0.8))
-        }
     }
 }

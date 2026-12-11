@@ -2,38 +2,6 @@ import SwiftUI
 import ZenCore
 import ZenLook
 
-/// Settings' Look section: apply a preset in one press, or open the editor.
-struct LookSection: View {
-    @Environment(PresetStore.self) private var presets
-    @Environment(Session.self) private var session
-    @Environment(\.theme) private var theme
-    @State private var editing = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Look")
-                .font(.system(size: 29))
-                .foregroundStyle(theme.secondaryText)
-            // Customize leads, so it stays at the left edge however many presets follow, with
-            // the sections below it a press away.
-            HStack(spacing: 18) {
-                Button { editing = true } label: {
-                    Label("Customize", systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(CompactButtonStyle())
-                .accessibilityIdentifier("look.customize")
-                PresetChips()
-            }
-            .focusSection()
-        }
-        .fullScreenCover(isPresented: $editing) {
-            LookEditor()
-                .environment(presets)
-                .environment(session)
-        }
-    }
-}
-
 /// Every preset as a chip; pressing one applies it.
 private struct PresetChips: View {
     @Environment(PresetStore.self) private var presets
@@ -213,9 +181,6 @@ struct LookEditor: View {
 
     private func layoutSection(_ look: Preset) -> some View {
         section("Layout") {
-            OptionRow(title: "Navigation", value: look.navigation.title, id: "look.option.navigation") {
-                presets.edit { $0.navigation = $0.navigation.next }
-            }
             OptionRow(title: "Home Banner", value: look.hero.title, id: "look.option.hero") {
                 presets.edit { $0.hero = $0.hero.next }
             }
@@ -531,15 +496,6 @@ extension DetailsStyle {
 
 extension Palette {
     var title: String { rawValue.capitalized }
-}
-
-extension Navigation {
-    var title: String {
-        switch self {
-        case .tabBar: "Top Tabs"
-        case .sideMenu: "Side Menu"
-        }
-    }
 }
 
 extension HeroStyle {

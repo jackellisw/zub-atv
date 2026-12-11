@@ -22,8 +22,7 @@ final class ImageQualityUITests: XCTestCase {
 
         for preset in ["Zen", "Cinema", "Compact", "Paramount+ Style"] {
             let name = "image-\(preset.lowercased().prefix { $0.isLetter })"
-            openTab("Settings", showing: app.buttons["look.customize"], in: app)
-            select(app.buttons["look.preset.\(preset)"], in: app)
+            applyPreset(preset, in: app)
 
             // Home: a focused card on Next Up (stills) and on Recently Added (posters).
             focus(app.tabBars.buttons["Home"], in: app)

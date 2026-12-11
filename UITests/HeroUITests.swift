@@ -43,7 +43,8 @@ final class HeroUITests: XCTestCase {
         settle()
         snapshot("hero-library")
 
-        signInToSeerr(seerr)
+        signInToSeerr(in: app)
+        backToTabBar("Settings", in: app)
         showHome()
         XCTAssert(waitUntil(titles.contains(self.hero.label) && self.position?.index == 1, timeout: 30),
                   "the banner should lead with a trending title, shows \(hero.label) (\(hero.value ?? ""))")
@@ -113,10 +114,9 @@ final class HeroUITests: XCTestCase {
         XCTAssert(waitUntil(abs(self.hero.frame.minY - top) < 2, timeout: 3), "Home should scroll back to the top, banner at \(hero.frame.minY) not \(top)")
 
         // Signing out of Seerr brings the library's titles back.
-        openTab("Settings", showing: app.buttons["seerr.signOut"], in: app)
-        select(app.buttons["seerr.signOut"], in: app)
+        openSettings("settings.page.requests", "seerr.signOut", in: app)
         XCTAssert(app.buttons["seerr.signIn"].appears(within: 10), "Seerr did not sign out")
-        backToTabBar("Settings")
+        backToTabBar("Settings", in: app)
         showHome()
         XCTAssert(waitUntil(Self.library.contains(self.hero.label), timeout: 30), "signed out of Seerr, the banner shows \(hero.label)")
     }
@@ -126,8 +126,7 @@ final class HeroUITests: XCTestCase {
         launchSignedIn(app, to: server)
         XCTAssert(hero.appears(within: 30), "no hero banner on Home")
 
-        openTab("Settings", showing: app.buttons["look.customize"], in: app)
-        select(app.buttons["look.customize"], in: app)
+        openSettings("settings.page.look", "look.customize", in: app)
         let row = app.buttons["look.row.Featured"]
         XCTAssert(row.appears(within: 5), "Look lists no Featured row")
         XCTAssertLessThan(row.frame.minY, app.buttons["look.row.Continue Watching"].frame.minY, "Featured should lead the rows")
@@ -166,24 +165,6 @@ final class HeroUITests: XCTestCase {
         let words = (hero.value as? String ?? "").split(separator: " ")
         guard words.count >= 3, let index = Int(words[words.count - 3]), let count = Int(words[words.count - 1]) else { return nil }
         return (index, count)
-    }
-
-    /// Seerr through Quick Connect, approved by the app's own Jellyfin session.
-    private func signInToSeerr(_ seerr: SeerrTestServer) {
-        openTab("Settings", showing: app.textFields["seerr.address"], in: app)
-        select(app.buttons["seerr.signIn"], in: app)
-        XCTAssert(app.staticTexts["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
-        backToTabBar("Settings")
-    }
-
-    /// Menu takes focus from a tab's content back up to the tab bar.
-    private func backToTabBar(_ tab: String) {
-        let button = app.tabBars.buttons[tab]
-        for _ in 0..<3 where !button.hasFocus {
-            remote.press(.menu)
-            _ = waitUntil(button.hasFocus, timeout: 2)
-        }
-        XCTAssert(button.hasFocus, "Menu did not return to the tab bar")
     }
 
     private func settle() {
