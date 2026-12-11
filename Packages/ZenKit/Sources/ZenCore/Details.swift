@@ -96,6 +96,16 @@ public struct MediaFormat: Hashable, Codable, Sendable {
         return badges
     }
 
+    /// The badges worth a place beside a title, at most two: 4K, a high dynamic range, then
+    /// immersive audio. HD, SD, channel layouts and versions are left to the file's footer.
+    public var highlights: [String] {
+        let immersive: String? = switch audio?.codec {
+        case .trueHD(atmos: true), .eac3(atmos: true), .dtsX: audio?.badge
+        default: nil
+        }
+        return Array([resolution == .uhd ? resolution.badge : nil, range.badge, immersive].compactMap { $0 }.prefix(2))
+    }
+
     /// The footer's line, as Infuse writes it: "2.7 GB  H.264  (1080p)  E-AC3 2.0  8.7 Mbps  23.976 fps".
     /// What the server did not say is left out.
     public var fileFacts: [String] {

@@ -36,6 +36,15 @@ import ZenCore
     #expect(format.badges == ["SD"])
 }
 
+@Test func highlightsKeepTwoStandoutFormats() {
+    let atmos = AudioFormat(codec: .trueHD(atmos: true), channels: 8)
+    let surround = AudioFormat(codec: .eac3(atmos: false), channels: 6)
+    #expect(MediaFormat(resolution: .uhd, range: .hdr10, videoCodec: "hevc", audio: surround).highlights == ["4K", "HDR10"])
+    #expect(MediaFormat(resolution: .uhd, range: .dolbyVision(profile: 8, compatibleWith: .hdr10), videoCodec: "hevc", audio: atmos).highlights == ["4K", "Dolby Vision"])
+    #expect(MediaFormat(resolution: .hd, range: .sdr, videoCodec: "h264", audio: atmos).highlights == ["Dolby Atmos"])
+    #expect(MediaFormat(resolution: .hd, range: .sdr, videoCodec: "h264", audio: surround, versions: 2).highlights.isEmpty)
+}
+
 @Test func fileFactsReadAsInfuseWritesThem() {
     let file = MediaFile(
         name: "1000-lb Sisters - S09E01.mkv", size: 2_700_000_000, bitrate: 8_700_000, width: 1920, height: 1080,
