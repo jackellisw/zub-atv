@@ -3,10 +3,9 @@ import SwiftUI
 import ZenCore
 import ZenLook
 
-/// The signed-in app under one top bar in every look, laid out like Netflix's: the signed-in
-/// user's mark on the left; in the centre Search, Home, Discover (once Seerr is signed in), the
-/// libraries the person shows there, and Settings, the selected one in a soft pill; the app's
-/// mark on the right. Anime libraries start out of the bar (`TopBarLibraries`).
+/// The signed-in app under one top bar in every look, laid out like Netflix's: Search, Home,
+/// Discover (once Seerr is signed in), the libraries the person shows there, and Settings, the
+/// selected one in a soft pill. Anime libraries start out of the bar (`TopBarLibraries`).
 struct MainView: View {
     let session: Session
 
@@ -134,7 +133,7 @@ private extension View {
     /// A section's page: says when focus is in it, quickens the cross-fade between sections, and
     /// puts the marks at either end of the tab bar.
     func section() -> some View {
-        focusedValue(\.inSection, true).background(QuickTabFade()).background(TopBarMarks())
+        focusedValue(\.inSection, true).background(QuickTabFade())
     }
 }
 
