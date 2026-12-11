@@ -29,8 +29,8 @@ struct DetailsView: View {
     @State private var scrolledDown = false
     /// Asking before a whole show is marked watched or unwatched.
     @State private var confirmingShow = false
-    /// The show's TVDB id, which its theme song is keyed by.
-    @State private var themeID: String?
+    /// Where the page's theme song is looked for.
+    @State private var themeSources: [ThemeSource] = []
 
     init(item: MediaItem, store: LibraryStore) {
         _item = State(initialValue: item)
@@ -105,8 +105,8 @@ struct DetailsView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { ArtworkClock.shared?.detailsAppeared() }
-        .themeSong(themeID)
-        .task(id: item.id) { themeID = await session.themeID(for: item) }
+        .themeSong(themeSources)
+        .task(id: item.id) { themeSources = await session.themeSources(for: item) }
         .task(id: item.id) {
             let id = item.id
             if item.kind == .series {

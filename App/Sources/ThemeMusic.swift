@@ -2,10 +2,11 @@ import AVFoundation
 import os
 import SwiftUI
 import ZenCache
+import ZenCore
 
-/// A TV show's theme song while a page for that show is on screen, the way Plex plays one.
-/// Pages `want` a show's TVDB id as they appear and `release` it as they go; the song plays
-/// once, faded in, while at least one page wants it. A short grace before it stops means going
+/// A show's or movie's theme song while a page for it is on screen, the way Plex plays one.
+/// Pages `want` the title's theme sources as they appear and `release` them as they go; the song
+/// plays once, faded in, while at least one page wants it. A short grace before it stops means going
 /// from a show to its episode or season and back never restarts or cuts it. Another show's page
 /// fades it out and its own theme in. Playback and leaving the app fade it out for good: it does
 /// not start again until every page for that show has gone.
@@ -21,10 +22,10 @@ final class ThemeMusic {
     private static let log = Logger(subsystem: "io.github.jackellisw.zenmedia", category: "theme")
 
     private let cache: ThemeSongCache
-    /// How many pages on screen want each show's theme.
-    private var wants: [String: Int] = [:]
-    /// The show whose theme has the stage: loading, playing, finished or silenced.
-    private var current: String?
+    /// How many pages on screen want each title's theme.
+    private var wants: [[ThemeSource]: Int] = [:]
+    /// The title whose theme has the stage: loading, playing, finished or silenced.
+    private var current: [ThemeSource]?
     private var player: AVAudioPlayer?
     private var loading: Task<Void, Never>?
 
@@ -38,18 +39,18 @@ final class ThemeMusic {
         (UserDefaults.standard.string(forKey: volumeKey).flatMap(ThemeVolume.init) ?? .medium).gain
     }
 
-    func want(_ id: String) {
+    func want(_ id: [ThemeSource]) {
         wants[id, default: 0] += 1
         guard current != id, Self.isEnabled else { return }
         fadeOut()
         current = id
         loading = Task { [cache] in
-            guard let file = await cache.file(tvdbID: id), !Task.isCancelled, current == id else { return }
-            start(file, id)
+            guard let file = await cache.file(for: id), !Task.isCancelled, current == id else { return }
+            start(file)
         }
     }
 
-    func release(_ id: String) {
+    func release(_ id: [ThemeSource]) {
         guard let count = wants[id] else { return }
         wants[id] = count > 1 ? count - 1 : nil
         guard count == 1 else { return }
@@ -69,16 +70,16 @@ final class ThemeMusic {
     /// The volume setting changed: the playing song fades to the new level.
     func volumeChanged() {
         player?.setVolume(Self.volume, fadeDuration: Self.fade)
-        Self.log.notice("theme \(self.current ?? "?", privacy: .public) volume \(Self.volume, format: .fixed(precision: 2)): isPlaying \(self.player?.isPlaying ?? false)")
+        Self.log.notice("theme volume \(Self.volume, format: .fixed(precision: 2)): isPlaying \(self.player?.isPlaying ?? false)")
     }
 
-    private func start(_ file: URL, _ id: String) {
+    private func start(_ file: URL) {
         guard let player = try? AVAudioPlayer(contentsOf: file) else { return }
         player.volume = 0
         player.play()
         player.setVolume(Self.volume, fadeDuration: Self.fade)
         self.player = player
-        Self.log.notice("theme \(id, privacy: .public) started: volume \(Self.volume, format: .fixed(precision: 2)), isPlaying \(player.isPlaying), duration \(player.duration, format: .fixed(precision: 1)) s")
+        Self.log.notice("theme \(file.lastPathComponent, privacy: .public) started: volume \(Self.volume, format: .fixed(precision: 2)), isPlaying \(player.isPlaying), duration \(player.duration, format: .fixed(precision: 1)) s")
     }
 
     private func fadeOut() {
@@ -86,7 +87,7 @@ final class ThemeMusic {
         loading = nil
         guard let player else { return }
         self.player = nil
-        Self.log.notice("theme \(self.current ?? "?", privacy: .public) fading out: isPlaying \(player.isPlaying), currentTime \(player.currentTime, format: .fixed(precision: 1)) s")
+        Self.log.notice("theme \(player.url?.lastPathComponent ?? "?", privacy: .public) fading out: isPlaying \(player.isPlaying), currentTime \(player.currentTime, format: .fixed(precision: 1)) s")
         player.setVolume(0, fadeDuration: Self.fade)
         Task {
             try? await Task.sleep(for: .seconds(Self.fade))
@@ -127,18 +128,19 @@ enum ThemeVolume: String {
 }
 
 extension View {
-    /// Plays the show's theme, by its TVDB id, while this page is on screen. Nil plays nothing.
-    func themeSong(_ tvdbID: String?) -> some View {
-        modifier(ThemeSongModifier(id: tvdbID))
+    /// Plays the title's theme, from the first of `sources` that has one, while this page is on
+    /// screen. No sources play nothing.
+    func themeSong(_ sources: [ThemeSource]) -> some View {
+        modifier(ThemeSongModifier(id: sources.isEmpty ? nil : sources))
     }
 }
 
 private struct ThemeSongModifier: ViewModifier {
-    let id: String?
+    let id: [ThemeSource]?
     @Environment(Session.self) private var session
     @State private var visible = false
-    /// The id this page holds a want on.
-    @State private var held: String?
+    /// The sources this page holds a want on.
+    @State private var held: [ThemeSource]?
 
     func body(content: Content) -> some View {
         content
@@ -147,7 +149,7 @@ private struct ThemeSongModifier: ViewModifier {
             .onChange(of: id) { hold(visible ? id : nil) }
     }
 
-    private func hold(_ id: String?) {
+    private func hold(_ id: [ThemeSource]?) {
         guard id != held else { return }
         if let held { session.themes.release(held) }
         held = id

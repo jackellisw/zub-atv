@@ -23,6 +23,9 @@ final class FakeServer: MediaServer {
         var fetched: [ItemID] = []
         /// The JPEG quality image URLs ask for.
         var imageQuality = 90
+        /// Theme songs kept with items, and how often they were looked up.
+        var themes: [ItemID: URL] = [:]
+        var themeLookups = 0
     }
 
     let state = Mutex(State())
@@ -106,6 +109,12 @@ final class FakeServer: MediaServer {
     func similar(to item: ItemID) async throws -> [MediaItem] { throw FakeError() }
     func titles(featuring person: ItemID) async throws -> [MediaItem] { throw FakeError() }
     func localTrailers(of item: ItemID) async throws -> [ItemID] { throw FakeError() }
+    func themeSong(of item: ItemID) async throws -> URL? {
+        state.withLock { s in
+            s.themeLookups += 1
+            return s.themes[item]
+        }
+    }
     func playbackSource(for item: ItemID) async throws -> PlaybackSource { throw FakeError() }
     func report(_ event: PlaybackEvent, for origin: PlaybackOrigin) async throws { throw FakeError() }
     func setPlayed(_ played: Bool, item: ItemID) async throws { throw FakeError() }
