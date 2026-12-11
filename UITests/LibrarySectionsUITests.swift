@@ -131,8 +131,9 @@ final class LibrarySectionsUITests: XCTestCase {
     /// Settings → Requests, Quick Connect approved by the app's own Jellyfin session.
     private func signInToSeerr() {
         signInToSeerr(in: app)
-        XCTAssert(app.buttons["seerr.region"].appears(within: 5), "no streaming region in Settings → Requests")
-        XCTAssert(app.buttons["seerr.region"].label.contains("United Kingdom"), "the region should start as the UK, reads \(app.buttons["seerr.region"].label)")
+        let region = app.buttons["seerr.region"]
+        XCTAssert(region.appears(within: 5), "no streaming region in Settings → Requests")
+        XCTAssertEqual(region.value as? String, "United Kingdom", "the region should start as the UK")
         backToTabBar("Settings", in: app)
     }
 

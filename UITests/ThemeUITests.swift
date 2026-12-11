@@ -88,7 +88,7 @@ final class ThemeUITests: XCTestCase {
             ("Discover", app.otherElements["discover.Trending"]),
             ("Movies", app.buttons["library.Movies.all"]),
             ("Shows", app.buttons["library.Shows.all"]),
-            ("Settings", app.buttons["look.customize"]),
+            ("Settings", app.buttons["settings.page.look"]),
         ]
         for (section, content) in sections {
             focus(app.tabBars.buttons[section], in: app)

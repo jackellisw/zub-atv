@@ -22,8 +22,7 @@ final class DetailsUITests: XCTestCase {
 
         for preset in ["Zen", "Cinema", "Compact"] {
             let name = preset.lowercased()
-            openTab("Settings", showing: app.buttons["look.customize"], in: app)
-            select(app.buttons["look.preset.\(preset)"], in: app)
+            applyPreset(preset, in: app)
 
             let movies = app.collectionViews["grid.Movies"]
             openGrid("Movies", in: app)

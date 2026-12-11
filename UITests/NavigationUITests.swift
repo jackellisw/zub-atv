@@ -15,31 +15,41 @@ final class NavigationUITests: XCTestCase {
         app.launchArguments = ["-reset"]
     }
 
-    /// From each control of Settings, and from each screen Settings opens (the Look editor, the
-    /// keyboard, Seerr's password form, the region menu), Back comes back through Settings to the
-    /// tab bar, never to the Apple TV's Home screen.
+    /// From every level of Settings, Back goes up one: from a row on a category's page to the
+    /// category, from the categories to the tab bar, never to the Apple TV's Home screen. The same
+    /// from what Settings opens: the Look editor, a picker's options, the keyboard, Seerr's
+    /// password form.
     func testBackFromSettingsStaysInApp() async throws {
         _ = try await SeerrTestServer.ready()
         launchSignedIn(app, to: server)
         XCTAssert(app.buttons["home.hero"].appears(within: 30), "no hero banner on Home")
 
-        let controls = ["look.customize", "look.preset.Compact", "seerr.address", "seerr.signIn", "addons.link"]
-        for id in controls {
-            open("Settings", showing: app.buttons["look.customize"])
-            focus(app.descendants(matching: .any)[id], in: app)
-            backToNavigation(from: id)
+        let rows = [
+            ("account", "settings.signOut"), ("look", "look.customize"), ("topBar", "settings.topBar.Movies"),
+            ("themeMusic", "settings.themeMusic"), ("requests", "seerr.signIn"), ("addons", "addons.link"), ("about", "settings.version"),
+        ]
+        for (page, row) in rows {
+            openSettings("settings.page.\(page)", in: app)
+            focus(app.descendants(matching: .any)[row], in: app)
+            back(expecting: app.buttons["settings.page.\(page)"], from: row)
+            backToNavigation(from: "the categories, after \(page)")
         }
 
-        // The Look editor, a full-screen cover: Back closes it onto Customize.
-        open("Settings", showing: app.buttons["look.customize"])
-        select(app.buttons["look.customize"], in: app)
+        // The Look editor: Back closes it onto Customize.
+        openSettings("settings.page.look", "look.customize", in: app)
         XCTAssert(app.staticTexts["look.current"].appears(within: 5), "the Look editor did not open")
         focus(app.buttons["look.option.palette"], in: app)
         back(expecting: app.buttons["look.customize"], from: "the Look editor")
         backToNavigation(from: "Customize after the editor")
 
+        // A picker's options: Back closes them onto the picker.
+        openSettings("settings.page.look", "look.preset", in: app)
+        focus(app.buttons["look.preset.Compact"], in: app)
+        back(expecting: app.buttons["look.preset"], from: "the presets")
+        backToNavigation(from: "Preset after its options")
+
         // The keyboard of Seerr's address field.
-        open("Settings", showing: app.buttons["look.customize"])
+        openSettings("settings.page.requests", in: app)
         select(app.textFields["seerr.address"], in: app)
         XCTAssert(app.keyboards.firstMatch.appears(within: 5), "no keyboard for the Seerr address")
         // Back while the keyboard is still sliding in goes nowhere.
@@ -50,30 +60,26 @@ final class NavigationUITests: XCTestCase {
         backToNavigation(from: "the Seerr address after the keyboard")
 
         // Seerr's password form, then Quick Connect from it, which the app's own Jellyfin session approves.
-        open("Settings", showing: app.buttons["look.customize"])
-        select(app.buttons["Use Password"], in: app)
+        openSettings("settings.page.requests", "seerr.usePassword", in: app)
         XCTAssert(app.secureTextFields["seerr.password"].appears(within: 5), "no password form")
         focus(app.secureTextFields["seerr.password"], in: app)
         backToNavigation(from: "Seerr's password form")
-        open("Settings", showing: app.buttons["look.customize"])
-        select(app.buttons["Use Quick Connect"], in: app)
+        openSettings("settings.page.requests", "seerr.useQuickConnect", in: app)
         XCTAssert(app.descendants(matching: .any)["seerr.status"].appears(within: 30), "Seerr Quick Connect never signed in")
+        // Discover joins the tab bar, which draws the page again.
+        XCTAssert(app.tabBars.buttons["Discover"].appears(within: 5), "no Discover in the tab bar")
+        pause(1)
 
-        // Signed in to Seerr: Sign Out and the region menu.
-        open("Settings", showing: app.buttons["look.customize"])
+        // Signed in to Seerr: the region's options, then Sign Out.
+        select(app.buttons["seerr.region"], in: app)
+        XCTAssert(app.buttons["seerr.region.GB"].appears(within: 5), "the region's options did not open")
+        back(expecting: app.buttons["seerr.region"], from: "the region's options")
+        // The sign-in drew the pages again, so the categories come back with focus on the first.
         focus(app.buttons["seerr.signOut"], in: app)
-        backToNavigation(from: "Sign Out of Seerr")
-
-        open("Settings", showing: app.buttons["look.customize"])
-        // The menu's button takes focus as an element of its own, so the arrows go by place.
-        let region = app.buttons["seerr.region"]
-        focus(app.buttons["seerr.signOut"], in: app)
-        remote.press(.right)
-        XCTAssert(waitUntil(self.isOn(region), timeout: 5), "Right from Sign Out should reach the region menu")
-        remote.press(.select)
-        XCTAssert(waitUntil(!self.isOn(region), timeout: 5), "the region menu did not open")
-        back(expecting: app.buttons["seerr.region"], from: "the region menu")
-        backToNavigation(from: "the region button after its menu")
+        remote.press(.menu)
+        XCTAssert(waitUntil(self.app.buttons["settings.page.requests"].exists && self.inApp, timeout: 5),
+                  "Back from Sign Out of Seerr should return to the categories")
+        backToNavigation(from: "the categories, after Sign Out of Seerr")
     }
 
     /// Discover, the section Seerr adds: Back from deep in its rows, and from a title page it
