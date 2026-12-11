@@ -6,7 +6,7 @@ import ZenLook
 /// A movie, show or episode, laid out like the Apple TV app: title, one line
 /// of facts, overview and a row of compact buttons, over the look's details
 /// variant (full-bleed backdrop, poster beside a blurred backdrop, or plain).
-/// A show adds its seasons and episodes below. More Like This and Cast & Crew come last,
+/// A show adds its seasons and episodes below, and opens at one of its episodes (`DetailsRoute`). More Like This and Cast & Crew come last,
 /// fetched as the page opens and kept for the session (`DetailsExtras`); the file's
 /// format badges join the facts line once they arrive.
 struct DetailsView: View {
@@ -15,6 +15,8 @@ struct DetailsView: View {
     @Environment(\.look) private var look
     @Environment(\.displayScale) private var scale
     @State private var item: MediaItem
+    /// The show's episode the page is on; nil for a movie, or for a show's next episode.
+    @State private var selected: ItemID?
     @State private var seasons: [MediaItem]
     @State private var episodes: [MediaItem]
     @State private var failure: String?
@@ -30,7 +32,10 @@ struct DetailsView: View {
     @State private var themeID: String?
 
     init(item: MediaItem, store: LibraryStore) {
+        let route = DetailsRoute(opening: item, store: store)
+        let item = route.title
         _item = State(initialValue: item)
+        _selected = State(initialValue: route.episode)
         // Read before the first frame, so focus lands on Play rather than on
         // whichever button existed before the episodes loaded.
         let isSeries = item.kind == .series
@@ -38,9 +43,10 @@ struct DetailsView: View {
         _episodes = State(initialValue: isSeries ? (try? store.fetch(.episodes(ofSeries: item.id))) ?? [] : [])
     }
 
-    /// What Play starts: the item itself, or a show's next episode.
+    /// What Play starts: the item itself, or a show's selected episode, else its next one.
     private var target: MediaItem? {
-        item.kind == .series ? episodes.nextToPlay : item
+        guard item.kind == .series else { return item }
+        return episodes.first { $0.id == selected } ?? episodes.nextToPlay
     }
 
     /// Format badges describe the file Play starts: a show's next episode, else its first.
@@ -58,7 +64,7 @@ struct DetailsView: View {
                         item.kind == .series ? height * 0.88 : height
                     }
                 if !seasons.isEmpty {
-                    SeasonsSection(seasons: seasons, episodes: episodes, initial: target?.episode?.seasonID) { season in
+                    SeasonsSection(seasons: seasons, episodes: episodes, selected: target?.id) { season in
                         setPlayed(!season.userData.played, season)
                     }
                 }
@@ -348,41 +354,74 @@ struct DetailsView: View {
     }
 }
 
-/// Season tabs over that season's episodes. Moving focus onto a tab switches season; a long
-/// press on a tab marks the whole season watched or unwatched.
+/// What a details page opens on: a movie or show, and for a show the episode it is on. An
+/// episode opens as its show at that episode, so the viewer can move to another episode or
+/// season from there; one whose show is not in the library opens on its own.
+struct DetailsRoute {
+    var title: MediaItem
+    var episode: ItemID?
+
+    init(opening item: MediaItem, store: LibraryStore) {
+        if let series = item.episode?.seriesID, let show = try? store.fetch(.item(series)) {
+            title = show
+            episode = item.id
+        } else {
+            title = item
+        }
+    }
+}
+
+/// Season tabs over that season's episodes, opening at the selected episode's season with that
+/// episode in view and marked. Focus coming into the episodes lands on it. Moving focus onto a
+/// tab switches season; a long press on a tab marks the whole season watched or unwatched.
 private struct SeasonsSection: View {
     let seasons: [MediaItem]
     let episodes: [MediaItem]
+    /// The episode the page is on.
+    let selected: ItemID?
     let togglePlayed: (MediaItem) -> Void
-    @State private var selected: ItemID?
+    @State private var season: ItemID?
+    @FocusState private var focused: ItemID?
     @Environment(\.theme) private var theme
 
-    init(seasons: [MediaItem], episodes: [MediaItem], initial: ItemID?, togglePlayed: @escaping (MediaItem) -> Void) {
+    init(seasons: [MediaItem], episodes: [MediaItem], selected: ItemID?, togglePlayed: @escaping (MediaItem) -> Void) {
         self.seasons = seasons
         self.episodes = episodes
+        self.selected = selected
         self.togglePlayed = togglePlayed
-        _selected = State(initialValue: initial ?? seasons.first?.id)
+        let initial = episodes.first { $0.id == selected }?.episode?.seasonID
+        _season = State(initialValue: initial ?? seasons.first?.id)
     }
 
     var body: some View {
+        let shown = episodes.filter { $0.episode?.seasonID == season }
         VStack(alignment: .leading, spacing: 12) {
-            SeasonTabs(seasons: seasons.map { ($0.id, $0.name) }, selected: $selected) { id in
+            SeasonTabs(seasons: seasons.map { ($0.id, $0.name) }, selected: $season) { id in
                 if let season = seasons.first(where: { $0.id == id }) {
                     Button(season.userData.played ? "Mark Season Unwatched" : "Mark Season Watched") { togglePlayed(season) }
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("details.seasons")
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: theme.cardSpacing) {
-                    ForEach(episodes.filter { $0.episode?.seasonID == selected }) { episode in
-                        EpisodeCard(episode: episode)
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: theme.cardSpacing) {
+                        ForEach(shown) { episode in
+                            EpisodeCard(episode: episode, isSelected: episode.id == selected)
+                                .focused($focused, equals: episode.id)
+                                .id(episode.id)
+                        }
                     }
+                    .padding(.vertical, 28)
                 }
-                .padding(.vertical, 28)
+                .scrollClipDisabled()
+                .onAppear { if let selected { scroller.scrollTo(selected, anchor: .leading) } }
             }
-            .scrollClipDisabled()
             .focusSection()
+            // As with the season tabs, focus enters on the nearest card, then moves on to the selected one.
+            .onChange(of: focused) { old, new in
+                if old == nil, new != nil, let selected, shown.contains(where: { $0.id == selected }) { focused = selected }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("details.episodes")
