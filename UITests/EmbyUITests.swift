@@ -56,10 +56,7 @@ final class EmbyUITests: XCTestCase {
         let ours = try await appSessions().max { ($0["LastActivityDate"] as? String ?? "") < ($1["LastActivityDate"] as? String ?? "") }
         let deviceID = try XCTUnwrap(ours?["DeviceId"] as? String, "Emby lists no session for the app")
 
-        openTab("Settings", showing: app.buttons["settings.signOut"], in: app)
-        // Down from the tab bar lands on Customize, at the far right; up from there leaves the page.
-        focus(app.buttons["look.preset.Zen"], in: app)
-        select(app.buttons["settings.signOut"], in: app)
+        openSettings("settings.page.account", "settings.signOut", in: app)
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Sign Out' AND identifier != 'settings.signOut'")).firstMatch
         XCTAssert(confirm.appears(within: 5), "no sign-out confirmation")
         settle()

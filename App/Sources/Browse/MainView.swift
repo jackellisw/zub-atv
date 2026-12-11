@@ -3,10 +3,10 @@ import SwiftUI
 import ZenCore
 import ZenLook
 
-/// The signed-in app: Home, Discover (once Seerr is signed in), one section per library,
-/// Search, and Settings, reached through the look's navigation. A top tab bar, or tvOS's side
-/// menu: Back from a page opens it, Select on a section opens that section, Right goes back
-/// into the page and closes it.
+/// The signed-in app under one top bar in every look, laid out like Netflix's: the signed-in
+/// user's mark on the left; in the centre Search, Home, Discover (once Seerr is signed in), the
+/// libraries the person shows there, and Settings, the selected one in a soft pill; the app's
+/// mark on the right. Anime libraries start out of the bar (`TopBarLibraries`).
 struct MainView: View {
     let session: Session
 
@@ -19,79 +19,74 @@ struct MainView: View {
     }
 
     @State private var section = Section.home
+    /// The Settings pages open, kept like every other section's stack.
+    @State private var settingsPath: [SettingsRoute] = []
     /// Focus is inside a section's page rather than on the navigation.
     @FocusedValue(\.inSection) private var inSection
-    @Environment(\.look) private var look
+    @Environment(TopBarLibraries.self) private var topBar
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var playback = session.playback
-        // tvOS cannot move a tab view's tabs between the bar and the side menu, so a change of
-        // navigation draws a new tab view. Each section reopens at its root; the one shown stays.
-        Group {
-            switch look.navigation {
-            case .tabBar: sections(menu: false)
-            case .sideMenu: sections(menu: true).tabViewStyle(.sidebarAdaptable)
+        sections
+            .environment(session)
+            .background(BackOpensHome(action: section == .home || inSection == true ? nil : { section = .home }))
+            .onChange(of: session.seerr.client == nil) { _, signedOut in
+                // The Seerr sign-in ended while Discover was open.
+                if signedOut, section == .discover { section = .home }
             }
-        }
-        .environment(session)
-        .background(BackOpensHome(action: section == .home || inSection == true ? nil : { section = .home }))
-        .onChange(of: session.seerr.client == nil) { _, signedOut in
-            // The Seerr sign-in ended while Discover was open.
-            if signedOut, section == .discover { section = .home }
-        }
-        .onChange(of: session.seerr.client?.session) {
-            // Signed in or out of Seerr: trending titles, or the library's newest.
-            Task { await session.hero.refresh(from: session.seerr, region: session.discover.region) }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            // A trailer opening YouTube, say, or the Home button.
-            if phase != .active { session.themes.silence() }
-        }
-        .fullScreenCover(item: $playback.request) { request in
-            PlaybackView(request: request, coordinator: session.playback)
-        }
+            .onChange(of: session.seerr.client?.session) {
+                // Signed in or out of Seerr: trending titles, or the library's newest.
+                Task { await session.hero.refresh(from: session.seerr, region: session.discover.region) }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // A trailer opening YouTube, say, or the Home button.
+                if phase != .active { session.themes.silence() }
+            }
+            .fullScreenCover(item: $playback.request) { request in
+                PlaybackView(request: request, coordinator: session.playback)
+            }
     }
 
-    /// The tabs. In the side menu each has an icon beside its name; the tab bar shows names alone.
-    private func sections(menu: Bool) -> some View {
+    /// The tabs: Search and Settings as icons at either end, the sections between them by name.
+    private var sections: some View {
         TabView(selection: $section) {
+            Tab(value: Section.search) {
+                BrowseStack { SearchView(session: session) }
+            } label: {
+                Label("Search", systemImage: "magnifyingglass").labelStyle(.iconOnly)
+            }
             Tab(value: Section.home) {
                 BrowseStack { HomeView() }
             } label: {
-                SectionLabel(title: "Home", symbol: "house", menu: menu)
+                Text("Home")
             }
             if session.seerr.client != nil {
                 Tab(value: Section.discover) {
                     BrowseStack { DiscoverView() }
                 } label: {
-                    SectionLabel(title: "Discover", symbol: "sparkles", menu: menu)
+                    Text("Discover")
                 }
             }
-            ForEach(session.libraries) { library in
+            ForEach(session.libraries.filter(topBar.isShown)) { library in
                 Tab(value: Section.library(library.id)) {
                     BrowseStack { LibraryView(library: library) }
                 } label: {
-                    SectionLabel(title: library.name, symbol: library.kind == .movies ? "film" : "tv", menu: menu)
+                    Text(library.name)
                 }
             }
-            Tab(value: Section.search) {
-                BrowseStack { SearchView(session: session) }
-            } label: {
-                SectionLabel(title: "Search", symbol: "magnifyingglass", menu: menu)
-            }
             Tab(value: Section.settings) {
-                SettingsView().section()
+                SettingsView(path: $settingsPath).section()
             } label: {
-                SectionLabel(title: "Settings", symbol: "gearshape", menu: menu)
+                Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly)
             }
         }
     }
 }
 
-/// Back on the tab bar or the side menu of any section but Home opens Home, so only Back on
-/// Home's leaves the app. tvOS hands Back on its navigation to the system, which goes to the
-/// Apple TV's Home screen, so Back from a page went page, navigation, out of the app.
+/// Back on the tab bar of any section but Home opens Home, so only Back on Home's leaves the app.
+/// tvOS hands Back on the tab bar to the system, which goes to the Apple TV's Home screen, so
+/// Back from a page went page, tab bar, out of the app.
 private struct BackOpensHome: UIViewRepresentable {
     let action: (() -> Void)?
 
@@ -122,12 +117,11 @@ private struct BackOpensHome: UIViewRepresentable {
         }
 
         /// Only Back with nothing presented and focus on the tab bar (the tab controller's own
-        /// view) or the side menu (drawn by the root controller), outside every section.
+        /// view), outside every section.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
             guard action != nil, let window, let root = window.rootViewController, root.presentedViewController == nil,
                   let focused = UIFocusSystem.focusSystem(for: window)?.focusedItem as? UIView else { return false }
-            let owner = focused.owningController
-            return owner is UITabBarController || owner === root
+            return focused.owningController is UITabBarController
         }
     }
 }
@@ -137,9 +131,10 @@ extension FocusedValues {
 }
 
 private extension View {
-    /// A section's page: says when focus is in it, and quickens the cross-fade between sections.
+    /// A section's page: says when focus is in it, quickens the cross-fade between sections, and
+    /// puts the marks at either end of the tab bar.
     func section() -> some View {
-        focusedValue(\.inSection, true).background(QuickTabFade())
+        focusedValue(\.inSection, true).background(QuickTabFade()).background(TopBarMarks())
     }
 }
 
@@ -218,19 +213,6 @@ private extension UIView {
     }
 }
 
-private struct SectionLabel: View {
-    let title: String
-    let symbol: String
-    let menu: Bool
-
-    var body: some View {
-        if menu {
-            Label(title, systemImage: symbol)
-        } else {
-            Text(title)
-        }
-    }
-}
 
 /// A tab's navigation: a library pushes its full grid, items their details page, TMDB titles
 /// their title page, people the titles they are in.
@@ -258,8 +240,8 @@ private struct BrowseStack<Root: View>: View {
         .section()
     }
 
-    /// Each page gets the action itself: under the side menu, tvOS gives pushed pages the
-    /// tab's environment rather than this stack's, so an action set on the stack never reaches them.
+    /// Each page gets the action itself, so it reaches pages pushed onto the stack whatever
+    /// environment tvOS gives them.
     private func page(_ content: some View) -> some View {
         content.environment(\.showDetails, ShowDetailsAction { [$path] value in $path.wrappedValue.append(value) })
     }

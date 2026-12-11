@@ -40,7 +40,6 @@ private let savedByVersion2 = """
     expected.background = .accentGradient
     #expect(preset == expected)
     // Every option version 3 added takes the value that draws the app as version 2 did.
-    #expect(preset.navigation == .tabBar)
     #expect(preset.hero == .banner)
     #expect(preset.cards == CardStyles())
     #expect(preset.focus == .lift)
@@ -74,7 +73,6 @@ private let savedByVersion2 = """
     #expect(preset.grids.libraries == ["lib1": .list])
     #expect(preset.home.order == [.library("lib1"), .nextUp])
     #expect(preset.home.hidden == [.nextUp])
-    #expect(preset.navigation == .tabBar)
     #expect(preset.hero == .billboard)
     #expect(preset.palette == .graphite)
     #expect(preset.focus == .lift)
@@ -115,7 +113,6 @@ private let savedByVersion2 = """
     preset.accent = .amber
     preset.home = HomeLayout(order: [.library("lib1"), .continueWatching], hidden: [.nextUp])
     preset.grids.libraries["lib9"] = .landscape
-    preset.navigation = .sideMenu
     preset.hero = .billboard
     preset.cards = CardStyles(numbersRanked: true)
     preset.captions = .inside
@@ -171,7 +168,6 @@ private let savedByVersion2 = """
 @Test func netflixStyle() {
     let look = Preset.netflixStyle
     #expect(look.name == "Netflix Style")
-    #expect(look.navigation == .sideMenu)
     #expect(look.hero == .billboard)
     #expect(look.cards == CardStyles(numbersRanked: true))
     #expect(look.posterSize == .small)
@@ -189,7 +185,6 @@ private let savedByVersion2 = """
 @Test func appleTVStyle() {
     let look = Preset.appleTVStyle
     #expect(look.name == "Apple TV Style")
-    #expect(look.navigation == .tabBar)
     #expect(look.hero == .banner)
     #expect(look.cards == CardStyles())
     #expect(look.posterSize == .medium)
@@ -205,7 +200,6 @@ private let savedByVersion2 = """
 @Test func maxStyle() {
     let look = Preset.maxStyle
     #expect(look.name == "Max Style")
-    #expect(look.navigation == .sideMenu)
     #expect(look.hero == .banner)
     #expect(look.cards == CardStyles())
     #expect(look.captions == .under)
@@ -220,7 +214,6 @@ private let savedByVersion2 = """
 @Test func paramountStyle() {
     let look = Preset.paramountStyle
     #expect(look.name == "Paramount+ Style")
-    #expect(look.navigation == .tabBar)
     #expect(look.hero == .billboard)
     #expect(look.cards == CardStyles())
     #expect(look.posterSize == .small)
@@ -326,4 +319,11 @@ private let standard: [HomeRowID] = HomeRowID.fixed + [.library("movies"), .libr
     for row in standard { #expect(HomeRowID(rawValue: row.rawValue) == row) }
     #expect(HomeRowID(rawValue: "library:") == nil)
     #expect(HomeRowID(rawValue: "discover") == nil)
+}
+
+@Test func aPresetSavedWithASideMenuOpensWithTheTopBar() throws {
+    let preset = try decode(#"{"v": 4, "id": "p1", "name": "Mine", "navigation": "sideMenu", "palette": "black"}"#)
+    #expect(preset.palette == .black)
+    let json = String(decoding: try JSONEncoder().encode(preset), as: UTF8.self)
+    #expect(!json.contains("navigation"), "written back without it: \(json)")
 }
