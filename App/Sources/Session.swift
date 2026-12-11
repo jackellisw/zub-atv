@@ -119,16 +119,16 @@ final class Session {
         refresh()
     }
 
-    /// Where a page's theme song is looked for: the show's, for the show, a season or an episode.
-    /// Movies have none.
+    /// Where a page's theme song is looked for: the movie's, or the show's for the show, a season
+    /// or an episode. Plex's library holds no movies, so a movie has only the server's song.
     func themeSources(for item: MediaItem) async -> [ThemeSource] {
-        let show: MediaItem? = switch item.placement {
-        case .standalone: item.kind == .series ? item : nil
+        let title: MediaItem? = switch item.placement {
+        case .standalone: item
         case .season(let series, _): try? store.fetch(.item(series))
         case .episode(let episode): try? store.fetch(.item(episode.seriesID))
         }
-        guard let show else { return [] }
-        return ThemeSource.lookup(title: show.id, tvdbID: await tvdbID(of: show))
+        guard let title else { return [] }
+        return ThemeSource.lookup(title: title.id, tvdbID: title.kind == .series ? await tvdbID(of: title) : nil)
     }
 
     /// A show with only a TMDB id asks Seerr for its TVDB id, when signed in.
