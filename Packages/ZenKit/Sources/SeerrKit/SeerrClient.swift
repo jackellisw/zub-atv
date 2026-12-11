@@ -61,10 +61,10 @@ public struct SeerrClient: Sendable {
         switch mediaType {
         case .movie:
             let result: RatingsDTO = try await connection.get("/movie/\(tmdbID)/ratingscombined")
-            return TitleRatings(critics: result.rt?.criticsScore, audience: result.rt?.audienceScore, imdb: result.imdb?.criticsScore)
+            return result.ratings
         case .tv:
             let result: RatingsDTO.RottenTomatoes = try await connection.get("/tv/\(tmdbID)/ratings")
-            return TitleRatings(critics: result.criticsScore, audience: result.audienceScore)
+            return result.ratings
         }
     }
 

@@ -19,9 +19,9 @@ struct TitleRoute: View {
     }
 }
 
-/// A title the server does not have, laid out like the details page: backdrop, title, year,
-/// overview, then Play (when an addon has a stream), Sources and Request. A show adds a
-/// season and episode picker for addon playback.
+/// A title the server does not have, laid out like the details page: backdrop, title, facts,
+/// scores, overview, then Play (when an addon has a stream), Sources and Request. A show adds a
+/// season and episode picker for addon playback. Cast & Crew and TMDB's facts come last.
 struct TitleView: View {
     @State private var model: TitleModel
     @FocusState private var focus: Control?
@@ -44,6 +44,15 @@ struct TitleView: View {
                     }
                 if model.isShow, !model.seasons.isEmpty {
                     EpisodePicker(model: model)
+                }
+                if let details = model.details {
+                    if !details.credits.isEmpty {
+                        CardRow(title: "Cast & Crew", id: "title.cast") {
+                            ForEach(details.credits) { CreditCard(credit: $0) }
+                        }
+                        .focusSection()
+                    }
+                    TitleAbout(details: details)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,6 +89,7 @@ struct TitleView: View {
                 .frame(maxWidth: 1300, alignment: .leading)
                 .accessibilityIdentifier("title.name")
             facts
+            TitleScores(ratings: model.ratings, tmdb: model.details?.summary.rating ?? model.title.rating)
             if !model.title.overview.isEmpty {
                 Text(model.title.overview)
                     .font(.system(size: 27))
@@ -93,16 +103,33 @@ struct TitleView: View {
         .padding(.bottom, 20)
     }
 
+    /// "2008  ·  [15]  ·  1 h 39 min  ·  Animation, Comedy": year, certificate, length, genres,
+    /// and a show's seasons, as far as they are known.
     private var facts: some View {
+        let details = model.details
         var parts: [String] = []
         if let year = model.title.year { parts.append(String(year)) }
-        parts.append(model.isShow ? "TV Show" : "Movie")
-        if model.isShow, !model.seasons.isEmpty {
-            parts.append(model.seasons.count == 1 ? "1 season" : "\(model.seasons.count) seasons")
+        let certificate = details?.certificate(in: [session.discover.region, "GB", "US"])
+        var after: [String] = []
+        if let runtime = details?.runtime, runtime > 0 {
+            after.append(Format.runtime(TimeInterval(runtime * 60)) + (model.isShow ? " episodes" : ""))
         }
-        return Text(parts.joined(separator: "  ·  "))
-            .font(.system(size: 26, weight: .medium))
-            .foregroundStyle(theme.secondaryText)
+        let genres = details?.genres.prefix(3).joined(separator: ", ")
+        after.append(genres.flatMap { $0.isEmpty ? nil : $0 } ?? (model.isShow ? "TV Show" : "Movie"))
+        if model.isShow, !model.seasons.isEmpty {
+            after.append(model.seasons.count == 1 ? "1 season" : "\(model.seasons.count) seasons")
+        }
+        return HStack(spacing: 16) {
+            if !parts.isEmpty { Text(parts.joined(separator: "  ·  ")) }
+            if let certificate {
+                FactBadge(text: certificate)
+            }
+            Text(after.joined(separator: "  ·  "))
+        }
+        .font(.system(size: 26, weight: .medium))
+        .foregroundStyle(theme.secondaryText)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("title.facts")
     }
 
     private var actions: some View {

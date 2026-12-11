@@ -198,11 +198,43 @@ public struct TitleDetails: Hashable, Sendable {
     public var runtime: Int?
     /// A show TMDB tags as anime, which Seerr files with Sonarr's anime profile and folder.
     public var isAnime = false
+    public var tagline: String?
+    /// TMDB's word for where it stands: "Released", "Returning Series", "Ended" and the like.
+    public var status: String?
+    /// ISO 639-1, such as "en".
+    public var originalLanguage: String?
+    /// A movie's production companies, or a show's networks.
+    public var studios: [String] = []
+    /// US dollars; nil where TMDB does not know.
+    public var budget: Int?
+    public var revenue: Int?
+    /// A show's last and next episode dates, as TMDB writes them: yyyy-MM-dd.
+    public var lastAirDate: String?
+    public var nextAirDate: String?
+    public var episodeCount: Int?
+    /// Who made it, then who is in it in billing order.
+    public var credits: [Credit] = []
 
     /// The certificate in the first of `regions` that has one.
     public func certificate(in regions: [String]) -> String? {
         regions.lazy.compactMap { certificates[$0] }.first
     }
+}
+
+/// A person's part in a title.
+public struct Credit: Hashable, Sendable, Identifiable {
+    public enum Role: Hashable, Sendable {
+        case creator, director, writer
+        /// Cast, with the character when TMDB names one.
+        case actor(String?)
+    }
+
+    public var personID: Int
+    public var name: String
+    public var role: Role
+    public var photo: TMDBImage?
+
+    public var id: String { "\(personID)-\(role)" }
 }
 
 /// What critics and audiences scored a title: Rotten Tomatoes, and IMDb for a movie.

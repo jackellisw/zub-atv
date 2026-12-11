@@ -154,7 +154,24 @@ final class DiscoverUITests: XCTestCase {
         settle()
         snapshot("title-show")
 
+        // Below the episodes: Cast & Crew, creator first, then TMDB's facts.
+        XCTAssert(app.descendants(matching: .any)["title.score.Critics"].exists, "no Rotten Tomatoes score for Breaking Bad")
+        let cast = app.otherElements["title.cast"]
+        XCTAssert(cast.exists, "no Cast & Crew row")
+        XCTAssertEqual(cast.buttons.firstMatch.label, "Vince Gilligan, Creator")
+        focus(cast.buttons["Bryan Cranston, Walter White"], in: app)
+        settle()
+        snapshot("title-show-cast")
+        let about = app.buttons["title.about"]
+        focus(about, in: app)
+        for fact in ["AMC", "Created By", "Vince Gilligan", "62 in 5 seasons", "Ended"] {
+            XCTAssert(about.label.localizedCaseInsensitiveContains(fact), "About lacks \(fact): \(about.label)")
+        }
+        settle()
+        snapshot("title-show-about")
+
         // Selecting an episode plays it as tt0903747:1:2.
+        focus(episodes.buttons["Cat's in the Bag..."], in: app)
         remote.press(.select)
         expectPlayer(playing: "S1 E2", in: app)
         snapshot("addon-episode-player")
@@ -163,6 +180,34 @@ final class DiscoverUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
         }
         XCTAssert(waitUntil(play.label.contains("S1 E2")), "Play should follow the episode just played, got \(play.label)")
+    }
+
+    /// A movie's title page in full: scores and facts up top, then Cast & Crew and what TMDB
+    /// knows, money included.
+    func testMovieTitlePageShowsRatingsCastAndFacts() throws {
+        signInEverywhere()
+        let field = openSearch()
+        search("Fight Club", in: field)
+        select(app.otherElements["search.elsewhere"].buttons["Fight Club"].firstMatch, in: app)
+        XCTAssert(app.staticTexts["title.name"].appears(within: 15), "the title page did not open")
+        XCTAssert(app.descendants(matching: .any)["title.score.IMDb"].appears(within: 15), "no IMDb score for Fight Club")
+        XCTAssert(app.descendants(matching: .any)["title.facts"].label.contains("2 h 19 min"), "facts read \(app.descendants(matching: .any)["title.facts"].label)")
+        XCTAssert(waitUntil(!self.app.staticTexts["Finding streams…"].exists), "the addon lookup never finished")
+        settle()
+        snapshot("title-movie-hero")
+
+        let cast = app.otherElements["title.cast"]
+        XCTAssertEqual(cast.buttons.firstMatch.label, "David Fincher, Director")
+        focus(cast.buttons["Edward Norton, Narrator"], in: app)
+        settle()
+        snapshot("title-movie-cast")
+        let about = app.buttons["title.about"]
+        focus(about, in: app)
+        for fact in ["Directed By", "David Fincher", "Budget", "$63M", "Fox 2000 Pictures", "Mischief. Mayhem. Soap."] {
+            XCTAssert(about.label.localizedCaseInsensitiveContains(fact), "About lacks \(fact): \(about.label)")
+        }
+        settle()
+        snapshot("title-movie-about")
     }
 
     /// The request sheet for a user Seerr lets choose: every season to start with, then
