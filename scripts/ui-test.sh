@@ -134,6 +134,13 @@ if ! curl -fsS -o /dev/null "$ADDON" 2>/dev/null; then
   disown
   for _ in {1..50}; do curl -fsS -o /dev/null "$ADDON" 2>/dev/null && break; sleep 0.1; done
 fi
+# The Radarr and Sonarr seerr-up.sh adds to Seerr, for the request sheet's profiles and folders.
+ARR=http://127.0.0.1:7020/radarr/api/v3/system/status
+if ! curl -fsS -o /dev/null "$ARR" 2>/dev/null; then
+  nohup python3 -I scripts/test-server/fake-arr.py >build/fake-arr.log 2>&1 &
+  disown
+  for _ in {1..50}; do curl -fsS -o /dev/null "$ARR" 2>/dev/null && break; sleep 0.1; done
+fi
 
 # 4. Jobs: one per class, and one for the shared tests. Workers take the longest job left (by the
 # last run's times), one at a time. xcodebuild hands TEST_RUNNER_<name> to the test process as

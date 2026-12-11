@@ -1,0 +1,44 @@
+{
+ "server": {
+  "id": 0,
+  "name": "Zen Test Radarr",
+  "is4k": false,
+  "isDefault": true,
+  "activeDirectory": "/data/movies",
+  "activeProfileId": 4,
+  "activeTags": []
+ },
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Any"
+  },
+  {
+   "id": 4,
+   "name": "HD-1080p"
+  },
+  {
+   "id": 5,
+   "name": "Ultra-HD"
+  },
+  {
+   "id": 6,
+   "name": "HD - 720p/1080p"
+  }
+ ],
+ "rootFolders": [
+  {
+   "id": 1,
+   "freeSpace": 3000000000000,
+   "path": "/data/movies",
+   "totalSpace": 8000000000000
+  },
+  {
+   "id": 2,
+   "freeSpace": 900000000000,
+   "path": "/data/kids-movies",
+   "totalSpace": 2000000000000
+  }
+ ],
+ "tags": []
+}

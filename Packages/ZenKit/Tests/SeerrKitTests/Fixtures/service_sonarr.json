@@ -1,0 +1,13 @@
+[
+ {
+  "id": 0,
+  "name": "Zen Test Sonarr",
+  "is4k": false,
+  "isDefault": true,
+  "activeDirectory": "/data/tv",
+  "activeProfileId": 6,
+  "activeAnimeProfileId": 4,
+  "activeAnimeDirectory": "/data/anime",
+  "activeTags": []
+ }
+]

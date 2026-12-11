@@ -9,6 +9,7 @@ final class DiscoverUITests: XCTestCase {
     private var server: TestServer!
     private var seerr: SeerrTestServer!
     private static let bunny = 10378 // TMDB id of Big Buck Bunny, which the fake addon streams
+    private static let saul = 60059 // Better Call Saul, which the request sheet test requests
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -97,10 +98,12 @@ final class DiscoverUITests: XCTestCase {
         let sourcesButton = app.buttons["title.sources"]
         XCTAssert(waitUntil(sourcesButton.exists && sourcesButton.hasFocus), "Menu should go back from Sources to the title page")
 
-        // One press requests the movie; the badge takes the Request button's place.
+        // Request, taking Seerr's defaults (the sheet's own test walks it); the badge takes the
+        // Request button's place.
         let badge = app.descendants(matching: .any)["title.badge"]
         XCTAssertFalse(badge.exists, "Big Buck Bunny should start unrequested")
         select(app.buttons["title.request"], in: app)
+        acceptRequestDefaults()
         XCTAssert(badge.appears(within: 15), "no status badge after requesting")
         XCTAssert(["Requested", "Processing"].contains(badge.label), "badge reads \(badge.label)")
         XCTAssertFalse(app.buttons["title.request"].exists, "Request should go once requested")
@@ -151,7 +154,24 @@ final class DiscoverUITests: XCTestCase {
         settle()
         snapshot("title-show")
 
+        // Below the episodes: Cast & Crew, creator first, then TMDB's facts.
+        XCTAssert(app.descendants(matching: .any)["title.score.Critics"].exists, "no Rotten Tomatoes score for Breaking Bad")
+        let cast = app.otherElements["title.cast"]
+        XCTAssert(cast.exists, "no Cast & Crew row")
+        XCTAssertEqual(cast.buttons.firstMatch.label, "Vince Gilligan, Creator")
+        focus(cast.buttons["Bryan Cranston, Walter White"], in: app)
+        settle()
+        snapshot("title-show-cast")
+        let about = app.buttons["title.about"]
+        focus(about, in: app)
+        for fact in ["AMC", "Created By", "Vince Gilligan", "62 in 5 seasons", "Ended"] {
+            XCTAssert(about.label.localizedCaseInsensitiveContains(fact), "About lacks \(fact): \(about.label)")
+        }
+        settle()
+        snapshot("title-show-about")
+
         // Selecting an episode plays it as tt0903747:1:2.
+        focus(episodes.buttons["Cat's in the Bag..."], in: app)
         remote.press(.select)
         expectPlayer(playing: "S1 E2", in: app)
         snapshot("addon-episode-player")
@@ -160,6 +180,116 @@ final class DiscoverUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
         }
         XCTAssert(waitUntil(play.label.contains("S1 E2")), "Play should follow the episode just played, got \(play.label)")
+    }
+
+    /// A movie's title page in full: scores and facts up top, then Cast & Crew and what TMDB
+    /// knows, money included.
+    func testMovieTitlePageShowsRatingsCastAndFacts() throws {
+        signInEverywhere()
+        let field = openSearch()
+        search("Fight Club", in: field)
+        select(app.otherElements["search.elsewhere"].buttons["Fight Club"].firstMatch, in: app)
+        XCTAssert(app.staticTexts["title.name"].appears(within: 15), "the title page did not open")
+        XCTAssert(app.descendants(matching: .any)["title.score.IMDb"].appears(within: 15), "no IMDb score for Fight Club")
+        XCTAssert(app.descendants(matching: .any)["title.facts"].label.contains("2 h 19 min"), "facts read \(app.descendants(matching: .any)["title.facts"].label)")
+        XCTAssert(waitUntil(!self.app.staticTexts["Finding streams…"].exists), "the addon lookup never finished")
+        settle()
+        snapshot("title-movie-hero")
+
+        let cast = app.otherElements["title.cast"]
+        XCTAssertEqual(cast.buttons.firstMatch.label, "David Fincher, Director")
+        focus(cast.buttons["Edward Norton, Narrator"], in: app)
+        settle()
+        snapshot("title-movie-cast")
+        let about = app.buttons["title.about"]
+        focus(about, in: app)
+        for fact in ["Directed By", "David Fincher", "Budget", "$63M", "Fox 2000 Pictures", "Mischief. Mayhem. Soap."] {
+            XCTAssert(about.label.localizedCaseInsensitiveContains(fact), "About lacks \(fact): \(about.label)")
+        }
+        settle()
+        snapshot("title-movie-about")
+    }
+
+    /// The request sheet for a user Seerr lets choose: every season to start with, then
+    /// Sonarr's quality profiles and folders, each starting at Seerr's default, then a summary.
+    /// The worker's Seerr user gets Advanced Requests for the test and loses it after.
+    func testRequestSheetAsksSeasonsQualityAndFolder() async throws {
+        try await SeerrTestServer.requireFakeArr()
+        let (seerr, user) = (seerr!, server.user)
+        try await seerr.clearRequests(tv: Self.saul)
+        addTeardownBlock {
+            try await seerr.clearRequests(tv: Self.saul)
+            try await seerr.setPermissions(of: user, to: SeerrTestServer.requestOnly)
+        }
+        signInEverywhere()
+        // Quick Connect made the Seerr user; Seerr reads permissions on each call.
+        try await seerr.setPermissions(of: user, to: SeerrTestServer.requestOnly | SeerrTestServer.requestAdvanced)
+
+        let field = openSearch()
+        search("Better Call Saul", in: field)
+        select(app.otherElements["search.elsewhere"].buttons["Better Call Saul"].firstMatch, in: app)
+        let request = app.buttons["title.request"]
+        XCTAssert(request.appears(within: 20), "no Request for Better Call Saul")
+        select(request, in: app)
+
+        // 1. Seasons: All chosen, Next focused.
+        let sheet = app.descendants(matching: .any)["request.sheet"]
+        let step = app.staticTexts["request.step"]
+        XCTAssert(sheet.appears(within: 15), "the request sheet did not open")
+        XCTAssertEqual(step.label, "Which Seasons?")
+        XCTAssertEqual(app.buttons["request.all"].value as? String, "chosen", "All Seasons should start chosen")
+        XCTAssertEqual(app.buttons["request.season.2"].value as? String, "chosen", "All covers season 2")
+        XCTAssert(waitUntil(self.app.buttons["request.next"].hasFocus), "Next should take focus")
+        settle()
+        snapshot("request-seasons")
+        // Picking a season narrows All to it; All again takes every season back.
+        select(app.buttons["request.season.2"], in: app)
+        XCTAssert(waitUntil(self.app.buttons["request.all"].value as? String == ""), "picking season 2 should narrow All")
+        XCTAssertEqual(app.buttons["request.season.1"].value as? String, "")
+        select(app.buttons["request.all"], in: app)
+        XCTAssert(waitUntil(self.app.buttons["request.season.1"].value as? String == "chosen"), "All should choose every season again")
+        select(app.buttons["request.next"], in: app)
+
+        // 2. Quality: Seerr's default chosen and focused. Menu goes back a step, not out.
+        XCTAssert(waitUntil(step.label == "Which Quality?"), "no quality step, got \(step.label)")
+        let standard = app.buttons["request.profile.6"]
+        XCTAssertEqual(standard.value as? String, "chosen", "Seerr's default profile should start chosen")
+        XCTAssert(waitUntil(standard.hasFocus), "the default profile should take focus")
+        settle()
+        snapshot("request-quality")
+        remote.press(.menu)
+        XCTAssert(waitUntil(step.label == "Which Seasons?"), "Menu should step back to the seasons")
+        select(app.buttons["request.next"], in: app)
+        XCTAssert(waitUntil(step.label == "Which Quality?"))
+        select(app.buttons["request.profile.4"], in: app)
+
+        // 3. Folder: Seerr's default focused; choosing it moves on.
+        XCTAssert(waitUntil(step.label == "Where To?"), "no folder step, got \(step.label)")
+        let folder = app.buttons["request.folder./data/tv"]
+        XCTAssert(waitUntil(folder.hasFocus), "the default folder should take focus")
+        settle()
+        snapshot("request-location")
+        remote.press(.select)
+
+        // 4. The summary, then Request.
+        XCTAssert(waitUntil(step.label == "Request Better Call Saul?"), "no summary, got \(step.label)")
+        XCTAssertEqual(app.staticTexts["request.summary.Seasons"].label, "All seasons")
+        XCTAssertEqual(app.staticTexts["request.summary.Quality"].label, "HD-1080p")
+        XCTAssertEqual(app.staticTexts["request.summary.Location"].label, "/data/tv")
+        XCTAssert(waitUntil(self.app.buttons["request.send"].hasFocus), "Request should take focus")
+        settle()
+        snapshot("request-confirm")
+        remote.press(.select)
+
+        let badge = app.descendants(matching: .any)["title.badge"]
+        XCTAssert(badge.appears(within: 15), "no status badge after requesting")
+        XCTAssertFalse(sheet.exists, "the sheet should close")
+        let sent = try await seerr.request(tv: Self.saul)
+        XCTAssertEqual(sent["profileId"] as? Int, 4)
+        XCTAssertEqual(sent["rootFolder"] as? String, "/data/tv")
+        XCTAssertEqual((sent["seasons"] as? [Any])?.count, 6, "All should request every season")
+        settle()
+        snapshot("request-sent")
     }
 
     // MARK: Steps
@@ -191,6 +321,22 @@ final class DiscoverUITests: XCTestCase {
             _ = waitUntil(settingsTab.hasFocus, timeout: 2)
         }
         XCTAssert(settingsTab.hasFocus, "Menu did not return to the tab bar")
+    }
+
+    /// Select on each step of the request sheet, if it opens: focus starts on Seerr's default
+    /// answer, and on Request at the end. A user with nothing to choose gets no sheet.
+    private func acceptRequestDefaults() {
+        let sheet = app.descendants(matching: .any)["request.sheet"]
+        guard sheet.appears(within: 5) else { return }
+        let send = app.buttons["request.send"]
+        for _ in 0..<5 where !send.exists {
+            let step = app.staticTexts["request.step"].label
+            remote.press(.select)
+            _ = waitUntil(self.app.staticTexts["request.step"].label != step, timeout: 3)
+        }
+        XCTAssert(waitUntil(send.hasFocus), "Request should take focus on the last step")
+        remote.press(.select)
+        XCTAssert(waitUntil(!sheet.exists), "the request sheet should close")
     }
 
     /// tvOS shows the search field and its keyboard once focus moves down into the tab.
@@ -242,15 +388,59 @@ struct SeerrTestServer {
         }
     }
 
+    /// The fake Radarr and Sonarr that seerr-up.sh adds to Seerr, from fake-arr.py, which scripts/ui-test.sh starts.
+    static func requireFakeArr() async throws {
+        guard (try? await URLSession.shared.data(from: URL(string: "http://127.0.0.1:7020/sonarr/api/v3/system/status")!)) != nil else {
+            throw XCTSkip("no fake Sonarr; run scripts/test-server/fake-arr.py")
+        }
+    }
+
+    /// Seerr's `Permission` bits: plain requests, and choosing a request's server, profile and folder.
+    static let requestOnly = 32
+    static let requestAdvanced = 8192
+
     /// Removes what Seerr knows of a movie (requests, scan results) as its admin, so Request starts from scratch.
     func clearRequests(movie tmdbID: Int) async throws {
+        try await clearRequests("movie", tmdbID)
+    }
+
+    func clearRequests(tv tmdbID: Int) async throws {
+        try await clearRequests("tv", tmdbID)
+    }
+
+    private func clearRequests(_ type: String, _ tmdbID: Int) async throws {
         let session = try await signedIn()
-        let (data, _) = try await session.data(from: URL(string: url + "/api/v1/movie/\(tmdbID)")!)
-        guard let media = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["mediaInfo"] as? [String: Any],
-              let id = media["id"] as? Int else { return }
+        guard let id = try await mediaInfo(type, tmdbID, session)?["id"] as? Int else { return }
         var delete = URLRequest(url: URL(string: url + "/api/v1/media/\(id)")!)
         delete.httpMethod = "DELETE"
         _ = try await session.data(for: delete)
+    }
+
+    /// The show's one request, as Seerr recorded it.
+    func request(tv tmdbID: Int) async throws -> [String: Any] {
+        let media = try await mediaInfo("tv", tmdbID, signedIn())
+        return try XCTUnwrap((media?["requests"] as? [[String: Any]])?.first, "no request for show \(tmdbID)")
+    }
+
+    private func mediaInfo(_ type: String, _ tmdbID: Int, _ session: URLSession) async throws -> [String: Any]? {
+        let (data, _) = try await session.data(from: URL(string: url + "/api/v1/\(type)/\(tmdbID)")!)
+        return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["mediaInfo"] as? [String: Any]
+    }
+
+    /// Sets the Seerr permissions of the user Jellyfin's `name` signed in as.
+    func setPermissions(of name: String, to permissions: Int) async throws {
+        let session = try await signedIn()
+        let (data, _) = try await session.data(from: URL(string: url + "/api/v1/user?take=100")!)
+        let users = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["results"] as? [[String: Any]] ?? []
+        let user = try XCTUnwrap(users.first { $0["jellyfinUsername"] as? String == name }, "Seerr has no user \(name)")
+        // Seerr's admin keeps every permission.
+        guard let id = user["id"] as? Int, id != 1 else { return }
+        var post = URLRequest(url: URL(string: url + "/api/v1/user/\(id)/settings/permissions")!)
+        post.httpMethod = "POST"
+        post.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        post.httpBody = try JSONSerialization.data(withJSONObject: ["permissions": permissions])
+        let (_, response) = try await session.data(for: post)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "setting \(name)'s Seerr permissions failed")
     }
 
     /// The first title of Discover's Popular Movies row today.
@@ -260,13 +450,14 @@ struct SeerrTestServer {
         return (try XCTUnwrap(first["id"] as? Int), try XCTUnwrap(first["title"] as? String))
     }
 
+    /// Signed in as Seerr's admin: zen, whom seerr-up.sh made admin, with the password every test user shares.
     func signedIn() async throws -> URLSession {
         let session = URLSession(configuration: .ephemeral)
         var signIn = URLRequest(url: URL(string: url + "/api/v1/auth/jellyfin")!)
         signIn.httpMethod = "POST"
         signIn.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let server = try XCTUnwrap(TestServer.main)
-        signIn.httpBody = try JSONSerialization.data(withJSONObject: ["username": server.user, "password": server.password])
+        signIn.httpBody = try JSONSerialization.data(withJSONObject: ["username": "zen", "password": server.password])
         _ = try await session.data(for: signIn)
         return session
     }
