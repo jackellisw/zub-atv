@@ -151,8 +151,8 @@ final class NavigationUITests: XCTestCase {
         }
     }
 
-    /// The same on a show's details page: Play, the seasons, the episodes, More Like This and
-    /// Cast & Crew, then back up to Play.
+    /// The same on a show's details page: Play, the seasons, the episodes, Cast & Crew, More Like
+    /// This and About at the foot, then back up to Play.
     func testHoldingUpAndDownRunsThroughADetailsPage() throws {
         launchSignedIn(app, to: server)
         let grid = openGrid("Shows", in: app)
@@ -160,10 +160,12 @@ final class NavigationUITests: XCTestCase {
         let play = app.buttons["details.play"]
         XCTAssert(waitUntil(play.hasFocus), "Play should have focus when the page opens")
         XCTAssert(app.otherElements["details.cast"].appears(within: 15), "no Cast & Crew")
+        let about = app.descendants(matching: .any)["details.about"]
+        XCTAssert(about.appears(within: 15), "no About")
 
         for (way, move) in moves {
             move(.down)
-            expectFocus(in: app.otherElements["details.cast"], "\(way) Down from Play")
+            expectFocus(in: about, "\(way) Down from Play")
             move(.up)
             XCTAssert(waitUntil(play.hasFocus, timeout: 3),
                       "\(way) Up should run back to Play; focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
@@ -172,7 +174,8 @@ final class NavigationUITests: XCTestCase {
 
     /// Select on a Next Up card opens the episode's show at that episode, with Play focused; it
     /// does not play. The episode is marked in its season's row, and focus going down into the
-    /// row lands on it. (Continue Watching draws the same card; Recently Added opens episodes alike.)
+    /// row lands on it, with the lockup lifted above the row describing it. (Continue Watching
+    /// draws the same card; Recently Added opens episodes alike.)
     func testNextUpOpensTheShowAtTheEpisode() throws {
         launchSignedIn(app, to: server)
         let card = homeRow("Next Up", in: app).buttons.firstMatch
@@ -186,16 +189,39 @@ final class NavigationUITests: XCTestCase {
         let episode = app.otherElements["details.episodes"].buttons[name]
         XCTAssert(episode.appears(within: 5), "\(name) should show in its season's row")
         XCTAssert(episode.isSelected, "\(name) should be the selected episode")
+        // Nothing but the hero above the fold.
+        let tabs = app.descendants(matching: .any)["details.seasons"]
+        XCTAssertGreaterThanOrEqual(tabs.frame.minY, app.frame.maxY, "the season tabs peek above the fold")
+        pause(1.5)
         snapshot("next-up-opens-show")
         // Down past the buttons and the season tabs, into the row.
-        let tabs = app.descendants(matching: .any)["details.seasons"]
         let belowTabs = { (self.focused(in: self.app)?.frame.minY ?? 0) > tabs.frame.maxY }
         for _ in 0..<4 where !belowTabs() {
             remote.press(.down)
             _ = waitUntil(belowTabs(), timeout: 1)
         }
         XCTAssert(waitUntil(episode.hasFocus, timeout: 5), "Down into the episodes should land on \(name); focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+        // The lockup stays on screen above the tabs, describing the focused episode, and the
+        // episodes have room under them.
+        let heading = app.staticTexts["details.heading"]
+        pause(1)
+        let cast = app.otherElements["details.cast"]
+        XCTAssertGreaterThanOrEqual(cast.frame.minY, app.frame.maxY, "Cast & Crew peeks under the episodes")
+        XCTAssert(heading.label.contains(name), "the lockup should describe \(name): \(heading.label)")
+        XCTAssertGreaterThan(heading.frame.minY, 0, "the lockup should stay on screen above the episodes")
+        XCTAssertLessThan(heading.frame.maxY, tabs.frame.minY)
+        XCTAssertLessThan(episode.frame.maxY, app.frame.maxY - 60, "the episodes should sit clear of the bottom edge")
         snapshot("next-up-episode-focused")
+        // Down to Cast & Crew lifts the rows to the top of the screen; Up comes back to the episodes.
+        remote.press(.down)
+        XCTAssert(waitUntil(cast.frame.minY < 200 && heading.frame.maxY < 0, timeout: 3), "Cast & Crew should rise to the top: \(cast.frame)")
+        remote.press(.up)
+        XCTAssert(waitUntil(episode.hasFocus && cast.frame.minY >= self.app.frame.maxY && heading.frame.minY > 0, timeout: 3),
+                  "Up should return to the episodes under the lockup: \(cast.frame), \(heading.frame)")
+        // Back returns to Play first, then to the Next Up card.
+        remote.press(.menu)
+        XCTAssert(waitUntil(play.hasFocus, timeout: 5), "Back from the episodes should return to Play; focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+        XCTAssert(waitUntil(tabs.frame.minY >= self.app.frame.maxY, timeout: 3), "Back should scroll the tabs away again")
         remote.press(.menu)
         XCTAssert(waitUntil(card.hasFocus, timeout: 5), "Back should return to the Next Up card")
     }

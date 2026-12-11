@@ -3,12 +3,25 @@ import ZenCache
 import ZenCore
 import ZenLook
 
-/// A movie, show or episode, laid out like Infuse's page: the title over a big Play and round
-/// buttons on the left, what Play starts on the right, over the look's details variant
-/// (full-bleed backdrop, poster beside a blurred backdrop, or plain). A show adds its seasons and
-/// episodes below and opens at one of its episodes (`DetailsRoute`). More Like This and Cast &
-/// Crew come last, fetched as the page opens and kept for the session (`DetailsExtras`); the
-/// file's format badges join the facts line once they arrive.
+/// How far down a details page the viewer has gone, from where focus is. It sets where the page
+/// scrolls and how the backdrop reads behind it.
+enum DetailsStage: Hashable {
+    /// The buttons: the backdrop and the lockup at its bottom left, nothing else.
+    case hero
+    /// A show's seasons and episodes: the lockup lifts to sit above them and describes the
+    /// episode under focus, over the backdrop shaded on the left.
+    case episodes
+    /// Cast & Crew and everything after, scrolled up to the top of the screen, over the backdrop
+    /// blurred and dimmed.
+    case below
+}
+
+/// A movie, show or episode. At first only the backdrop shows, with the title, one line of facts,
+/// the overview and the buttons at its bottom left; Down brings up a show's seasons and episodes,
+/// then Cast & Crew, More Like This and About (`DetailsStage`). The look's details variant sets
+/// what is behind (full-bleed backdrop, poster over a blurred backdrop, or plain). A show opens
+/// at one of its episodes (`DetailsRoute`). The extras are fetched as the page opens and kept
+/// for the session (`DetailsExtras`); the file's format badges join the facts line once they arrive.
 struct DetailsView: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
@@ -27,8 +40,12 @@ struct DetailsView: View {
     @State private var shownLogo: ImageRef?
     /// The first fetch of the page's extras has finished, so empty rows are really empty.
     @State private var extrasSettled = false
-    /// Scrolled past the hero, so the backdrop dims under the rows.
-    @State private var scrolledDown = false
+    /// The stage focus was last in; it stays put while focus is nowhere, as under a menu.
+    @State private var stage = DetailsStage.hero
+    @FocusState private var focusedStage: DetailsStage?
+    @FocusState private var playFocused: Bool
+    /// The hero's two lines cut the overview short, so About gives it whole.
+    @State private var overviewTruncated = false
     /// Asking before a whole show is marked watched or unwatched.
     @State private var confirmingShow = false
     /// The facts, rating sources and footer Settings has turned on.
@@ -76,6 +93,9 @@ struct DetailsView: View {
         return episodes.first { $0.id == selected } ?? nextEpisode
     }
 
+    /// What the lockup describes: a show's selected episode, else the title itself.
+    private var subject: MediaItem { item.kind == .series ? target ?? item : item }
+
     /// Format badges describe the file Play starts: a show's selected episode, else its first.
     private var mediaID: ItemID? {
         item.kind == .series ? (target ?? episodes.first)?.id : item.id
@@ -84,35 +104,57 @@ struct DetailsView: View {
     private var extrasKey: [ItemID?] { [item.id, mediaID] }
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 40) {
-                // The first row peeks in below, as on Infuse's page.
-                hero
-                    .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height * 0.62 }
-                if !seasons.isEmpty {
-                    SeasonsSection(seasons: seasons, episodesBySeason: episodesBySeason, selected: target?.id) { selected = $0 } togglePlayed: { season in
-                        setPlayed(!season.userData.played, season)
+        ScrollViewReader { scroller in
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 0) {
+                    hero
+                        .containerRelativeFrame(.vertical, alignment: .bottomLeading)
+                        .focused($focusedStage, equals: .hero)
+                        .id(DetailsStage.hero)
+                    Group {
+                        if !seasons.isEmpty {
+                            SeasonsSection(seasons: seasons, episodesBySeason: episodesBySeason, selected: target?.id) { selected = $0 } togglePlayed: { season in
+                                setPlayed(!season.userData.played, season)
+                            }
+                            .focused($focusedStage, equals: .episodes)
+                            // Scrolled to the bottom of the screen at `.episodes`: the lockup sits
+                            // above the tabs, and the episodes are where the focus engine keeps a
+                            // focused episode card, so moving down onto one scrolls nothing.
+                            Color.clear.frame(height: 152).id(DetailsStage.episodes)
+                        }
+                        below
+                            .focused($focusedStage, equals: .below)
+                    }
+                    // Back from anywhere below the buttons returns to them before it leaves.
+                    .onExitCommand {
+                        stage = .hero
+                        playFocused = true
                     }
                 }
-                moreLikeThis
-                castAndCrew
-                if fields.shows(.file), let format = mediaID.flatMap({ session.extras.formats[$0] }) {
-                    FileFooter(server: session.account.serverName, format: format)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollClipDisabled()
+            // Edge to edge top to bottom, so the hero is the whole screen and nothing peeks under it.
+            .ignoresSafeArea(.container, edges: .vertical)
+            .onChange(of: focusedStage) { _, focused in
+                if let focused { stage = focused }
+            }
+            // Only on entering a stage: moving along the tabs or episodes never scrolls the page.
+            // A turn later than the focus change, after the focus engine has started its own
+            // scroll to the newly focused view, so this one takes over from it.
+            .onChange(of: stage) { _, stage in
+                DispatchQueue.main.async {
+                    withAnimation(.easeOut(duration: 0.35)) {
+                        switch stage {
+                        case .hero: scroller.scrollTo(DetailsStage.hero, anchor: .top)
+                        case .episodes: scroller.scrollTo(DetailsStage.episodes, anchor: .bottom)
+                        case .below: scroller.scrollTo(DetailsStage.below, anchor: .top)
+                        }
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 60)
         }
-        .scrollClipDisabled()
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 300 } action: { _, down in
-            if scrolledDown != down { scrolledDown = down }
-        }
-        .background {
-            backdrop.overlay {
-                theme.background.opacity(scrolledDown ? 0.75 : 0).ignoresSafeArea()
-            }
-            .animation(.easeOut(duration: 0.3), value: scrolledDown)
-        }
+        .background { backdrop }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { ArtworkClock.shared?.detailsAppeared() }
         .themeSong(themeSources)
@@ -153,35 +195,6 @@ struct DetailsView: View {
         }
     }
 
-    // MARK: Extras
-
-    /// Movies and shows have look-alikes; an episode's would be other shows' episodes.
-    private var hasSimilar: Bool { item.kind != .episode }
-
-    @ViewBuilder
-    private var moreLikeThis: some View {
-        let similar = session.extras.similar[item.id]
-        if hasSimilar, similar.map({ !$0.isEmpty }) ?? !extrasSettled {
-            Shelf(title: "More Like This", id: "details.similar", loading: similar == nil) {
-                ForEach(similar ?? []) { ItemCard(item: $0) }
-            } placeholder: {
-                PosterPlaceholder()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var castAndCrew: some View {
-        let people = session.extras.people[item.id]
-        if people.map({ !$0.isEmpty }) ?? !extrasSettled {
-            Shelf(title: "Cast & Crew", id: "details.cast", loading: people == nil) {
-                ForEach(people ?? [], id: \.self) { PersonCard(person: $0) }
-            } placeholder: {
-                PersonPlaceholder()
-            }
-        }
-    }
-
     /// Applies each new result of `query` until the page goes away, without duplicating the
     /// initial synchronous read. A failed read ends the updates; the page keeps what it shows.
     @MainActor
@@ -195,52 +208,52 @@ struct DetailsView: View {
 
     // MARK: Hero
 
-    /// Infuse's layout: the title over Play and the round buttons on the left, and on the right
-    /// what Play starts, an episode's heading over its facts, overview and ratings. The poster look
-    /// puts the poster first.
+    /// The lockup at the bottom left, 80 points up from the edge; the poster look adds the
+    /// poster at the bottom right.
     private var hero: some View {
         HStack(alignment: .bottom, spacing: 64) {
+            lockup
+            Spacer(minLength: 0)
             if look.details == .poster {
-                ArtworkView(ref: item.posterRef, pixelWidth: Int(300 * scale))
-                    .frame(width: 300, height: 450)
+                ArtworkView(ref: item.posterRef, pixelWidth: Int(260 * scale))
+                    .frame(width: 260, height: 390)
                     .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4, style: .continuous))
                     .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
             }
-            VStack(alignment: .leading, spacing: 34) {
-                title
-                actions
-            }
-            .frame(width: DetailsButtonStyle.pillWidth, alignment: .leading)
-            about
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.bottom, 20)
+        .padding(.bottom, 80)
     }
 
-    /// What the right-hand side describes: a show's selected episode, else the title itself.
-    private var subject: MediaItem { item.kind == .series ? target ?? item : item }
-
-    private var about: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let heading = subject.episodeHeading {
-                Text(heading)
-                    .font(.system(size: 38, weight: .bold))
-                    .lineLimit(1)
-                    .accessibilityIdentifier("details.heading")
+    /// The title, then what Play starts (a show's episode heading, its facts and overview, which
+    /// follow focus along the episodes), then the buttons.
+    private var lockup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title
+                .padding(.bottom, item.kind == .series ? 18 : 20)
+            VStack(alignment: .leading, spacing: 0) {
+                if let heading = subject.episodeHeading {
+                    Text(heading)
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(theme.text.opacity(0.96))
+                        .lineLimit(1)
+                        .accessibilityIdentifier("details.heading")
+                        .padding(.bottom, 10)
+                }
+                facts
+                if let overview = heroOverview {
+                    overviewText(overview)
+                        .padding(.top, 14)
+                }
             }
-            facts
-            if let overview = subject.overview ?? item.overview, !overview.isEmpty {
-                Text(overview)
-                    .font(.system(size: 27))
-                    .foregroundStyle(theme.text.opacity(0.9))
-                    .lineLimit(3)
-                    .frame(maxWidth: 1100, alignment: .leading)
-            }
-            titleFacts
-            ratings
+            .animation(.easeOut(duration: 0.15), value: target?.id)
             if let failure {
-                Text(failure).foregroundStyle(theme.warning)
+                Text(failure)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(theme.warning)
+                    .padding(.top, 14)
             }
+            actions
+                .padding(.top, 28)
         }
     }
 
@@ -248,7 +261,7 @@ struct DetailsView: View {
     @ViewBuilder
     private var title: some View {
         if let logo = item.logoRef, look.details != .minimal {
-            let width = Int(DetailsButtonStyle.pillWidth * scale)
+            let width = Int(520 * scale)
             let loaded = shownLogo == logo || session.artwork.cachedImage(logo, width: width) != nil
             ZStack(alignment: .bottomLeading) {
                 if !loaded { name }
@@ -256,7 +269,7 @@ struct DetailsView: View {
                     shownLogo = logo
                     ArtworkClock.shared?.detailsShown("logo")
                 }
-                .frame(maxWidth: DetailsButtonStyle.pillWidth, maxHeight: 200, alignment: .bottomLeading)
+                .frame(maxWidth: 520, maxHeight: 140, alignment: .bottomLeading)
                 .accessibilityIdentifier("details.title")
             }
         } else {
@@ -266,120 +279,111 @@ struct DetailsView: View {
 
     private var name: some View {
         Text(item.name)
-            .font(.system(size: 64, weight: .bold))
-            .lineLimit(3)
-            .minimumScaleFactor(0.6)
+            .font(.system(size: 60, weight: .bold))
+            .tracking(-0.5)
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(theme.text)
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
             .accessibilityIdentifier("details.title")
+            .frame(maxWidth: 840, alignment: .leading)
     }
 
-    /// Runtime, release or air date, then the official rating and the file's format as badges, then
-    /// genres. The badges arrive after the page opens, on the same line, so nothing moves.
+    /// One line: a movie's year and runtime, an episode's runtime and air date, a show's seasons,
+    /// with the first genre; then the official rating and the file's standout formats as badges,
+    /// which arrive after the page opens on the same line, so nothing moves; then the first three
+    /// scores. About has the rest.
     private var facts: some View {
         let subject = subject
         var parts: [String] = []
+        let runtime = subject.runtime.flatMap { $0 >= 60 ? Format.runtime($0) : nil }
         if subject.kind == .series, !seasons.isEmpty {
             parts.append(seasons.count == 1 ? "1 season" : "\(seasons.count) seasons")
-        } else if let runtime = subject.runtime, runtime >= 60 {
-            parts.append(Format.runtime(runtime))
+            parts += subject.year.map { [String($0)] } ?? []
+        } else if subject.kind == .episode {
+            parts += [runtime, subject.premiereDate?.formatted(.dateTime.day().month(.abbreviated).year())].compactMap { $0 }
+        } else {
+            parts += [subject.year.map(String.init), runtime].compactMap { $0 }
         }
-        if subject.kind == .episode, let aired = subject.premiereDate {
-            parts.append(aired.formatted(.dateTime.day().month(.abbreviated).year()))
-        } else if let year = subject.year {
-            parts.append(String(year))
-        }
-        return HStack(spacing: 26) {
-            ForEach(parts, id: \.self) { Text($0) }
+        if let genre = item.genres.first { parts.append(genre) }
+        return HStack(spacing: 14) {
+            if !parts.isEmpty { Text(parts.joined(separator: " · ")) }
             if let official = subject.officialRating ?? item.officialRating {
                 FactBadge(text: official)
             }
-            ForEach(mediaID.flatMap { session.extras.formats[$0] }?.badges ?? [], id: \.self) { badge in
+            ForEach(mediaID.flatMap { session.extras.formats[$0] }?.highlights ?? [], id: \.self) { badge in
                 FactBadge(text: badge).accessibilityIdentifier("details.badge.\(badge)")
             }
-            if !item.genres.isEmpty {
-                Text(item.genres.prefix(2).joined(separator: ", "))
-            }
-        }
-        .font(.system(size: 26, weight: .medium))
-        .foregroundStyle(theme.secondaryText)
-        .lineLimit(1)
-    }
-
-    /// Director, writers, studio and the rest, as Settings allows, three to a line.
-    @ViewBuilder
-    private var titleFacts: some View {
-        let people = session.extras.people[item.id] ?? []
-        let facts = session.extras.facts[item.id] ?? TitleFacts()
-        let entries = DetailsFact.allCases.filter { fields.shows(.fact($0)) }.compactMap { fact in
-            fact.entry(item, people: people, facts: facts).map { (fact, $0.label, $0.value) }
-        }
-        if !entries.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(stride(from: 0, to: entries.count, by: 3)), id: \.self) { start in
-                    HStack(spacing: 40) {
-                        ForEach(entries[start..<min(start + 3, entries.count)], id: \.0) { fact, label, value in
-                            HStack(spacing: 10) {
-                                Text(label).foregroundStyle(theme.secondaryText)
-                                Text(value).foregroundStyle(theme.text)
-                            }
-                            .lineLimit(1)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("details.fact.\(fact.rawValue)")
-                        }
-                    }
+            HStack(spacing: 18) {
+                ForEach(scores.prefix(3), id: \.source) { score in
+                    RatingScore(source: score.source, score: score.score)
+                        .accessibilityIdentifier("details.rating.\(score.source.rawValue)")
                 }
             }
-            .font(.system(size: 24, weight: .medium))
+            .padding(.leading, 6)
         }
+        .font(.system(size: 24, weight: .medium))
+        .foregroundStyle(theme.text.opacity(0.74))
+        .lineLimit(1)
+        .frame(maxWidth: 960, alignment: .leading)
+    }
+
+    /// The selected episode's overview, else the title's.
+    private var heroOverview: String? {
+        let overview = subject.overview ?? item.overview
+        return overview?.isEmpty == false ? overview : nil
+    }
+
+    /// Two lines at most; a show keeps room for both, so the lockup holds still as focus moves
+    /// along its episodes.
+    private func overviewText(_ overview: String) -> some View {
+        let text = { Text(overview).font(.system(size: 25)).lineSpacing(4) }
+        return text()
+            .foregroundStyle(theme.text.opacity(0.84))
+            .lineLimit(2, reservesSpace: item.kind == .series)
+            .frame(maxWidth: 840, alignment: .leading)
+            .background {
+                GeometryReader { shown in
+                    let height = shown.size.height
+                    text()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .onGeometryChange(for: Bool.self) { $0.size.height > height + 1 } action: { overviewTruncated = $0 }
+                }
+            }
     }
 
     /// Each source's score that Settings allows: the server's, and Seerr's when it is signed in.
-    @ViewBuilder
-    private var ratings: some View {
+    private var scores: [(source: RatingSource, score: String)] {
         let external = session.extras.ratings[item.id]
-        let scores = RatingSource.allCases.filter { fields.shows(.rating($0)) }.compactMap { source in
+        return RatingSource.allCases.filter { fields.shows(.rating($0)) }.compactMap { source in
             source.score(item, external).map { (source, $0) }
-        }
-        if !scores.isEmpty {
-            HStack(spacing: 34) {
-                ForEach(scores, id: \.0) { source, score in
-                    HStack(spacing: 10) {
-                        RatingBadge(source: source)
-                        Text(score)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("details.rating.\(source.rawValue)")
-                }
-            }
-            .font(.system(size: 26, weight: .semibold))
-            .foregroundStyle(theme.text)
         }
     }
 
-    /// Play over a row of round buttons.
+    /// Play, then Start Over while what Play starts is part watched, Watched and Trailer.
     private var actions: some View {
-        VStack(alignment: .leading, spacing: 30) {
+        HStack(spacing: 18) {
             if let target {
                 Button { session.playback.play(item: target) } label: {
-                    Text(playTitle(target, naming: false))
+                    Label(playTitle(target), systemImage: "play.fill")
                 }
                 .buttonStyle(DetailsButtonStyle(shape: .pill))
-                .accessibilityLabel(playTitle(target, naming: true))
+                .focused($playFocused)
                 .accessibilityIdentifier("details.play")
-            }
-            HStack(spacing: 24) {
-                watchedButton
-                if let target, target.userData.isInProgress {
+                if target.userData.isInProgress {
                     Button { session.playback.play(item: target, fromStart: true) } label: {
                         Label("Start Over", systemImage: "arrow.counterclockwise")
                     }
                     .accessibilityIdentifier("details.startOver")
                 }
-                if item.kind != .episode {
-                    TrailerButton(trailers: session.extras.trailers[item.id], id: "details.trailer", playFile: playTrailer)
-                }
             }
-            .buttonStyle(DetailsButtonStyle())
+            watchedButton
+            if item.kind != .episode {
+                TrailerButton(trailers: session.extras.trailers[item.id], id: "details.trailer", playFile: playTrailer)
+            }
         }
+        .buttonStyle(DetailsButtonStyle())
         .focusSection()
         .confirmationDialog(
             item.userData.played ? "Mark all of \(item.name) as unwatched?" : "Mark all of \(item.name) as watched?",
@@ -411,11 +415,13 @@ struct DetailsView: View {
         .accessibilityIdentifier("details.watched")
     }
 
-    /// "Play", or "Resume 12:34"; `naming` adds a show's episode, "Play S1 E2", for VoiceOver.
-    private func playTitle(_ target: MediaItem, naming: Bool) -> String {
-        let episode = naming && item.kind == .series ? target.episodeLabel.map { " \($0)" } ?? "" : ""
+    /// "Play", "Play S2 E1", "Resume · 23 min left", "Resume S2 E1 · 23 min".
+    private func playTitle(_ target: MediaItem) -> String {
+        let episode = item.kind == .series ? target.episodeLabel.map { " \($0)" } ?? "" : ""
         guard target.userData.isInProgress else { return "Play\(episode)" }
-        return "Resume\(episode) \(Format.timestamp(target.userData.position))"
+        guard let runtime = target.runtime, runtime - target.userData.position >= 60 else { return "Resume\(episode)" }
+        let left = Format.runtime(runtime - target.userData.position)
+        return episode.isEmpty ? "Resume · \(left) left" : "Resume\(episode) · \(left)"
     }
 
     /// The server's first trailer file, from its start, in the app's player.
@@ -446,41 +452,116 @@ struct DetailsView: View {
         }
     }
 
+    // MARK: Below
+
+    /// Movies and shows have look-alikes; an episode's would be other shows' episodes.
+    private var hasSimilar: Bool { item.kind != .episode }
+
+    /// Cast & Crew, More Like This, then About and the file. At `.below` the page scrolls the top
+    /// of this to the top of the screen, so the rows start inside its 60-point safe margin.
+    private var below: some View {
+        VStack(alignment: .leading, spacing: 52) {
+            castAndCrew
+            moreLikeThis
+            about
+        }
+        .padding(.top, 60)
+        .id(DetailsStage.below)
+        .padding(.bottom, 72)
+    }
+
     @ViewBuilder
-    private var backdrop: some View {
-        switch look.details {
-        case .backdrop: fullBleedBackdrop
-        case .poster:
-            BlurredArtwork(ref: item.backdropRef ?? item.landscapeRef)
-                .overlay(theme.background.opacity(0.45))
-                .background(theme.background)
-                .ignoresSafeArea()
-        case .minimal: theme.background.ignoresSafeArea()
+    private var castAndCrew: some View {
+        let people = session.extras.people[item.id]
+        if people.map({ !$0.isEmpty }) ?? !extrasSettled {
+            Shelf(title: "Cast & Crew", id: "details.cast", loading: people == nil) {
+                ForEach(people ?? [], id: \.self) { PersonCard(person: $0) }
+            } placeholder: {
+                PersonPlaceholder()
+            }
         }
     }
 
-    /// The artwork at full strength across the top, where no text sits: the fade starts at the
-    /// title, darkest under the rows and down the left, and nothing dims the whole picture.
-    private var fullBleedBackdrop: some View {
-        ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: Int(1920 * scale)) { ArtworkClock.shared?.detailsShown("backdrop") }
-            .overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.15),
-                        .init(color: theme.background.opacity(0.55), location: 0.4),
-                        .init(color: theme.background.opacity(0.88), location: 0.62),
-                        .init(color: theme.background.opacity(0.97), location: 0.85),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
+    @ViewBuilder
+    private var moreLikeThis: some View {
+        let similar = session.extras.similar[item.id]
+        if hasSimilar, similar.map({ !$0.isEmpty }) ?? !extrasSettled {
+            Shelf(title: "More Like This", id: "details.similar", loading: similar == nil) {
+                ForEach(similar ?? []) { ItemCard(item: $0) }
+            } placeholder: {
+                PosterPlaceholder()
             }
-            .overlay {
-                LinearGradient(
-                    stops: [.init(color: theme.background.opacity(0.6), location: 0), .init(color: .clear, location: 0.5)],
-                    startPoint: .leading, endPoint: .trailing
-                )
+        }
+    }
+
+    /// The title's overview when the hero gave another or cut it short, every genre, the facts and
+    /// scores Settings allows, and the file Play starts.
+    @ViewBuilder
+    private var about: some View {
+        let people = session.extras.people[item.id] ?? []
+        let titleFacts = session.extras.facts[item.id] ?? TitleFacts()
+        let genres: [DetailsAbout.Fact] = item.genres.isEmpty ? [] : [("genres", item.genres.count == 1 ? "Genre" : "Genres", item.genres.joined(separator: ", "))]
+        let facts = genres + DetailsFact.allCases.filter { fields.shows(.fact($0)) }.compactMap { fact in
+            fact.entry(item, people: people, facts: titleFacts).map { (fact.rawValue, $0.label, $0.value) }
+        }
+        let overview = item.overview.flatMap { $0.isEmpty || ($0 == heroOverview && !overviewTruncated) ? nil : $0 }
+        let format = fields.shows(.file) ? mediaID.flatMap { session.extras.formats[$0] } : nil
+        if overview != nil || !facts.isEmpty || !scores.isEmpty || format != nil {
+            DetailsAbout(overview: overview, facts: facts, scores: scores,
+                         file: format.map { FileFooter(server: session.account.serverName, format: $0) })
+        }
+    }
+
+    // MARK: Backdrop
+
+    /// The look's artwork with the stage's shading: at `.hero` only under the lockup, at the
+    /// bottom left, with the top half and the right untouched; at `.episodes` down the left and
+    /// along the bottom, behind the lifted lockup and the episodes; at `.below`, blurred and dimmed.
+    private var backdrop: some View {
+        let ref = item.backdropRef ?? item.landscapeRef
+        return ZStack {
+            switch look.details {
+            case .backdrop:
+                ArtworkView(ref: ref, pixelWidth: Int(1920 * scale)) { ArtworkClock.shared?.detailsShown("backdrop") }
+            case .poster:
+                BlurredArtwork(ref: ref).overlay(theme.background.opacity(0.45))
+            case .minimal:
+                EmptyView()
             }
-            .ignoresSafeArea()
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0.52),
+                .init(color: theme.background.opacity(0.28), location: 0.70),
+                .init(color: theme.background.opacity(0.72), location: 0.88),
+                .init(color: theme.background.opacity(0.90), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            RadialGradient(stops: [
+                .init(color: theme.background.opacity(0.58), location: 0),
+                .init(color: theme.background.opacity(0.28), location: 0.45),
+                .init(color: .clear, location: 1),
+            ], center: .bottomLeading, startRadius: 0, endRadius: 1150)
+            ZStack {
+                LinearGradient(stops: [
+                    .init(color: theme.background.opacity(0.68), location: 0),
+                    .init(color: theme.background.opacity(0.54), location: 0.5),
+                    .init(color: theme.background.opacity(0.20), location: 0.8),
+                    .init(color: theme.background.opacity(0.14), location: 1),
+                ], startPoint: .leading, endPoint: .trailing)
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0.55),
+                    .init(color: theme.background.opacity(0.85), location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .opacity(stage == .episodes ? 1 : 0)
+            .animation(.easeOut(duration: 0.3), value: stage)
+            if look.details != .minimal {
+                BlurredArtwork(ref: ref)
+                    .overlay(theme.background.opacity(0.84))
+                    .opacity(stage == .below ? 1 : 0)
+                    .animation(.easeOut(duration: 0.35), value: stage)
+            }
+        }
+        .background(theme.background)
+        .ignoresSafeArea()
     }
 }
 
@@ -503,7 +584,7 @@ struct DetailsRoute {
 
 /// Season tabs over that season's episodes, opening at the selected episode's season with that
 /// episode in view and marked. Focus coming into the episodes lands on it, and focus moving
-/// along them selects each, so the page above describes the episode under focus. Moving focus onto a
+/// along them selects each, so the lockup above describes the episode under focus. Moving focus onto a
 /// tab switches season; a long press on a tab marks the whole season watched or unwatched.
 private struct SeasonsSection: View {
     let seasons: [MediaItem]
@@ -531,7 +612,7 @@ private struct SeasonsSection: View {
 
     var body: some View {
         let shown = season.flatMap { episodesBySeason[$0] } ?? []
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             SeasonTabs(seasons: seasons.map { ($0.id, $0.name) }, selected: $season) { id in
                 if let season = seasons.first(where: { $0.id == id }) {
                     Button(season.userData.played ? "Mark Season Unwatched" : "Mark Season Watched") { togglePlayed(season) }
@@ -566,10 +647,10 @@ private struct SeasonsSection: View {
 }
 
 private extension MediaItem {
-    /// Infuse's heading for an episode: "S9 • E1 - Title"; nil for anything else.
+    /// An episode's heading, "S2 · E1 — Chapter 2"; nil for anything else.
     var episodeHeading: String? {
         guard let episode else { return nil }
-        let number = [episode.season.map { "S\($0)" }, episode.number.map { "E\($0)" }].compactMap { $0 }.joined(separator: " • ")
-        return number.isEmpty ? name : "\(number) - \(name)"
+        let number = [episode.season.map { "S\($0)" }, episode.number.map { "E\($0)" }].compactMap { $0 }.joined(separator: " · ")
+        return number.isEmpty ? name : "\(number) — \(name)"
     }
 }
