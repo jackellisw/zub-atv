@@ -317,23 +317,32 @@ struct DetailsView: View {
         case .backdrop: fullBleedBackdrop
         case .poster:
             BlurredArtwork(ref: item.backdropRef ?? item.landscapeRef)
-                .overlay(theme.background.opacity(0.6))
+                .overlay(theme.background.opacity(0.45))
                 .background(theme.background)
                 .ignoresSafeArea()
         case .minimal: theme.background.ignoresSafeArea()
         }
     }
 
+    /// The artwork at full strength where no text sits: the fade starts under the text, at the
+    /// bottom and down the left, and nothing dims the whole picture.
     private var fullBleedBackdrop: some View {
         ArtworkView(ref: item.backdropRef ?? item.landscapeRef, pixelWidth: Int(1920 * scale)) { ArtworkClock.shared?.detailsShown("backdrop") }
             .overlay {
                 LinearGradient(
-                    stops: [.init(color: theme.background.opacity(0.2), location: 0), .init(color: theme.background.opacity(0.97), location: 0.85)],
+                    stops: [
+                        .init(color: .clear, location: 0.4),
+                        .init(color: theme.background.opacity(0.6), location: 0.68),
+                        .init(color: theme.background.opacity(0.95), location: 0.95),
+                    ],
                     startPoint: .top, endPoint: .bottom
                 )
             }
             .overlay {
-                LinearGradient(colors: [theme.background.opacity(0.8), .clear], startPoint: .leading, endPoint: .center)
+                LinearGradient(
+                    stops: [.init(color: theme.background.opacity(0.55), location: 0), .init(color: .clear, location: 0.45)],
+                    startPoint: .leading, endPoint: .trailing
+                )
             }
             .ignoresSafeArea()
     }
