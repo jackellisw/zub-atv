@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import ZenCore
 import ZenPlayer
 
@@ -11,6 +12,15 @@ struct PlayerOverlay: View {
 
     private var mode: ControlsMode { controller.controls.mode }
     private var barFocused: Bool { if case .buttons = mode { true } else { false } }
+
+    /// Neither engine holds off the screensaver on its own: mpv knows nothing of tvOS, and
+    /// AVPlayer only does so when it is bound to AVPlayerViewController. Paused lets it come back.
+    private var keepsAwake: Bool {
+        switch controller.engine.state {
+        case .loading, .playing, .buffering: true
+        case .idle, .paused, .ended, .failed: false
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -40,6 +50,9 @@ struct PlayerOverlay: View {
         .animation(.easeOut(duration: 0.2), value: controller.overlay.card)
         .task { await controller.run() }
         .onChange(of: barFocused) { modeChanged() }
+        .onChange(of: keepsAwake, initial: true) { _, awake in
+            UIApplication.shared.isIdleTimerDisabled = awake
+        }
         .onChange(of: controller.end) { _, end in
             if let end { ended(end) }
         }

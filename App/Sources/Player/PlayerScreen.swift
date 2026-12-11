@@ -91,6 +91,7 @@ final class PlayerViewController: UIViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        UIApplication.shared.isIdleTimerDisabled = false
         // Dismissed from outside: still report where playback stopped.
         controller.exit()
     }
