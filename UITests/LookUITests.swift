@@ -56,8 +56,7 @@ final class LookUITests: XCTestCase {
         launchSignedIn(app, to: server)
         homeRow("Next Up", in: app)
 
-        openTab("Settings", showing: app.buttons["look.customize"], in: app)
-        select(app.buttons["look.customize"], in: app)
+        openSettings("settings.page.look", "look.customize", in: app)
         let nextUp = app.buttons["look.row.Next Up"]
         select(nextUp, in: app)
         XCTAssert(waitUntil(nextUp.value as? String == "Hidden"), "Next Up did not hide")
@@ -86,8 +85,8 @@ final class LookUITests: XCTestCase {
         app.launch()
         XCTAssert(app.otherElements["home.Movies"].appears(within: 30), "Home did not come back after the relaunch")
         expectCustomHome()
-        openTab("Settings", showing: app.buttons["look.customize"], in: app)
-        XCTAssert(app.buttons["look.preset.Mine"].exists, "the saved preset is gone after the relaunch")
+        openSettings("settings.page.look", "look.preset", in: app)
+        XCTAssert(app.buttons["look.preset.Mine"].appears(within: 5), "the saved preset is gone after the relaunch")
     }
 
     /// Movies first, above the banner; Next Up hidden, so Recently Added follows Continue Watching.

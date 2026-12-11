@@ -2,38 +2,6 @@ import SwiftUI
 import ZenCore
 import ZenLook
 
-/// Settings' Look section: apply a preset in one press, or open the editor.
-struct LookSection: View {
-    @Environment(PresetStore.self) private var presets
-    @Environment(Session.self) private var session
-    @Environment(\.theme) private var theme
-    @State private var editing = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Look")
-                .font(.system(size: 29))
-                .foregroundStyle(theme.secondaryText)
-            // Customize leads, so it stays at the left edge however many presets follow, with
-            // the sections below it a press away.
-            HStack(spacing: 18) {
-                Button { editing = true } label: {
-                    Label("Customize", systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(CompactButtonStyle())
-                .accessibilityIdentifier("look.customize")
-                PresetChips()
-            }
-            .focusSection()
-        }
-        .fullScreenCover(isPresented: $editing) {
-            LookEditor()
-                .environment(presets)
-                .environment(session)
-        }
-    }
-}
-
 /// Every preset as a chip; pressing one applies it.
 private struct PresetChips: View {
     @Environment(PresetStore.self) private var presets

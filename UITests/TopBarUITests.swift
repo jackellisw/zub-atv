@@ -52,12 +52,12 @@ final class TopBarUITests: XCTestCase {
         XCTAssert(shows.appears(within: 5), "Shows did not come back to the top bar")
     }
 
-    /// Settings → Top Bar: flips `library`'s switch to `shown`.
+    /// Settings → Top Bar: turns `library`'s switch to `shown`.
     private func setShown(_ shown: Bool, _ library: String, file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.buttons["settings.topBar.\(library)"]
-        openTab("Settings", showing: toggle, in: app, file: file, line: line)
-        if (toggle.value as? String == "Shown") != shown { select(toggle, in: app, file: file, line: line) }
-        XCTAssert(waitUntil(toggle.value as? String == (shown ? "Shown" : "Hidden"), timeout: 5),
+        openSettings("settings.page.topBar", in: app, file: file, line: line)
+        if (toggle.value as? String == "On") != shown { select(toggle, in: app, file: file, line: line) }
+        XCTAssert(waitUntil(toggle.value as? String == (shown ? "On" : "Off"), timeout: 5),
                   "\(library) reads \(toggle.value ?? "nothing")", file: file, line: line)
     }
 }

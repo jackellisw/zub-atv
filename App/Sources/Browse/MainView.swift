@@ -19,6 +19,8 @@ struct MainView: View {
     }
 
     @State private var section = Section.home
+    /// The Settings pages open, kept like every other section's stack.
+    @State private var settingsPath: [SettingsRoute] = []
     /// Focus is inside a section's page rather than on the navigation.
     @FocusedValue(\.inSection) private var inSection
     @Environment(TopBarLibraries.self) private var topBar
@@ -74,7 +76,7 @@ struct MainView: View {
                 }
             }
             Tab(value: Section.settings) {
-                SettingsView().section()
+                SettingsView(path: $settingsPath).section()
             } label: {
                 Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly)
             }

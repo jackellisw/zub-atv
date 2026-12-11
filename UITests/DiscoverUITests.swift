@@ -299,16 +299,15 @@ final class DiscoverUITests: XCTestCase {
         launchSignedIn(app, to: server)
         homeRow("Recently Added", in: app)
 
-        openTab("Settings", showing: app.textFields["seerr.address"], in: app)
+        openSettings("settings.page.requests", in: app)
         XCTAssertEqual(app.textFields["seerr.address"].value as? String, seerr.url, "the address should start as Jellyfin's host on Seerr's port")
         signInToSeerr(in: app)
         XCTAssert(app.tabBars.buttons["Discover"].appears(within: 5), "no Discover tab after the Seerr sign-in")
-        // Sign Out replacing Sign In and the new tab move focus; start again from the tab bar.
-        openTab("Settings", showing: app.textFields["addons.link"], in: app)
+        openSettings("settings.page.addons", in: app)
 
         type(SeerrTestServer.addonURL, into: app.textFields["addons.link"], in: app)
         select(app.buttons["addons.install"], in: app)
-        let row = app.descendants(matching: .any)["addon.row"]
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'addons.installed.'")).firstMatch
         XCTAssert(row.appears(within: 15), "the addon did not install: \(app.staticTexts["addons.error"].exists ? app.staticTexts["addons.error"].label : "")")
         XCTAssert(row.label.contains("Zen Test Addon"), "addon row reads \(row.label)")
         settle()

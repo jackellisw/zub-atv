@@ -53,7 +53,7 @@ changed_classes() { # ref
           Packages/ZenKit/Sources/ZenLook/*) echo LookUITests DetailsUITests HeroUITests ;;
         App/Sources/Browse/LibraryGridView.swift | App/Sources/Browse/LibraryView.swift | App/Sources/Browse/LetterRail.swift | \
           App/Sources/Browse/PosterGrid.swift) echo BrowseUITests LookUITests LibrarySectionsUITests ;;
-        App/Sources/Browse/SettingsView.swift) echo LookUITests EmbyUITests DiscoverUITests LibrarySectionsUITests ;;
+        App/Sources/Browse/SettingsView.swift | App/Sources/Settings/*) echo LookUITests EmbyUITests DiscoverUITests LibrarySectionsUITests NavigationUITests TopBarUITests ;;
         App/* | Packages/ZenKit/Sources/* | Packages/ZenKit/Package.* | UITests/* | project.yml | Config/* | \
           scripts/ui-test.sh | scripts/test-server/up.sh) echo "${ALL[@]}" ;;
       esac

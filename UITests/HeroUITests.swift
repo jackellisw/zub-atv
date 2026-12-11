@@ -114,8 +114,7 @@ final class HeroUITests: XCTestCase {
         XCTAssert(waitUntil(abs(self.hero.frame.minY - top) < 2, timeout: 3), "Home should scroll back to the top, banner at \(hero.frame.minY) not \(top)")
 
         // Signing out of Seerr brings the library's titles back.
-        openTab("Settings", showing: app.buttons["seerr.signOut"], in: app)
-        select(app.buttons["seerr.signOut"], in: app)
+        openSettings("settings.page.requests", "seerr.signOut", in: app)
         XCTAssert(app.buttons["seerr.signIn"].appears(within: 10), "Seerr did not sign out")
         backToTabBar("Settings", in: app)
         showHome()
@@ -127,8 +126,7 @@ final class HeroUITests: XCTestCase {
         launchSignedIn(app, to: server)
         XCTAssert(hero.appears(within: 30), "no hero banner on Home")
 
-        openTab("Settings", showing: app.buttons["look.customize"], in: app)
-        select(app.buttons["look.customize"], in: app)
+        openSettings("settings.page.look", "look.customize", in: app)
         let row = app.buttons["look.row.Featured"]
         XCTAssert(row.appears(within: 5), "Look lists no Featured row")
         XCTAssertLessThan(row.frame.minY, app.buttons["look.row.Continue Watching"].frame.minY, "Featured should lead the rows")
