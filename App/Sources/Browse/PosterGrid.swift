@@ -27,8 +27,10 @@ struct PosterGrid: UIViewControllerRepresentable {
         // A disabled grid (the Look editor's preview) takes no focus.
         grid.isFocusable = context.environment.isEnabled
         grid.apply(look)
-        grid.show(items)
-        controller.index(indexed ? items.map(\.sortName) : nil)
+        let changed = grid.show(items)
+        if changed || controller.isIndexed != indexed {
+            controller.index(indexed ? items.map(\.sortName) : nil)
+        }
     }
 }
 
@@ -151,15 +153,32 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     /// Artwork fetched ahead of the cells that will show it, until they have been on
     /// screen and left, or the grid calls the prefetch off.
     private var prefetching: [ItemID: Task<Void, Never>] = [:]
+    private var cachedRendition: (scale: CGFloat, look: GridLook, value: ArtworkRendition)?
+    private var cachedColors: (look: GridLook, focused: UIColor, unfocused: UIColor)?
 
     private var rendition: ArtworkRendition {
+        let scale = traitCollection.displayScale
+        if let cached = cachedRendition, cached.scale == scale, cached.look == look {
+            return cached.value
+        }
         // Decoded for the size focus grows the artwork to, with the corners cut to match.
-        let pixels = traitCollection.displayScale * look.focusScale
-        return ArtworkRendition(
+        let pixels = scale * look.focusScale
+        let value = ArtworkRendition(
             width: Int((look.artworkWidth * pixels).rounded(.up)), cornerRadius: Int(look.cornerRadius * pixels),
             size: CGSize(width: look.artworkWidth, height: look.artworkWidth * look.aspect),
             pointRadius: look.cornerRadius, placeholder: look.palette.surface.uiColor
         )
+        cachedRendition = (scale, look, value)
+        return value
+    }
+
+    private var titleColors: (focused: UIColor, unfocused: UIColor) {
+        if let cached = cachedColors, cached.look == look {
+            return (cached.focused, cached.unfocused)
+        }
+        let pair = (look.palette.text.uiColor, look.palette.secondaryText.uiColor)
+        cachedColors = (look, pair.0, pair.1)
+        return pair
     }
 
     init(artwork: ArtworkCache, look: GridLook, accessibilityID: String) {
@@ -178,7 +197,7 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
         collectionView.remembersLastFocusedIndexPath = true
         let card = UICollectionView.CellRegistration<PosterCell, ItemID> { [weak self] cell, _, id in
             guard let self, let item = items[id] else { return }
-            cell.show(item, ref: look.artwork(for: item), artwork: artwork, rendition: rendition, look: look)
+            cell.show(item, ref: look.artwork(for: item), artwork: artwork, rendition: rendition, look: look, colors: titleColors)
         }
         let row = UICollectionView.CellRegistration<ListCell, ItemID> { [weak self] cell, _, id in
             guard let self, let item = items[id] else { return }
@@ -203,10 +222,12 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
 
     /// Shows `newItems` in their order. Cells whose item changed (watched state,
     /// artwork) are refilled in place; a new order starts again from the top.
-    func show(_ newItems: [MediaItem]) {
+    /// Returns true when the order or contents changed.
+    @discardableResult
+    func show(_ newItems: [MediaItem]) -> Bool {
         let newOrder = newItems.map(\.id)
         let changed = newItems.filter { item in items[item.id].map { $0 != item } ?? false }.map(\.id)
-        guard newOrder != order || !changed.isEmpty else { return }
+        guard newOrder != order || !changed.isEmpty else { return false }
         let reordered = !order.isEmpty && newOrder != order && Set(newOrder) == Set(order)
         items = Dictionary(uniqueKeysWithValues: newItems.map { ($0.id, $0) })
         order = newOrder
@@ -218,6 +239,7 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
         if reordered, !newOrder.isEmpty {
             collectionView.scrollToItem(at: IndexPath(item: 0, section: 0), at: .top, animated: false)
         }
+        return true
     }
 
     override func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
@@ -235,8 +257,9 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
             guard let ref = items[id].flatMap(look.artwork(for:)),
                   artwork.cachedImage(ref, width: rendition.width, cornerRadius: rendition.cornerRadius) == nil
             else { continue }
-            prefetching[id] = Task { [artwork] in
+            prefetching[id] = Task { [weak self, artwork] in
                 _ = try? await artwork.image(ref, width: rendition.width, cornerRadius: rendition.cornerRadius, priority: .prefetch)
+                self?.prefetching[id] = nil
             }
         }
     }
@@ -343,18 +366,24 @@ private final class ArtworkLoader {
         loading = nil
     }
 
+    private static var lastPlaceholder: (rendition: ArtworkRendition, image: UIImage)?
     private static var placeholders: [String: UIImage] = [:]
 
     /// A rounded, faint card the size of the artwork.
     private static func placeholder(_ rendition: ArtworkRendition) -> UIImage {
+        if let last = lastPlaceholder, last.rendition == rendition { return last.image }
         let size = rendition.size
         let key = "\(size.width)x\(size.height)r\(rendition.pointRadius)c\(rendition.placeholder.hash)"
-        if let image = placeholders[key] { return image }
+        if let image = placeholders[key] {
+            lastPlaceholder = (rendition, image)
+            return image
+        }
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             rendition.placeholder.setFill()
             UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: rendition.pointRadius).fill()
         }
         placeholders[key] = image
+        lastPlaceholder = (rendition, image)
         return image
     }
 }
@@ -378,6 +407,8 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
     fileprivate lazy var loader = ArtworkLoader(image)
     private var aspect: NSLayoutConstraint!
     private var look: GridLook?
+    private var focusedColor: UIColor = .white
+    private var unfocusedColor: UIColor = .lightGray
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -469,7 +500,7 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         super.didUpdateFocus(in: context, with: coordinator)
         guard let look else { return }
         let focused = isFocused
-        let color = Self.titleColor(look, focused: focused)
+        let color = focused ? focusedColor : unfocusedColor
         coordinator.addCoordinatedAnimations({
             self.title.textColor = color
             switch look.focus {
@@ -494,13 +525,14 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         loader.check(growth: focused / image.bounds.width)
     }
 
-    private static func titleColor(_ look: GridLook, focused: Bool) -> UIColor {
-        focused ? look.palette.text.uiColor : look.palette.secondaryText.uiColor
-    }
-
-    func show(_ item: MediaItem, ref: ImageRef?, artwork: ArtworkCache, rendition: ArtworkRendition, look: GridLook) {
+    func show(
+        _ item: MediaItem, ref: ImageRef?, artwork: ArtworkCache, rendition: ArtworkRendition, look: GridLook,
+        colors: (focused: UIColor, unfocused: UIColor)
+    ) {
         if self.look != look {
             self.look = look
+            focusedColor = colors.focused
+            unfocusedColor = colors.unfocused
             title.isHidden = look.captions != .under
             if look.captions == .inside, inside == nil { inside = makeInside() }
             inside?.fade.isHidden = look.captions != .inside
@@ -516,13 +548,16 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
             title.transform = .identity
             image.layer.borderWidth = 0
         }
-        title.textColor = Self.titleColor(look, focused: isFocused)
-        title.text = item.name
-        inside?.title.text = item.name
+        let targetColor = isFocused ? focusedColor : unfocusedColor
+        if title.textColor !== targetColor { title.textColor = targetColor }
+        if title.text != item.name { title.text = item.name }
+        if inside?.title.text != item.name { inside?.title.text = item.name }
         accessibilityLabel = item.name
-        watched.isHidden = !item.userData.played
-        progress.isHidden = item.progress == nil
-        progress.progress = Float(item.progress ?? 0)
+        let hideWatched = !item.userData.played
+        if watched.isHidden != hideWatched { watched.isHidden = hideWatched }
+        let hideProgress = item.progress == nil
+        if progress.isHidden != hideProgress { progress.isHidden = hideProgress }
+        if !hideProgress { progress.progress = Float(item.progress ?? 0) }
         if aspect.multiplier != look.aspect {
             aspect.isActive = false
             aspect = image.heightAnchor.constraint(equalTo: image.widthAnchor, multiplier: look.aspect)
@@ -530,7 +565,8 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         }
         // A landscape card falls back to a poster when the item has no wide artwork;
         // only then is the view clipped, since the poster is taller than the card.
-        image.clipsToBounds = look.style == .landscape && ref?.kind == .primary && item.kind != .episode
+        let clip = look.style == .landscape && ref?.kind == .primary && item.kind != .episode
+        if image.clipsToBounds != clip { image.clipsToBounds = clip }
         loader.load(ref, artwork: artwork, rendition: rendition)
     }
 }
@@ -616,7 +652,7 @@ final class ListCell: UICollectionViewCell, ArtworkCell {
         accessibilityLabel = item.name
         var parts: [String] = []
         if let year = item.year { parts.append(String(year)) }
-        if let rating = item.communityRating { parts.append("★ \(rating.formatted(.number.precision(.fractionLength(1))))") }
+        if let rating = item.communityRating { parts.append(String(format: "★ %.1f", rating)) }
         if let unplayed = item.userData.unplayedCount, unplayed > 0 { parts.append("\(unplayed) unwatched") }
         else if let runtime = item.runtime { parts.append(Format.runtime(runtime)) }
         facts.text = parts.joined(separator: "  ·  ")

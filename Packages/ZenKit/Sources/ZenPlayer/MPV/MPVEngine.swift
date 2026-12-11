@@ -2,6 +2,7 @@
 import Libmpv
 import Observation
 import os
+import Synchronization
 import UIKit
 import ZenCore
 
@@ -17,6 +18,13 @@ public final class MPVEngine: PlayerEngine {
     public private(set) var stats = PlayerStats()
     public var videoView: UIView { view }
 
+    @ObservationIgnored public var collectsStats = false {
+        didSet { if collectsStats && !oldValue { Task { await refreshStats() } } }
+    }
+    @ObservationIgnored public var observesBuffer = false {
+        didSet { if observesBuffer && !oldValue && !collectsStats { Task { await refreshBufferOnly() } } }
+    }
+
     private let view = MPVVideoView()
     private let mpv: MPVHandle?
     private let pump = EventPump()
@@ -28,6 +36,10 @@ public final class MPVEngine: PlayerEngine {
     @ObservationIgnored private var tracks: MPVTrackList?
     @ObservationIgnored private var pendingAudio: TrackChoice?
     @ObservationIgnored private var pendingSubtitle: TrackChoice?
+    @ObservationIgnored private var addedSidecars: Set<Int> = []
+    @ObservationIgnored private var deferredSidecarsAdded = false
+    @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var rawTime: TimeInterval = 0
     @ObservationIgnored private var loadStart: ContinuousClock.Instant?
     @ObservationIgnored private var seekStart: ContinuousClock.Instant?
     @ObservationIgnored private var statsTask: Task<Void, Never>?
@@ -45,10 +57,16 @@ public final class MPVEngine: PlayerEngine {
         pump.engine = self
         mpv.setWakeup(Unmanaged.passRetained(pump).toOpaque()) { context in
             let address = UInt(bitPattern: context)
+            guard let pointer = UnsafeRawPointer(bitPattern: address) else { return }
+            let pump = Unmanaged<EventPump>.fromOpaque(pointer).takeUnretainedValue()
+            // Coalesce wakeups so at most one drain block is queued on the main thread at a time.
+            guard pump.trySchedule() else { return }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let pointer = UnsafeRawPointer(bitPattern: address) else { return }
-                    Unmanaged<EventPump>.fromOpaque(pointer).takeUnretainedValue().engine?.drainEvents()
+                    let pump = Unmanaged<EventPump>.fromOpaque(pointer).takeUnretainedValue()
+                    pump.clearScheduled()
+                    pump.engine?.drainEvents()
                 }
             }
         }
@@ -56,7 +74,11 @@ public final class MPVEngine: PlayerEngine {
         for (name, value) in MPVOptions.startup(shaderCache: Self.shaderCache()) where mpv.setOption(name, value) < 0 {
             log.error("mpv option \(name, privacy: .public)=\(value, privacy: .public) rejected")
         }
+        #if DEBUG
         mpv.requestLogMessages(minLevel: "info")
+        #else
+        mpv.requestLogMessages(minLevel: "warn")
+        #endif
         let status = mpv.initialize()
         guard status >= 0 else {
             playback.phase = .failed(.engineUnavailable(MPVHandle.errorString(status)))
@@ -85,7 +107,11 @@ public final class MPVEngine: PlayerEngine {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
-                await self.refreshStats()
+                if self.collectsStats {
+                    await self.refreshStats()
+                } else if self.observesBuffer {
+                    await self.refreshBufferOnly()
+                }
             }
         }
     }
@@ -104,11 +130,16 @@ public final class MPVEngine: PlayerEngine {
     }
 
     public func load(_ source: PlaybackSource) {
-        guard let mpv else { return }
+        guard mpv != nil else { return }
+        loadGeneration += 1
+        let generation = loadGeneration
         self.source = source
         tracks = nil
         pendingAudio = nil
         pendingSubtitle = nil
+        addedSidecars = []
+        deferredSidecarsAdded = false
+        rawTime = source.startPosition
         currentTime = source.startPosition
         duration = source.runtime
         bufferedRange = nil
@@ -119,31 +150,81 @@ public final class MPVEngine: PlayerEngine {
         loadStart = .now
         playback = EnginePlayback(phase: .opening)
 
+        // Defer `loadfile` by one main-actor turn so remembered `selectAudio`/`selectSubtitle`
+        // choices made right after `load` are passed straight into `loadfile`, avoiding a
+        // redundant audio pipeline setup (~200 ms saved on non-default audio tracks).
+        Task { [weak self] in
+            self?.open(generation)
+        }
+    }
+
+    private func open(_ generation: Int) {
+        guard generation == loadGeneration, let mpv, let source else { return }
         mpv.command(["set", "pause", "no"])
         mpv.command(["change-list", "http-header-fields", "clr", ""])
         for (name, value) in source.headers.sorted(by: { $0.key < $1.key }) {
             mpv.command(["change-list", "http-header-fields", "append", "\(name): \(value)"])
         }
-        var options = ["aid=auto", "sid=auto"]
+        var options = [initialAudioOption(for: source), initialSubtitleOption(for: source)]
         if source.startPosition > 0 { options.append("start=\(source.startPosition)") }
         mpv.command(["loadfile", source.url.absoluteString, "replace", "-1", options.joined(separator: ",")])
     }
 
+    private func initialAudioOption(for source: PlaybackSource) -> String {
+        switch pendingAudio {
+        case .off?:
+            return "aid=no"
+        case .stream(let index)?:
+            if let ordinal = source.audio.firstIndex(where: { $0.index == index }) {
+                return "aid=\(ordinal + 1)"
+            }
+            return "aid=auto"
+        case nil:
+            return "aid=auto"
+        }
+    }
+
+    private func initialSubtitleOption(for source: PlaybackSource) -> String {
+        switch pendingSubtitle {
+        case .off?:
+            return "sid=no"
+        case .stream(let index)?:
+            if let track = source.subtitles.first(where: { $0.index == index }), track.externalURL != nil {
+                // External sidecar will be added and selected on FILE_LOADED.
+                return "sid=no"
+            }
+            let embedded = source.subtitles.filter { $0.externalURL == nil }
+            if let ordinal = embedded.firstIndex(where: { $0.index == index }) {
+                return "sid=\(ordinal + 1)"
+            }
+            return "sid=auto"
+        case nil:
+            return "sid=auto"
+        }
+    }
+
     public func play() { mpv?.command(["set", "pause", "no"]) }
 
-    public func pause() { mpv?.command(["set", "pause", "yes"]) }
+    public func pause() {
+        currentTime = rawTime
+        mpv?.command(["set", "pause", "yes"])
+    }
 
     public func seek(to time: TimeInterval) {
         seekStart = .now
         stats.seeks += 1
-        currentTime = max(0, time)
+        let clamped = max(0, time)
+        rawTime = clamped
+        currentTime = clamped
         mpv?.command(["seek", String(time), "absolute"])
     }
 
     public func seek(by offset: TimeInterval) {
         seekStart = .now
         stats.seeks += 1
-        currentTime = max(0, currentTime + offset)
+        let clamped = max(0, rawTime + offset)
+        rawTime = clamped
+        currentTime = clamped
         mpv?.command(["seek", String(offset), "relative"])
     }
 
@@ -154,17 +235,24 @@ public final class MPVEngine: PlayerEngine {
 
     public func selectSubtitle(_ index: Int?) {
         pendingSubtitle = index.map(TrackChoice.stream) ?? .off
+        if case .stream(let idx) = pendingSubtitle, playback.fileIsOpen {
+            addSidecarIfNeeded(idx, select: true)
+        }
         applyPendingSelections()
     }
 
     public func stop() {
+        loadGeneration += 1
         mpv?.command(["stop"])
         source = nil
         tracks = nil
         pendingAudio = nil
         pendingSubtitle = nil
+        addedSidecars = []
+        deferredSidecarsAdded = false
         loadStart = nil
         seekStart = nil
+        rawTime = 0
         currentTime = 0
         duration = nil
         bufferedRange = nil
@@ -193,9 +281,10 @@ public final class MPVEngine: PlayerEngine {
             playback.phase = .opened
             milestone("file loaded")
             if let json = mpv?.string("track-list") { tracksChanged(json) }
-            for subtitle in source?.subtitles ?? [] {
-                guard let url = subtitle.externalURL else { continue }
-                mpv?.command(["sub-add", url.absoluteString, "auto", subtitle.title ?? "", subtitle.language ?? ""])
+            // Only fetch the selected external subtitle before the first frame; non-selected
+            // sidecars load after PLAYBACK_RESTART so they never compete with initial buffering.
+            if case .stream(let index) = pendingSubtitle {
+                addSidecarIfNeeded(index, select: true)
             }
         case MPV_EVENT_VIDEO_RECONFIG:
             milestone("video configured")
@@ -223,15 +312,46 @@ public final class MPVEngine: PlayerEngine {
         }
     }
 
+    private func addSidecarIfNeeded(_ index: Int, select: Bool) {
+        guard !addedSidecars.contains(index),
+              let subtitle = source?.subtitles.first(where: { $0.index == index }),
+              let url = subtitle.externalURL
+        else { return }
+        addedSidecars.insert(index)
+        mpv?.command(["sub-add", url.absoluteString, select ? "select" : "auto", subtitle.title ?? "", subtitle.language ?? ""])
+    }
+
+    private func addRemainingSidecars() {
+        guard !deferredSidecarsAdded else { return }
+        deferredSidecarsAdded = true
+        for subtitle in source?.subtitles ?? [] where subtitle.externalURL != nil {
+            addSidecarIfNeeded(subtitle.index, select: false)
+        }
+    }
+
     private func propertyChanged(_ name: String, _ format: mpv_format, _ data: UnsafeMutableRawPointer?) {
         let flag = format == MPV_FORMAT_FLAG && data?.load(as: Int32.self) == 1
         let double = format == MPV_FORMAT_DOUBLE ? data?.load(as: Double.self) : nil
         switch name {
-        case "pause": playback.paused = flag
+        case "pause":
+            playback.paused = flag
+            if flag { currentTime = rawTime }
         case "paused-for-cache": playback.stalled = flag
-        case "seeking": playback.seeking = flag
-        case "eof-reached": playback.ended = flag
-        case "time-pos": if let double { currentTime = double }
+        case "seeking":
+            playback.seeking = flag
+            if !flag { currentTime = rawTime }
+        case "eof-reached":
+            playback.ended = flag
+            if flag { currentTime = rawTime }
+        case "time-pos":
+            if let double {
+                rawTime = double
+                // Throttle observable updates to ~4 Hz during steady playback to avoid
+                // 24-60 Hz SwiftUI redraws while staying exact on seeks and pause.
+                if abs(double - currentTime) >= 0.25 || playback.seeking || playback.paused {
+                    currentTime = double
+                }
+            }
         case "duration": if let double { duration = double }
         case "track-list":
             guard playback.fileIsOpen, format == MPV_FORMAT_STRING, let json = data?.load(as: UnsafePointer<CChar>?.self) else { return }
@@ -247,9 +367,11 @@ public final class MPVEngine: PlayerEngine {
             stats.startupTime = loadStart.duration(to: now)
             self.loadStart = nil
             log.notice("first frame \(Self.ms(self.stats.startupTime), privacy: .public) ms after load")
+            addRemainingSidecars()
         } else if let seekStart {
             stats.lastSeekTime = seekStart.duration(to: now)
             self.seekStart = nil
+            currentTime = rawTime
             log.notice("seek done in \(Self.ms(self.stats.lastSeekTime), privacy: .public) ms")
         }
     }
@@ -272,6 +394,7 @@ public final class MPVEngine: PlayerEngine {
     }
 
     /// A choice made before mpv has opened the file and listed the track waits here.
+    /// Skips sending redundant `set aid`/`set sid` when `loadfile` already opened the right track.
     private func applyPendingSelections() {
         guard playback.fileIsOpen else { return }
         func value(_ choice: TrackChoice, _ kind: MPVTrackList.Kind) -> String? {
@@ -280,25 +403,55 @@ public final class MPVEngine: PlayerEngine {
             case .stream(let index): tracks?.mpvID(forStream: index, kind).map(String.init)
             }
         }
-        if let choice = pendingAudio, let id = value(choice, .audio) {
-            mpv?.command(["set", "aid", id])
-            pendingAudio = nil
+        if let choice = pendingAudio {
+            let alreadySelected: Bool = switch choice {
+            case .off: selectedAudioIndex == nil
+            case .stream(let index): selectedAudioIndex == index
+            }
+            if alreadySelected {
+                pendingAudio = nil
+            } else if let id = value(choice, .audio) {
+                mpv?.command(["set", "aid", id])
+                pendingAudio = nil
+            }
         }
-        if let choice = pendingSubtitle, let id = value(choice, .sub) {
-            mpv?.command(["set", "sid", id])
-            pendingSubtitle = nil
+        if let choice = pendingSubtitle {
+            let alreadySelected: Bool = switch choice {
+            case .off: selectedSubtitleIndex == nil
+            case .stream(let index): selectedSubtitleIndex == index
+            }
+            if alreadySelected {
+                pendingSubtitle = nil
+            } else if let id = value(choice, .sub) {
+                mpv?.command(["set", "sid", id])
+                pendingSubtitle = nil
+            }
         }
     }
 
     private func matchDisplay() {
-        guard let mpv, let window = view.window,
-              let video = MPVProperties(values: mpv.strings(MPVProperties.statsNames)).videoTrack else { return }
-        Task {
-            await display.match(
+        guard let mpv, let window = view.window else { return }
+        let generation = loadGeneration
+        Task { [weak self] in
+            let video = await Task.detached(priority: .userInitiated) {
+                MPVProperties(values: mpv.strings(MPVProperties.videoNames)).videoTrack
+            }.value
+            guard let self, self.loadGeneration == generation, let video else { return }
+            await self.display.match(
                 DisplayCriteria(for: video), in: window,
                 stopVideo: { mpv.command(["set", "vid", "no"]) }, startVideo: { mpv.command(["set", "vid", "auto"]) }
             )
         }
+    }
+
+    private func refreshBufferOnly() async {
+        guard let mpv, playback.phase == .loaded else { return }
+        let stateJSON = await Task.detached(priority: .utility) {
+            mpv.string("demuxer-cache-state")
+        }.value
+        guard playback.phase == .loaded, let stateJSON else { return }
+        let props = MPVProperties(values: ["demuxer-cache-state": stateJSON])
+        bufferedRange = props.bufferedRange(at: rawTime)
     }
 
     private func refreshStats() async {
@@ -312,7 +465,7 @@ public final class MPVEngine: PlayerEngine {
         next.lastSeekTime = stats.lastSeekTime
         next.seeks = stats.seeks
         stats = next
-        bufferedRange = props.bufferedRange(at: currentTime)
+        bufferedRange = props.bufferedRange(at: rawTime)
     }
 
     private static func shaderCache() -> URL {
@@ -326,10 +479,23 @@ public final class MPVEngine: PlayerEngine {
 
 private let log = Logger(subsystem: "ZenPlayer", category: "mpv")
 
-/// Carries mpv's wakeup callback to the main actor without keeping the engine alive.
-@MainActor
-private final class EventPump {
-    weak var engine: MPVEngine?
+/// Carries mpv's wakeup callback to the main actor without keeping the engine alive,
+/// coalescing multiple wakeups into a single main-queue drain.
+private final class EventPump: @unchecked Sendable {
+    @MainActor weak var engine: MPVEngine?
+    private let scheduled = Mutex(false)
+
+    func trySchedule() -> Bool {
+        scheduled.withLock { isScheduled in
+            if isScheduled { return false }
+            isScheduled = true
+            return true
+        }
+    }
+
+    func clearScheduled() {
+        scheduled.withLock { $0 = false }
+    }
 }
 
 /// Backs the view with the CAMetalLayer that MoltenVK presents into.

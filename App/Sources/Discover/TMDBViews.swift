@@ -1,6 +1,7 @@
 import ImageIO
 import SeerrKit
 import SwiftUI
+import Synchronization
 import ZenDiscover
 import ZenLook
 
@@ -67,8 +68,13 @@ final class RemoteImageCache: Sendable {
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = URLCache(memoryCapacity: 0, diskCapacity: 256 << 20, directory: .cachesDirectory.appending(path: "TMDB"))
+        configuration.httpMaximumConnectionsPerHost = 8
         return URLSession(configuration: configuration)
     }()
+
+    /// Coalesces concurrent loads for the same (url, size) so e.g. HeroBanner and HeroGlass
+    /// never download and decode the same 4K backdrop twice.
+    private let inFlight = Mutex<[String: Task<CGImage?, Never>]>([:])
 
     /// The image decoded with its longer side `pixels` long.
     func image(_ url: URL, pixels: Int) async -> CGImage? {
@@ -77,33 +83,52 @@ final class RemoteImageCache: Sendable {
 
     /// The image decoded `width` pixels wide.
     func image(_ url: URL, width: Int) async -> CGImage? {
-        await load(url, key: "w\(width) \(url.absoluteString)") { data in
-            Self.longSide(data, width: width).flatMap { Self.downsample(data, pixels: $0) }
-        }
+        await load(url, key: "w\(width) \(url.absoluteString)") { Self.downsample($0, width: width) }
     }
 
     private func load(_ url: URL, key: String, decode: @escaping @Sendable (Data) -> CGImage?) async -> CGImage? {
-        guard let (data, response) = try? await session.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let image = await Task.detached(operation: { decode(data) }).value
-        else { return nil }
-        memory.setObject(Entry(image), forKey: key as NSString, cost: image.bytesPerRow * image.height)
-        return image
+        if let hit = memory.object(forKey: key as NSString)?.image { return hit }
+        let task: Task<CGImage?, Never> = inFlight.withLock { map in
+            if let existing = map[key] { return existing }
+            let session = self.session
+            let memory = self.memory
+            let newTask = Task.detached(priority: .userInitiated) { [weak self] () -> CGImage? in
+                defer { self?.inFlight.withLock { _ = $0.removeValue(forKey: key) } }
+                guard let (data, response) = try? await session.data(from: url),
+                      (response as? HTTPURLResponse)?.statusCode == 200,
+                      let image = decode(data)
+                else { return nil }
+                memory.setObject(Entry(image), forKey: key as NSString, cost: image.bytesPerRow * image.height)
+                return image
+            }
+            map[key] = newTask
+            return newTask
+        }
+        return await task.value
     }
 
-    /// The longer side of the image scaled to `width` pixels wide.
-    private static func longSide(_ data: Data, width: Int) -> Int? {
+    /// Single-pass decode scaled to `width` pixels wide (avoids creating CGImageSource twice).
+    private static func downsample(_ data: Data, width: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let sourceWidth = properties[kCGImagePropertyPixelWidth] as? Int,
               let sourceHeight = properties[kCGImagePropertyPixelHeight] as? Int,
               sourceWidth > 0
         else { return nil }
-        return max(width, Int((Double(width) * Double(sourceHeight) / Double(sourceWidth)).rounded()))
+        let orientation = (properties[kCGImagePropertyOrientation] as? Int) ?? 1
+        if sourceWidth <= width && orientation == 1 {
+            return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        }
+        let longSide = max(width, Int((Double(width) * Double(sourceHeight) / Double(sourceWidth)).rounded()))
+        return downsample(source, pixels: longSide)
     }
 
     private static func downsample(_ data: Data, pixels: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return downsample(source, pixels: pixels)
+    }
+
+    private static func downsample(_ source: CGImageSource, pixels: Int) -> CGImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceThumbnailMaxPixelSize: pixels,

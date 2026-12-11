@@ -14,7 +14,7 @@ struct LibraryView: View {
     @Environment(Session.self) private var session
     @Environment(\.theme) private var theme
     @Environment(\.look) private var look
-    @State private var recent: [MediaItem] = []
+    @State private var recentCards: [RecentlyAdded] = []
     @State private var resuming: [MediaItem] = []
 
     /// What the TMDB rows load for: the rows themselves, and the Seerr sign-in they load through.
@@ -27,8 +27,14 @@ struct LibraryView: View {
         let discover = session.discover
         let page = LibrarySection.page(for: library.kind, region: discover.region, discovers: session.seerr.client != nil)
         let rows = page.compactMap { if case .discover(let row) = $0 { row } else { nil } }
-        let filled = Set([LibrarySection.recentlyAdded, .continueWatching].filter { !items($0).isEmpty })
-        let shown = LibrarySection.shown(page, filled: filled, titles: discover.pages.mapValues(\.titles))
+        let shown = page.filter { section in
+            switch section {
+            case .all: true
+            case .recentlyAdded: !recentCards.isEmpty
+            case .continueWatching: !resuming.isEmpty
+            case .discover(let row): !(discover.pages[row]?.titles.isEmpty ?? true)
+            }
+        }
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
                 HStack {
@@ -48,7 +54,7 @@ struct LibraryView: View {
                     case .recentlyAdded:
                         let title = section.title(in: library)
                         Shelf(title: title, id: "library.\(library.name).\(title)") {
-                            ForEach(RecentlyAdded.group(recent, limit: 20)) { card in
+                            ForEach(recentCards) { card in
                                 ItemCard(item: card.item, newEpisodes: card.newEpisodes)
                             }
                         } placeholder: {}
@@ -75,26 +81,22 @@ struct LibraryView: View {
             if !rows.isEmpty { discover.load(rows, from: session.seerr) }
         }
         .task(id: library) {
-            await follow(.recentlyAdded(in: library.id, limit: 100)) { recent = $0 }
+            await follow(.recentlyAdded(in: library.id, limit: 100)) { recentCards = RecentlyAdded.group($0, limit: 20) }
         }
         .task(id: library) {
             await follow(.continueWatching(in: library.id, limit: 20)) { resuming = $0 }
         }
     }
 
-    private func items(_ section: LibrarySection) -> [MediaItem] {
-        switch section {
-        case .recentlyAdded: recent
-        case .continueWatching: resuming
-        case .discover, .all: []
-        }
-    }
-
-    /// Reads `query` now, then each time the cache changes it.
+    /// Reads `query` now, then each time the cache changes it without duplicating the initial fetch.
     private func follow(_ query: LibraryQuery<[MediaItem]>, _ update: ([MediaItem]) -> Void) async {
-        update((try? session.store.fetch(query)) ?? [])
+        let snapshot = try? session.store.snapshot(query)
+        let initial = snapshot?.value ?? []
+        update(initial)
         do {
-            for try await value in session.store.observe(query) { update(value) }
+            for try await value in session.store.observeChanges(to: query, initial: initial, since: snapshot?.revision ?? session.store.currentRevision) {
+                update(value)
+            }
         } catch {}
     }
 }

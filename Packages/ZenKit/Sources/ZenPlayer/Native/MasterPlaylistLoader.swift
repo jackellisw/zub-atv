@@ -41,12 +41,20 @@ final class MasterPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, Senda
         return components.url
     }
 
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
+
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
         guard let url = loadingRequest.request.url, let master = Self.original(url) else { return false }
         var request = URLRequest(url: master)
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         let pending = Pending(request: loadingRequest)
-        URLSession.shared.dataTask(with: request) { [queue, mode] data, response, error in
+        Self.session.dataTask(with: request) { [queue, mode] data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let text = data.flatMap { String(data: $0, encoding: .utf8) }
             queue.async {

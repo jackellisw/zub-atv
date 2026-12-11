@@ -172,10 +172,23 @@ package struct ServerCore: Sendable {
     /// posters resized to 640 px it goes half the way from 90 to the server's default of 100 for
     /// 1.4 to 1.7 times the bytes of 90 (docs/research/image-quality.md).
     package func imageURL(_ ref: ImageRef, maxWidth: Int) -> URL {
-        connection.url(
+        // Fast path: Jellyfin/Emby item IDs and image tags are plain hex/alphanumeric.
+        if ref.item.rawValue.utf8.allSatisfy(Self.isURLTokenSafe),
+           ref.tag.utf8.allSatisfy(Self.isURLTokenSafe) {
+            var base = connection.baseURL.absoluteString
+            if base.hasSuffix("/") { base.removeLast() }
+            if let fast = URL(string: "\(base)/Items/\(ref.item.rawValue)/Images/\(ref.kind.wireName)?maxWidth=\(maxWidth)&quality=96&tag=\(ref.tag)") {
+                return fast
+            }
+        }
+        return connection.url(
             "/Items/\(ref.item.rawValue)/Images/\(ref.kind.wireName)",
             ["tag": ref.tag, "maxWidth": String(maxWidth), "quality": "96"]
         )
+    }
+
+    private static func isURLTokenSafe(_ byte: UInt8) -> Bool {
+        (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 45 || byte == 95 || byte == 46
     }
 
     private func rows(_ path: String, _ query: [String: String]) async throws -> [MediaItem] {
@@ -183,11 +196,11 @@ package struct ServerCore: Sendable {
         return result.Items.compactMap { $0.mediaItem() }
     }
 
-    /// Pages through `/Items` one item type at a time, each until a short page. A single-type
-    /// query with no sort and no total count is the cheapest the server answers: on a 12k-item
-    /// Jellyfin 12.3 library, one mixed-type query sorted by name took 30 s, per type 2.7 s.
-    /// Rows come in whatever order the server keeps them. Box sets stay uncollapsed: Jellyfin
-    /// otherwise answers a movie library with each collection in place of its movies.
+    /// Pages through `/Items` one item type at a time, each until a short page. For multi-type
+    /// libraries (Shows: Series, Season, Episode), the item types stream concurrently so a small
+    /// type never waits behind a large one. A single-type query with no sort and no total count is
+    /// the cheapest the server answers: on a 12k-item Jellyfin 12.3 library, one mixed-type query
+    /// sorted by name took 30 s, per type 2.7 s.
     private func pages<T: Sendable>(
         _ query: [String: String], in library: Library, size: Int, _ transform: @escaping @Sendable ([ItemDTO]) -> [T]
     ) -> AsyncThrowingStream<[T], Error> {
@@ -200,15 +213,16 @@ package struct ServerCore: Sendable {
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    for query in queries {
-                        var start = 0
-                        while true {
-                            let page: QueryResultDTO<ItemDTO> = try await connection.get("/Items", query.merging([
-                                "startIndex": String(start), "limit": String(size), "enableTotalRecordCount": "false",
-                            ]) { $1 })
-                            continuation.yield(transform(page.Items))
-                            if page.Items.count < size { break }
-                            start += size
+                    if queries.count == 1, let single = queries.first {
+                        try await Self.streamPages(single, size: size, connection: connection, transform: transform, yield: { continuation.yield($0) })
+                    } else {
+                        try await withThrowingTaskGroup(of: Void.self) { group in
+                            for query in queries {
+                                group.addTask {
+                                    try await Self.streamPages(query, size: size, connection: connection, transform: transform, yield: { continuation.yield($0) })
+                                }
+                            }
+                            try await group.waitForAll()
                         }
                     }
                     continuation.finish()
@@ -217,6 +231,24 @@ package struct ServerCore: Sendable {
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private static func streamPages<T: Sendable>(
+        _ query: [String: String],
+        size: Int,
+        connection: Connection,
+        transform: @Sendable ([ItemDTO]) -> [T],
+        yield: @Sendable ([T]) -> Void
+    ) async throws {
+        var start = 0
+        while true {
+            let page: QueryResultDTO<ItemDTO> = try await connection.get("/Items", query.merging([
+                "startIndex": String(start), "limit": String(size), "enableTotalRecordCount": "false",
+            ]) { $1 })
+            yield(transform(page.Items))
+            if page.Items.count < size { break }
+            start += size
         }
     }
 }

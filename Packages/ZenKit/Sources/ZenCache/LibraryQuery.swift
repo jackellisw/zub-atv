@@ -12,8 +12,16 @@ public enum LibrarySort: Sendable {
 /// A read the app makes against `LibraryStore`. One definition serves both
 /// `store.fetch(_:)` and `store.observe(_:)`.
 public struct LibraryQuery<Value: Sendable & Equatable>: Sendable {
+    let tables: [String]
     let fetch: @Sendable (Database) throws -> Value
+
+    init(tables: [String] = ["items"], fetch: @escaping @Sendable (Database) throws -> Value) {
+        self.tables = tables
+        self.fetch = fetch
+    }
 }
+
+private let itemColumns = "items.blob, items.played, items.position, items.last_played, items.favorite, items.unplayed_count"
 
 extension LibraryQuery where Value == [MediaItem] {
     /// The library's movies, or its series for a shows library. `page` is a range of row offsets.
@@ -81,24 +89,31 @@ extension LibraryQuery where Value == [MediaItem] {
     public static func search(_ text: String, limit: Int = 50) -> Self {
         guard let pattern = FTS5Pattern(matchingAllPrefixesIn: text) else { return Self { _ in [] } }
         return Self { db in
-            try decode(Data.fetchAll(db, sql: """
-                SELECT items.json FROM items_fts JOIN items ON items.rowid = items_fts.rowid
+            try decodeItems(db, sql: """
+                SELECT \(itemColumns) FROM items_fts JOIN items ON items.rowid = items_fts.rowid
                 WHERE items_fts MATCH ? AND items.kind != 'season'
                 ORDER BY bm25(items_fts, 10.0, 1.0) LIMIT ?
-                """, arguments: [pattern, limit]))
+                """, arguments: [pattern, limit])
         }
     }
 
     private static func items(_ clause: String, _ arguments: StatementArguments) -> Self {
-        Self { db in try decode(Data.fetchAll(db, sql: "SELECT json FROM items \(clause)", arguments: arguments)) }
+        Self { db in
+            try decodeItems(db, sql: "SELECT \(itemColumns) FROM items \(clause)", arguments: arguments)
+        }
     }
 }
 
 extension LibraryQuery where Value == MediaItem? {
     public static func item(_ id: ItemID) -> Self {
         Self { db in
-            try Data.fetchOne(db, sql: "SELECT json FROM items WHERE id = ?", arguments: [id.rawValue])
-                .map { try JSONDecoder().decode(MediaItem.self, from: $0) }
+            let rows = try Row.fetchCursor(
+                db,
+                sql: "SELECT \(itemColumns) FROM items WHERE id = ?",
+                arguments: [id.rawValue]
+            )
+            guard let row = try rows.next() else { return nil }
+            return try decodeRow(row)
         }
     }
 }
@@ -113,18 +128,17 @@ public struct TMDBKey: Hashable, Sendable {
 
 extension LibraryQuery where Value == [TMDBKey: ItemID] {
     /// The server's movies and shows by TMDB id, for telling which TMDB titles the server
-    /// already has. Items without a TMDB id are left out.
+    /// already has. Backed by the partial covering index `items_tmdb`.
     public static var byTMDB: Self {
         Self { db in
             let rows = try Row.fetchCursor(db, sql: """
-                SELECT kind, id, coalesce(json_extract(CAST(json AS TEXT), '$.providerIDs.Tmdb'),
-                                          json_extract(CAST(json AS TEXT), '$.providerIDs.tmdb'))
-                FROM items WHERE kind IN ('movie', 'series')
+                SELECT kind, tmdb_id, id FROM items
+                WHERE tmdb_id IS NOT NULL AND kind IN ('movie', 'series')
                 """)
             var index: [TMDBKey: ItemID] = [:]
             while let row = try rows.next() {
-                guard let kind = ItemKind(rawValue: row[0]), let text: String = row[2], let tmdb = Int(text) else { continue }
-                index[TMDBKey(kind: kind, id: tmdb)] = ItemID(rawValue: row[1])
+                guard let kind = ItemKind(rawValue: row[0]), let tmdb: Int = row[1] else { continue }
+                index[TMDBKey(kind: kind, id: tmdb)] = ItemID(rawValue: row[2])
             }
             return index
         }
@@ -134,7 +148,7 @@ extension LibraryQuery where Value == [TMDBKey: ItemID] {
 extension LibraryQuery where Value == [Library] {
     /// The server's libraries in its order, as the last sync listed them. Empty before the first sync.
     public static var libraries: Self {
-        Self { db in
+        Self(tables: ["meta"]) { db in
             try Data.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [LibraryStore.librariesKey])
                 .map { try JSONDecoder().decode([Library].self, from: $0) } ?? []
         }
@@ -144,14 +158,27 @@ extension LibraryQuery where Value == [Library] {
 extension LibraryQuery where Value == Date? {
     /// When the library last finished syncing, or nil if it never has.
     public static func lastSynced(_ library: ItemID) -> Self {
-        Self { db in
+        Self(tables: ["meta"]) { db in
             try Double.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [LibraryStore.syncedKey(library)])
                 .map(Date.init(timeIntervalSince1970:))
         }
     }
 }
 
-private func decode(_ rows: [Data]) throws -> [MediaItem] {
-    let decoder = JSONDecoder()
-    return try rows.map { try decoder.decode(MediaItem.self, from: $0) }
+private func decodeItems(_ db: Database, sql: String, arguments: StatementArguments) throws -> [MediaItem] {
+    let rows = try Row.fetchCursor(db, sql: sql, arguments: arguments)
+    var items: [MediaItem] = []
+    while let row = try rows.next() {
+        items.append(try decodeRow(row))
+    }
+    return items
+}
+
+@inline(__always)
+private func decodeRow(_ row: Row) throws -> MediaItem {
+    let userData = LibraryStore.readUserData(row, offset: 1)
+    return try row.withUnsafeData(atIndex: 0) { data in
+        guard let data else { throw MediaItemCodec.CodecError.invalidFormat }
+        return try MediaItemCodec.decode(data, userData: userData)
+    }
 }

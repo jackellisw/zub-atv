@@ -38,16 +38,26 @@ struct HeroGlass: View {
     }
 
     /// The glass for a backdrop: from memory, else made from the decoded backdrop, which the
-    /// banner has loaded or is loading at `pixels` wide.
+    /// banner has loaded or is loading at `pixels` wide. Coalesces concurrent requests.
+    @MainActor
     static func glass(for artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int) async -> Glass? {
-        let key = artwork.checkID as NSString
+        let keyString = artwork.checkID
+        let key = keyString as NSString
         if let hit = made.object(forKey: key) { return hit }
-        guard let backdrop = await HeroBackdrop.load(artwork, cache: cache, pixels: pixels),
-              let glass = await Task.detached(priority: .utility, operation: { Glass(backdrop) }).value
-        else { return nil }
-        made.setObject(glass, forKey: key)
-        return glass
+        if let existing = inFlight[keyString] { return await existing.value }
+        let task = Task<Glass?, Never> {
+            defer { inFlight[keyString] = nil }
+            guard let backdrop = await HeroBackdrop.load(artwork, cache: cache, pixels: pixels),
+                  let glass = await Task.detached(priority: .utility, operation: { Glass(backdrop) }).value
+            else { return nil }
+            made.setObject(glass, forKey: key)
+            return glass
+        }
+        inFlight[keyString] = task
+        return await task.value
     }
+
+    @MainActor private static var inFlight: [String: Task<Glass?, Never>] = [:]
 
     /// A few kilobytes each.
     nonisolated(unsafe) private static let made: NSCache<NSString, Glass> = {
@@ -63,22 +73,21 @@ final class Glass: Sendable {
     let tint: Tint
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
     /// Draws `backdrop` into 64 pixels across, reads its colour from those pixels and blurs them.
     /// Nil only if Core Graphics cannot make the small copy.
     init?(_ backdrop: CGImage) {
         let width = 64
         let height = max(1, Int((Double(backdrop.height) / Double(backdrop.width) * Double(width)).rounded()))
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let small = CGContext(
-                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                  space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-              )
-        else { return nil }
+        guard let small = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: Self.sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
         small.interpolationQuality = .medium
         small.draw(backdrop, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let pixels = small.data, let image = small.makeImage() else { return nil }
-        tint = Tint(rgba: Array(UnsafeBufferPointer(start: pixels.assumingMemoryBound(to: UInt8.self), count: width * height * 4)))
+        tint = Tint(rgbaBuffer: UnsafeBufferPointer(start: pixels.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
         let input = CIImage(cgImage: image)
         let soft = input.clampedToExtent().applyingGaussianBlur(sigma: 2.5).cropped(to: input.extent)
         guard let blurred = Self.context.createCGImage(soft, from: input.extent) else { return nil }
