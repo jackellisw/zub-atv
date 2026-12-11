@@ -12,7 +12,7 @@ struct Theme: Sendable {
     var surface = Palette.graphite.surface.color
     var text = Color.white
     var secondaryText = Palette.graphite.secondaryText.color
-    var accent = Accent.glacier.color
+    var accent = Accent.white.color
     /// Text drawn on the accent: black on the light accents, white on the rest.
     var onAccent = Color.black
     var warning = Color(red: 1, green: 0.72, blue: 0.42)

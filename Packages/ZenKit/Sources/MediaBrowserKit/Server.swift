@@ -92,12 +92,12 @@ package struct ServerCore: Sendable {
         }
     }
 
-    /// One `/Items` request for both rows, each with the media sources, people and trailers that
-    /// library rows leave out. Of the people's images, only the primary tag is wanted.
+    /// One `/Items` request for both rows, each with the media sources, people, trailers, studios
+    /// and countries that library rows leave out. Of the people's images, only the primary tag is wanted.
     package func details(for item: ItemID, media: ItemID?) async throws -> ItemDetails {
         let ids = [item.rawValue] + [media?.rawValue].compactMap { $0 }.filter { $0 != item.rawValue }
         let result: QueryResultDTO<ItemDTO> = try await connection.get("/Items", scoped([
-            "ids": ids.joined(separator: ","), "fields": "People,MediaSources,LocalTrailerCount,RemoteTrailers",
+            "ids": ids.joined(separator: ","), "fields": "People,MediaSources,LocalTrailerCount,RemoteTrailers,Studios,ProductionLocations,Status,EndDate",
             "enableImageTypes": "Primary", "imageTypeLimit": "1", "enableUserData": "false",
         ]))
         return result.details(item: item, media: media)

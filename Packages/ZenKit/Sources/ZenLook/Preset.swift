@@ -14,7 +14,8 @@ public struct Preset: Identifiable, Hashable, Sendable {
     ///    corner, palette, row-title and spacing options.
     /// 4: Continue Watching and Next Up are always landscape and every other row posters, so
     ///    `cards` dropped its `titles` and `resume` shapes and the wide shape is gone.
-    public static let version = 4
+    /// 5: The default accent is white. Glacier, the old default, opens as white.
+    public static let version = 5
 
     public var id: PresetID
     public var name: String
@@ -35,7 +36,7 @@ public struct Preset: Identifiable, Hashable, Sendable {
 
     // Colour
     public var palette = Palette.graphite
-    public var accent = Accent.glacier
+    public var accent = Accent.white
     public var background = BackgroundMode.solid
 
     // Type and spacing
@@ -336,9 +337,11 @@ public enum Palette: String, Codable, Sendable, CaseIterable {
 }
 
 public enum Accent: String, Codable, Sendable, CaseIterable {
-    /// Zen's: a pale, cool blue.
+    /// Zen's: clean white, so focus and controls read as white glass.
+    case white
+    /// A pale, cool blue: Zen's accent before version 5.
     case glacier
-    case magenta, blue, cobalt, teal, green, amber, orange, red, crimson, white
+    case magenta, blue, cobalt, teal, green, amber, orange, red, crimson
 }
 
 public enum BackgroundMode: String, Codable, Sendable, CaseIterable {
@@ -396,7 +399,8 @@ extension Preset: Codable {
         focus = c.lenient(.focus) ?? .lift
         corners = c.lenient(.corners) ?? .rounded
         palette = c.lenient(.palette) ?? .graphite
-        accent = c.lenient(.accent) ?? .glacier
+        accent = c.lenient(.accent) ?? .white
+        if (c.lenient(.version) ?? 1) < 5, accent == .glacier { accent = .white }
         background = c.lenient(.background) ?? .solid
         rowTitles = c.lenient(.rowTitles) ?? .quiet
         spacing = c.lenient(.spacing) ?? .standard

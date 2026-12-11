@@ -177,18 +177,32 @@ final class NavigationUITests: XCTestCase {
         }
     }
 
-    /// Select on a Next Up card opens the episode's details page with Play focused; it does not play.
-    /// (Continue Watching draws the same card.)
-    func testNextUpOpensDetails() throws {
+    /// Select on a Next Up card opens the episode's show at that episode, with Play focused; it
+    /// does not play. The episode is marked in its season's row, and focus going down into the
+    /// row lands on it. (Continue Watching draws the same card; Recently Added opens episodes alike.)
+    func testNextUpOpensTheShowAtTheEpisode() throws {
         launchSignedIn(app, to: server)
         let card = homeRow("Next Up", in: app).buttons.firstMatch
         let name = card.label
         select(card, in: app)
         let play = app.buttons["details.play"]
-        XCTAssert(play.appears(within: 10), "Select on \(name) in Next Up should open its details page")
+        XCTAssert(play.appears(within: 10), "Select on \(name) in Next Up should open its show's details page")
         XCTAssertFalse(app.descendants(matching: .any)["player.transport"].exists, "the player should not start")
         XCTAssert(waitUntil(play.hasFocus, timeout: 5), "Play should have focus on the details page")
-        XCTAssertEqual(app.descendants(matching: .any)["details.title"].label, name, "the details page should be the episode's")
+        XCTAssertNotEqual(app.descendants(matching: .any)["details.title"].label, name, "the page should be the show's, not the episode's")
+        let episode = app.otherElements["details.episodes"].buttons[name]
+        XCTAssert(episode.appears(within: 5), "\(name) should show in its season's row")
+        XCTAssert(episode.isSelected, "\(name) should be the selected episode")
+        snapshot("next-up-opens-show")
+        // Down past the buttons and the season tabs, into the row.
+        let tabs = app.descendants(matching: .any)["details.seasons"]
+        let belowTabs = { (self.focused(in: self.app)?.frame.minY ?? 0) > tabs.frame.maxY }
+        for _ in 0..<4 where !belowTabs() {
+            remote.press(.down)
+            _ = waitUntil(belowTabs(), timeout: 1)
+        }
+        XCTAssert(waitUntil(episode.hasFocus, timeout: 5), "Down into the episodes should land on \(name); focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
+        snapshot("next-up-episode-focused")
         remote.press(.menu)
         XCTAssert(waitUntil(card.hasFocus, timeout: 5), "Back should return to the Next Up card")
     }

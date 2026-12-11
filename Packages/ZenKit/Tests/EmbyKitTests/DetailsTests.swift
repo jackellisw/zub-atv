@@ -24,3 +24,11 @@ private func fixture(_ name: String) throws -> QueryResultDTO<ItemDTO> {
     let titles = try fixture("person_titles").Items.compactMap { $0.mediaItem() }
     #expect(titles.map(\.name) == ["Test Show", "HDR Demo", "Test Pattern"])
 }
+
+@Test func theFooterDescribesTheFilePlayStarts() throws {
+    let result = try fixture("details_test_pattern")
+    let id = ItemID(rawValue: try #require(result.Items.first).Id)
+    let format = try #require(result.details(item: id, media: id).format)
+    #expect(format.file.name == "Test Pattern (2020).mkv")
+    #expect(format.fileFacts == ["71.1 MB", "H.264", "(1080p)", "AAC 2.0", "3.2 Mbps", "23.976 fps"])
+}

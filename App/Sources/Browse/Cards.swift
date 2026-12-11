@@ -364,7 +364,7 @@ struct ItemCard: View {
 }
 
 /// A card for Continue Watching and Next Up. Selecting it opens the item's details page (an
-/// episode's own), which offers Resume or Play; playing at once is one long press away.
+/// episode's show, at that episode), which offers Resume or Play; playing at once is one long press away.
 struct ResumeCard: View {
     let item: MediaItem
     @Environment(Session.self) private var session
@@ -398,11 +398,6 @@ struct ResumeCard: View {
         .accessibilityLabel(item.name)
         .contextMenu {
             Button(item.userData.isInProgress ? "Resume" : "Play") { session.playback.play(item: item) }
-            if let series = item.episode?.seriesID {
-                Button("Go to Show") {
-                    if let show = try? session.store.fetch(.item(series)) { showDetails(show) }
-                }
-            }
             Button("Mark as Watched") { Task { try? await session.setPlayed(true, item) } }
         }
     }
@@ -424,8 +419,10 @@ struct ResumeCard: View {
 }
 
 /// An episode in a series' list: still, number and title, runtime, progress. Selecting it plays.
+/// The episode the details page is on wears a ring.
 struct EpisodeCard: View {
     let episode: MediaItem
+    var isSelected = false
     @Environment(Session.self) private var session
     @Environment(\.displayScale) private var scale
     @Environment(\.look) private var look
@@ -437,6 +434,9 @@ struct EpisodeCard: View {
                 ArtworkView(ref: episode.landscapeRef, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)
             } badges: {
                 ZStack {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: style.radius, style: .continuous).strokeBorder(.white, lineWidth: 4)
+                    }
                     WatchedBadge(item: episode).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     ProgressBar(progress: episode.progress).padding(14).frame(maxHeight: .infinity, alignment: .bottom)
                 }
@@ -444,6 +444,7 @@ struct EpisodeCard: View {
         }
         .cardButtonStyle(style)
         .accessibilityLabel(episode.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(episode.userData.played ? "Watched" : "")
         .contextMenu {
             Button(episode.userData.played ? "Mark as Unwatched" : "Mark as Watched") {

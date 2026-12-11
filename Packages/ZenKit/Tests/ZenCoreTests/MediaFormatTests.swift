@@ -35,3 +35,40 @@ import ZenCore
     let format = MediaFormat(resolution: .sd, range: .sdr, videoCodec: "mpeg2video", audio: nil)
     #expect(format.badges == ["SD"])
 }
+
+@Test func fileFactsReadAsInfuseWritesThem() {
+    let file = MediaFile(
+        name: "1000-lb Sisters - S09E01.mkv", size: 2_700_000_000, bitrate: 8_700_000, width: 1920, height: 1080,
+        frameRate: 23.976025, audio: AudioFormat(codec: .eac3(atmos: false), channels: 2)
+    )
+    let format = MediaFormat(resolution: .hd, range: .sdr, videoCodec: "h264", audio: nil, file: file)
+    #expect(format.fileFacts == ["2.7 GB", "H.264", "(1080p)", "E-AC3 2.0", "8.7 Mbps", "23.976 fps"])
+}
+
+@Test func fileFactsLeaveOutWhatTheServerDidNotSay() {
+    let format = MediaFormat(resolution: .sd, range: .sdr, videoCodec: "", audio: nil, file: MediaFile(frameRate: 25))
+    #expect(format.fileFacts == ["25 fps"])
+}
+
+@Test func linesGoByEitherSide() {
+    #expect(MediaFile(width: 1920, height: 800).lines == 1080)
+    #expect(MediaFile(width: 3840, height: 1600).lines == 2160)
+    #expect(MediaFile(width: 1280, height: 534).lines == 720)
+    #expect(MediaFile(width: 720, height: 576).lines == 576)
+    #expect(MediaFile(width: 1920).lines == nil)
+}
+
+@Test func audioNamesGiveALosslessTracksBitDepth() {
+    #expect(AudioFormat(codec: .flac, channels: 6).name(bitDepth: 24) == "FLAC 24-bit 5.1")
+    #expect(AudioFormat(codec: .trueHD(atmos: true), channels: 8).name(bitDepth: 24) == "TrueHD Atmos 24-bit 7.1")
+    #expect(AudioFormat(codec: .aac, channels: 2).name(bitDepth: 16) == "AAC 2.0")
+    #expect(AudioFormat(codec: .other("mp3"), channels: nil).name(bitDepth: nil) == "MP3")
+}
+
+@Test func bitratesUnderAMegabitReadInKilobits() {
+    func facts(_ bits: Int) -> [String] {
+        MediaFormat(resolution: .sd, range: .sdr, videoCodec: "", audio: nil, file: MediaFile(bitrate: bits)).fileFacts
+    }
+    #expect(facts(850_000) == ["850 kbps"])
+    #expect(facts(3_158_665) == ["3.2 Mbps"])
+}

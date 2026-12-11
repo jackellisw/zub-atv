@@ -83,7 +83,15 @@ private let savedByVersion2 = """
     #expect(preset.corners == .round)
     #expect(preset.rowTitles == .quiet)
     #expect(preset.spacing == .roomy)
-    #expect(preset.accent == .glacier)
+    #expect(preset.accent == .white)
+}
+
+@Test func theOldDefaultAccentOpensAsWhite() throws {
+    #expect(try decode(#"{"v": 4, "id": "p1", "accent": "glacier"}"#).accent == .white)
+    #expect(try decode(#"{"v": 4, "id": "p1", "accent": "crimson"}"#).accent == .crimson)
+    #expect(try decode(#"{"v": 4, "id": "p1"}"#).accent == .white)
+    // Picked since version 5, glacier stays.
+    #expect(try decode(#"{"v": 5, "id": "p1", "accent": "glacier"}"#).accent == .glacier)
 }
 
 @Test func aVersion3PresetKeepsItsNumbersAndDropsItsCardShapes() throws {
@@ -120,7 +128,7 @@ private let savedByVersion2 = """
     let decoded = try JSONDecoder().decode(Preset.self, from: data)
     #expect(decoded == preset)
     let json = String(decoding: data, as: UTF8.self)
-    #expect(json.contains(#""v":4"#))
+    #expect(json.contains(#""v":5"#))
     #expect(!json.contains("showsTitles"))
 }
 
@@ -152,7 +160,7 @@ private let savedByVersion2 = """
 }
 
 @Test func zenIsNotPurple() {
-    #expect(Preset.zen.accent == .glacier)
+    #expect(Preset.zen.accent == .white)
     #expect(Preset.zen.palette == .graphite)
 }
 

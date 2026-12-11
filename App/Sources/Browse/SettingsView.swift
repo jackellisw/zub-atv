@@ -40,6 +40,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(CompactButtonStyle())
                 LookSection()
+                DetailsSettingsSection()
                 SeerrSettingsSection()
                 AddonSettingsSection()
             }
