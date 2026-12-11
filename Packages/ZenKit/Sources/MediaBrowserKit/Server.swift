@@ -121,6 +121,12 @@ package struct ServerCore: Sendable {
         return trailers.map { ItemID(rawValue: $0.Id) }
     }
 
+    /// Both servers list the theme songs kept with an item under the same route.
+    package func themeSong(of item: ItemID) async throws -> URL? {
+        let songs: QueryResultDTO<ItemDTO> = try await connection.get("/Items/\(item.rawValue)/ThemeSongs", scoped([:]))
+        return songs.Items.first.map { connection.keyedURL("/Audio/\($0.Id)/stream", ["static": "true"]) }
+    }
+
     package func playbackSource(for item: ItemID) async throws -> PlaybackSource {
         let id = item.rawValue
         async let details: ItemDTO = connection.get(path(.item(item)))

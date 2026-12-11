@@ -56,7 +56,7 @@ final class Session {
         sync = LibrarySync(server: server, store: store)
         artwork = ArtworkCache(directory: directory, server: server)
         addonProgress = AddonProgressStore(backing: UserDefaults.standard, key: Self.addonProgressKey)
-        let themes = ThemeMusic(cache: ThemeSongCache(directory: directory))
+        let themes = ThemeMusic(cache: ThemeSongCache(directory: directory, server: server))
         self.themes = themes
         playback = PlaybackCoordinator(server: server, store: store, addonProgress: addonProgress, themes: themes)
         extras = DetailsExtras(server: server)
@@ -119,15 +119,20 @@ final class Session {
         refresh()
     }
 
-    /// The TVDB id a page's theme song is keyed by: the show's, for the show, a season or an
-    /// episode. A show with only a TMDB id asks Seerr, when signed in. Movies have no theme.
-    func themeID(for item: MediaItem) async -> String? {
+    /// Where a page's theme song is looked for: the show's, for the show, a season or an episode.
+    /// Movies have none.
+    func themeSources(for item: MediaItem) async -> [ThemeSource] {
         let show: MediaItem? = switch item.placement {
         case .standalone: item.kind == .series ? item : nil
         case .season(let series, _): try? store.fetch(.item(series))
         case .episode(let episode): try? store.fetch(.item(episode.seriesID))
         }
-        guard let show else { return nil }
+        guard let show else { return [] }
+        return ThemeSource.lookup(title: show.id, tvdbID: await tvdbID(of: show))
+    }
+
+    /// A show with only a TMDB id asks Seerr for its TVDB id, when signed in.
+    private func tvdbID(of show: MediaItem) async -> String? {
         if let id = show.tvdbID { return id }
         guard let tmdbID = show.tmdbID.flatMap(Int.init), seerr.client != nil else { return nil }
         if let known = tvdbIDs[tmdbID] { return known }

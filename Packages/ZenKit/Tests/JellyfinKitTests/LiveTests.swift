@@ -214,6 +214,8 @@ struct LiveTests {
         #expect(try await server.details(for: testPattern.id, media: nil).trailers == Trailers(local: 1))
         let trailer = try #require(try await server.localTrailers(of: testPattern.id).first)
         #expect(try await server.playbackSource(for: trailer).url.absoluteString.contains(trailer.rawValue))
+        // The test media keeps no theme songs; the route answers with none rather than an error.
+        #expect(try await server.themeSong(of: show.id) == nil)
 
         let ada = try #require(details.people.first)
         #expect(try await server.titles(featuring: ada.id).map(\.name) == ["Test Show", "HDR Demo", "Test Pattern"])
