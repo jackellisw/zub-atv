@@ -129,22 +129,14 @@ public struct TrackPreferences: Hashable, Codable, Sendable {
 }
 
 /// Keeps `TrackPreferences` in UserDefaults, which tvOS never clears.
-@MainActor
-public final class TrackPreferencesStore {
-    public private(set) var preferences: TrackPreferences
-    private let defaults: UserDefaults
-    private let key: String
+public typealias TrackPreferencesStore = DefaultsStore<TrackPreferences>
 
-    public init(defaults: UserDefaults = .standard, key: String = "trackPreferences") {
-        self.defaults = defaults
-        self.key = key
-        preferences = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(TrackPreferences.self, from: $0) } ?? TrackPreferences()
+extension DefaultsStore where Value == TrackPreferences {
+    public convenience init(defaults: UserDefaults = .standard) {
+        self.init(defaults: defaults, key: "trackPreferences", initial: TrackPreferences())
     }
 
-    public func update(_ change: (inout TrackPreferences) -> Void) {
-        change(&preferences)
-        if let data = try? JSONEncoder().encode(preferences) { defaults.set(data, forKey: key) }
-    }
+    public var preferences: TrackPreferences { value }
 }
 
 /// Language codes as servers and files write them (`eng`, `fre`, `en`, `pt-BR`), compared as one.

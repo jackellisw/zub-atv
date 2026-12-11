@@ -13,7 +13,10 @@ public final class PlayerController {
     public private(set) var source: PlaybackSource
     public private(set) var controls = PlayerControls() {
         didSet {
-            let visible = controls.mode != .hidden
+            let visible = switch controls.mode {
+            case .scrubber, .scrubbing: true
+            case .hidden, .panel: false
+            }
             if engine.observesBuffer != visible { engine.observesBuffer = visible }
         }
     }
@@ -29,11 +32,15 @@ public final class PlayerController {
     public private(set) var preview: CGImage?
     /// Set once, when the session is over; the screen then dismisses.
     public private(set) var end: PlaybackEnd?
+    public private(set) var settings: PlayerSettings {
+        didSet { settingsStore.update { $0 = settings } }
+    }
 
     public static let controlsTimeout: Duration = .seconds(5)
 
     @ObservationIgnored private let nextUp: (@Sendable (PlaybackSource) async -> PlaybackSource?)?
     @ObservationIgnored private let preferences: TrackPreferencesStore
+    @ObservationIgnored private let settingsStore: PlayerSettingsStore
     @ObservationIgnored private let makeThumbnails: (TrickplayManifest) -> TrickplayThumbnails
     @ObservationIgnored private var thumbnails: TrickplayThumbnails?
     @ObservationIgnored private var schedule = ProgressSchedule()
@@ -74,11 +81,13 @@ public final class PlayerController {
     }
 
     public init(
-        session: PlaybackSession, engine: any PlayerEngine, preferences: TrackPreferencesStore,
+        session: PlaybackSession, engine: any PlayerEngine, preferences: TrackPreferencesStore, settings: PlayerSettingsStore,
         thumbnails: @escaping (TrickplayManifest) -> TrickplayThumbnails = { TrickplayThumbnails(manifest: $0) }
     ) {
         self.engine = engine
         self.preferences = preferences
+        settingsStore = settings
+        self.settings = settings.value
         source = session.source
         nextUp = session.nextUp
         makeThumbnails = thumbnails
@@ -121,13 +130,27 @@ public final class PlayerController {
 
     public var selectedAudio: AudioTrack? { source.audio.first { $0.index == engine.selectedAudioIndex } }
 
+    /// When playback reaches the end, if it plays on from here.
+    public func endsAt(_ now: Date = .now) -> Date? {
+        Clock.endsAt(position: engine.currentTime, duration: duration, now: now)
+    }
+
+    /// The options panel's tabs and rows, as things stand.
+    public func panel(at now: Date = .now) -> PlayerPanel {
+        PlayerPanel(source: source, state: PlayerPanel.State(
+            position: engine.currentTime, duration: duration, audio: engine.selectedAudioIndex, subtitle: engine.selectedSubtitleIndex,
+            showsStats: showsStats, clickSkipsChapters: settings.clickSkipsChapters, engine: engine.stats.engine, endsAt: endsAt(now)
+        ))
+    }
+
     // MARK: Input
 
     public func handle(_ input: RemoteInput, at now: ContinuousClock.Instant = .now) {
         guard end == nil else { return }
         lastInput = now
         let context = PlayerControls.Context(
-            position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil, now: now
+            position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil,
+            clickStops: settings.clickSkipsChapters ? source.chapters.map(\.start) : [], now: now
         )
         for command in controls.handle(input, context) {
             apply(command, at: now)
@@ -150,30 +173,41 @@ public final class PlayerController {
         }
     }
 
-    /// Select on the transport bar's Subtitles or Audio button.
-    public func open(_ menu: TrackMenu, at now: ContinuousClock.Instant = .now) {
+    /// Focus moved to another tab of the options panel.
+    public func show(_ tab: PanelTab, at now: ContinuousClock.Instant = .now) {
         lastInput = now
-        controls.open(menu)
+        controls.show(tab)
     }
 
-    /// Plays `track` and closes the track menu.
-    public func selectAudio(_ track: AudioTrack) {
-        controls.closeMenu()
-        engine.selectAudio(track.index)
-        preferences.update { $0.remember(audio: track, in: source) }
-        log.notice("chose audio \(track.index) (\(track.language ?? "-", privacy: .public)) for \(self.memoryScope, privacy: .public)")
+    /// Select on a row of the options panel.
+    public func perform(_ action: PanelAction, at now: ContinuousClock.Instant = .now) {
+        guard end == nil else { return }
+        lastInput = now
+        switch action {
+        case .subtitle(let index):
+            let track = source.subtitles.first { $0.index == index }
+            engine.selectSubtitle(track?.index)
+            preferences.update { $0.remember(subtitle: track, audio: selectedAudio, in: source) }
+            log.notice("chose subtitle \(track.map { "\($0.index) (\($0.language ?? "-"))" } ?? "off", privacy: .public) for \(self.memoryScope, privacy: .public)")
+        case .audio(let index):
+            guard let track = source.audio.first(where: { $0.index == index }) else { return }
+            engine.selectAudio(track.index)
+            preferences.update { $0.remember(audio: track, in: source) }
+            log.notice("chose audio \(track.index) (\(track.language ?? "-", privacy: .public)) for \(self.memoryScope, privacy: .public)")
+        case .chapter(let start):
+            controls.leavePanel()
+            seek(to: start, at: now)
+            log.notice("chapter at \(start, privacy: .public)")
+        case .clickSkipsChapters(let on):
+            settings.clickSkipsChapters = on
+        case .showStats(let on):
+            showsStats = on
+        }
     }
 
-    /// Shows `track`, or nil for none, and closes the track menu.
-    public func selectSubtitle(_ track: SubtitleTrack?) {
-        controls.closeMenu()
-        engine.selectSubtitle(track?.index)
-        preferences.update { $0.remember(subtitle: track, audio: selectedAudio, in: source) }
-        log.notice("chose subtitle \(track.map { "\($0.index) (\($0.language ?? "-"))" } ?? "off", privacy: .public) for \(self.memoryScope, privacy: .public)")
-    }
-
-    public func toggleStats() {
-        showsStats.toggle()
+    /// The trickplay frame at `time`, for chapter cards. Nil without a manifest.
+    public func thumbnail(at time: TimeInterval) async -> CGImage? {
+        await thumbnails?.thumbnail(at: time)
     }
 
     /// Menu with nothing left to close, or the end of the last source.

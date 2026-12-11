@@ -12,7 +12,9 @@ struct PlayerScreen: UIViewControllerRepresentable {
     private let onDismiss: (PlaybackEnd) -> Void
 
     init(session: PlaybackSession, engine: @autoclosure @escaping @MainActor () -> SwitchingEngine = SwitchingEngine(), onDismiss: @escaping (PlaybackEnd) -> Void) {
-        makeController = { PlayerController(session: session, engine: engine(), preferences: TrackPreferencesStore()) }
+        makeController = { PlayerController(
+            session: session, engine: engine(), preferences: TrackPreferencesStore(), settings: PlayerSettingsStore()
+        ) }
         self.onDismiss = onDismiss
     }
 
@@ -32,12 +34,12 @@ struct PlayerScreen: UIViewControllerRepresentable {
 }
 
 /// Hosts the video and the SwiftUI controls, and turns Siri Remote presses and touch-surface
-/// swipes into `RemoteInput`. While the transport bar's buttons or a track menu have focus,
-/// arrows and select go to them through the focus engine instead.
+/// swipes into `RemoteInput`. While the options panel is open, arrows and select go to its
+/// tabs and rows through the focus engine instead.
 final class PlayerViewController: UIViewController {
     private let controller: PlayerController
     fileprivate(set) var onDismiss: (PlaybackEnd) -> Void
-    /// Holds focus while the bar's buttons do not, so remote presses reach this controller. It stays
+    /// Holds focus while the options panel does not, so remote presses reach this controller. It stays
     /// focusable throughout: a focus update only moves focus when this controller already
     /// holds it, so taking focus away first would strand it.
     private let anchor = FocusAnchor()
@@ -98,34 +100,33 @@ final class PlayerViewController: UIViewController {
 
     // MARK: Focus
 
-    private var barFocused: Bool {
-        if case .buttons = controller.controls.mode { true } else { false }
+    private var panelOpen: Bool {
+        if case .panel = controller.controls.mode { true } else { false }
     }
 
     override var preferredFocusEnvironments: [any UIFocusEnvironment] {
-        barFocused ? [overlay] : [anchor]
+        panelOpen ? [overlay] : [anchor]
     }
 
-    /// While the bar has focus, arrows cannot move it off the bar; up reaches the controls
-    /// as `.up` instead. A programmatic update may still leave focus on the anchor, which
-    /// keeps the next request in reach.
+    /// While the panel is open, arrows cannot move focus out of it. A programmatic update may
+    /// still leave focus on the anchor, which keeps the next request in reach.
     override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
-        !(barFocused && context.nextFocusedView === anchor && !context.focusHeading.isEmpty)
+        !(panelOpen && context.nextFocusedView === anchor && !context.focusHeading.isEmpty)
     }
 
-    /// Called when focus moves onto the bar's buttons or off them.
+    /// Called when the panel opens or closes.
     private func modeChanged() {
-        view.gestureRecognizers?.forEach { $0.isEnabled = !barFocused }
+        view.gestureRecognizers?.forEach { $0.isEnabled = !panelOpen }
         moveFocus(attempt: 0)
     }
 
-    /// SwiftUI makes the bar's buttons focusable a little after they appear, and an update
+    /// SwiftUI makes the panel's tabs focusable a little after they appear, and an update
     /// before then finds nothing and leaves focus on the anchor. So ask until focus is where
     /// the mode wants it, for half a second at most.
     private func moveFocus(attempt: Int) {
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
-        guard barFocused, !focusIsInOverlay, attempt < 15 else { return }
+        guard panelOpen, !focusIsInOverlay, attempt < 15 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.035) { [weak self] in self?.moveFocus(attempt: attempt + 1) }
     }
 
@@ -175,8 +176,7 @@ final class PlayerViewController: UIViewController {
         switch type {
         case .menu: .menu
         case .playPause: .playPause
-        case .upArrow where barFocused: .up
-        case _ where barFocused: nil
+        case _ where panelOpen: nil
         case .select: .select
         case .leftArrow: .left
         case .rightArrow: .right

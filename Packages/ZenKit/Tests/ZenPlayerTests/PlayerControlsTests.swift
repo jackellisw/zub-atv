@@ -6,10 +6,12 @@ private let start = ContinuousClock.now
 
 /// `seconds` after `start`.
 private func context(
-    at position: TimeInterval = 60, duration: TimeInterval = 180, paused: Bool = false, card: Bool = false, seconds: Double = 0
+    at position: TimeInterval = 60, duration: TimeInterval = 180, paused: Bool = false, card: Bool = false, chapters: [TimeInterval] = [],
+    seconds: Double = 0
 ) -> PlayerControls.Context {
     PlayerControls.Context(
-        position: position, duration: duration, paused: paused, cardShowing: card, now: start + .milliseconds(Int(seconds * 1000))
+        position: position, duration: duration, paused: paused, cardShowing: card, clickStops: chapters,
+        now: start + .milliseconds(Int(seconds * 1000))
     )
 }
 
@@ -39,7 +41,7 @@ extension PlayerControls {
     let (ticks, release) = controls.hold(.right, for: 0.2, at: 60, duration: 180, paused: false)
     #expect(ticks == [])
     #expect(release == [.skip(by: 10)])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
 }
 
 @Test func holdingRightScrubsFasterTheLongerItIsHeldAndSeeksOnceOnRelease() {
@@ -48,7 +50,7 @@ extension PlayerControls {
     #expect(ticks == [.pause], "the scrub pauses once and seeks nothing while held")
     // 18 steps from 0.4 s to 2.95 s held: 11 of 10 s before 2 s, then 7 of 30 s.
     #expect(release == [.seek(to: 600 + 320), .play])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
     #expect(controls.hold == nil)
 }
 
@@ -74,9 +76,9 @@ extension PlayerControls {
     guard case .scrubbing(let scrub) = controls.mode else { Issue.record("not scrubbing"); return }
     #expect(scrub.target == 60 + 50, "five 10 s steps from 0.4 s to 1 s held")
     #expect(controls.handle(.menu, context(paused: true, seconds: 1.5)) == [.play])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
     #expect(controls.handle(.released, context(seconds: 2)) == [], "letting go after Back seeks nothing")
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
 }
 
 @Test func holdingWhilePausedMovesOnFromTheScrubTarget() {
@@ -87,18 +89,18 @@ extension PlayerControls {
     #expect(release == [.seek(to: 80), .play])
 }
 
-@Test func selectShowsTheTransportBarThenTogglesPause() {
+@Test func selectTogglesPauseAndShowsTheScrubber() {
     var controls = PlayerControls()
-    #expect(controls.handle(.select, context()) == [])
-    #expect(controls.mode == .transport)
     #expect(controls.handle(.select, context()) == [.pause])
+    #expect(controls.mode == .scrubber)
     #expect(controls.handle(.select, context(paused: true)) == [.play])
+    #expect(controls.mode == .scrubber)
 }
 
-@Test func touchingTheSurfaceShowsTheTransportBar() {
+@Test func touchingTheSurfaceShowsTheScrubberWithoutPausing() {
     var controls = PlayerControls()
     #expect(controls.handle(.touched, context()) == [])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
     controls.idle()
     #expect(controls.mode == .hidden)
 }
@@ -106,7 +108,7 @@ extension PlayerControls {
 @Test func playPauseAlwaysToggles() {
     var controls = PlayerControls()
     #expect(controls.handle(.playPause, context()) == [.pause])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
     #expect(controls.handle(.playPause, context(paused: true)) == [.play])
 }
 
@@ -115,7 +117,7 @@ extension PlayerControls {
     #expect(controls.handle(.right, context()) == [], "a press is a click or a hold only once it ends")
     #expect(controls.handle(.released, context()) == [.skip(by: 10)])
     #expect(controls.click(.left, context()) == [.skip(by: -10)])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
 }
 
 @Test func whilePausedLeftAndRightStepAPreviewAndSelectCommitsIt() {
@@ -125,7 +127,7 @@ extension PlayerControls {
     guard case .scrubbing(let scrub) = controls.mode else { Issue.record("not scrubbing"); return }
     #expect(scrub.target == 80)
     #expect(controls.handle(.select, context(paused: true)) == [.seek(to: 80), .play])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
 }
 
 @Test func swipingScrubsFromThePausedFrameAndMenuCancels() {
@@ -140,7 +142,7 @@ extension PlayerControls {
     guard case .scrubbing(let second) = controls.mode else { Issue.record("not scrubbing"); return }
     #expect(second.target == 15)
     #expect(controls.handle(.menu, context(paused: true)) == [.play], "cancel resumes what the swipe paused")
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
 }
 
 @Test func scrubTargetStaysInsideTheFile() {
@@ -153,51 +155,68 @@ extension PlayerControls {
     #expect(controls.handle(.playPause, context(paused: true)) == [.seek(to: 170), .play])
 }
 
-@Test func downMovesFocusToTheBarButtonsAndUpMovesItBack() {
+@Test func clicksJumpBetweenChaptersWhenTheyFollowChapters() {
+    let chapters: [TimeInterval] = [0, 30, 60, 90]
     var controls = PlayerControls()
-    _ = controls.handle(.select, context())
+    #expect(controls.click(.right, context(at: 40, chapters: chapters)) == [.seek(to: 60)])
+    #expect(controls.mode == .scrubber)
+    #expect(controls.click(.left, context(at: 40, chapters: chapters)) == [.seek(to: 30)], "back to the start of the chapter playing")
+    #expect(controls.click(.left, context(at: 31, chapters: chapters)) == [.seek(to: 0)], "just into a chapter, back goes to the one before")
+    #expect(controls.click(.right, context(at: 95, chapters: chapters)) == [], "nothing after the last chapter")
+}
+
+@Test func whilePausedChapterClicksStepTheScrubTarget() {
+    let chapters: [TimeInterval] = [0, 30, 60, 90]
+    var controls = PlayerControls()
+    #expect(controls.click(.right, context(at: 40, paused: true, chapters: chapters)) == [])
+    #expect(controls.click(.right, context(at: 40, paused: true, chapters: chapters)) == [])
+    guard case .scrubbing(let scrub) = controls.mode else { Issue.record("not scrubbing"); return }
+    #expect(scrub.target == 90)
+    #expect(controls.handle(.select, context(at: 40, paused: true, chapters: chapters)) == [.seek(to: 90), .play])
+}
+
+@Test func downOpensThePanelOnTheTabLastShownAndUpOrBackClosesIt() {
+    var controls = PlayerControls()
     _ = controls.handle(.down, context())
-    #expect(controls.mode == .buttons(menu: nil))
-    #expect(controls.handle(.select, context()) == [], "select belongs to the focused button")
-    #expect(controls.click(.right, context()) == [], "arrows move between the buttons, they do not skip")
+    #expect(controls.mode == .panel(.info), "the first panel opens on Info")
+    #expect(controls.handle(.select, context()) == [], "select belongs to the focused row")
+    #expect(controls.click(.right, context()) == [], "arrows move focus in the panel, they do not skip")
     #expect(controls.handle(.playPause, context()) == [.pause])
-    _ = controls.handle(.up, context())
-    #expect(controls.mode == .transport)
-}
-
-@Test func aTrackMenuOpensFromTheButtonsAndClosesOnAChoice() {
-    var controls = PlayerControls()
-    controls.open(.subtitles)
-    #expect(controls.mode == .hidden, "only a focused button opens a menu")
-    _ = controls.handle(.down, context())
-    controls.open(.subtitles)
-    #expect(controls.mode == .buttons(menu: .subtitles))
-    #expect(controls.handle(.up, context()) == [], "up moves through the menu's rows")
-    #expect(controls.mode == .buttons(menu: .subtitles))
-    controls.closeMenu()
-    #expect(controls.mode == .buttons(menu: nil))
-}
-
-@Test func backClosesTheMenuThenHidesTheBarThenExits() {
-    var controls = PlayerControls()
-    _ = controls.handle(.down, context())
-    controls.open(.audio)
+    controls.show(.audio)
+    #expect(controls.mode == .panel(.audio))
     #expect(controls.handle(.menu, context()) == [])
-    #expect(controls.mode == .buttons(menu: nil), "the bar stays, focus back on the button")
+    #expect(controls.mode == .hidden, "Back closes the panel, not the player")
+
+    _ = controls.handle(.down, context())
+    #expect(controls.mode == .panel(.audio), "the panel reopens where it was left")
+    _ = controls.handle(.up, context())
+    #expect(controls.mode == .hidden)
+    controls.show(.video)
+    #expect(controls.mode == .hidden, "a tab shows only in an open panel")
+}
+
+@Test func aChosenChapterLeavesThePanelForTheScrubber() {
+    var controls = PlayerControls()
+    _ = controls.handle(.down, context())
+    controls.leavePanel()
+    #expect(controls.mode == .scrubber)
+    controls.leavePanel()
+    #expect(controls.mode == .scrubber, "only an open panel gives way")
+}
+
+@Test func backHidesTheScrubberThenExits() {
+    var controls = PlayerControls()
+    _ = controls.handle(.touched, context())
     #expect(controls.handle(.menu, context()) == [])
     #expect(controls.mode == .hidden)
     #expect(controls.handle(.menu, context()) == [.exit])
-
-    _ = controls.handle(.select, context())
-    #expect(controls.handle(.menu, context()) == [])
-    #expect(controls.mode == .hidden, "Back on the transport bar hides it")
 }
 
-@Test func backCancelsAScrubBeforeHidingTheBar() {
+@Test func backCancelsAScrubBeforeHidingTheScrubber() {
     var controls = PlayerControls()
     _ = controls.click(.right, context(paused: true))
     #expect(controls.handle(.menu, context(paused: true)) == [])
-    #expect(controls.mode == .transport)
+    #expect(controls.mode == .scrubber)
     #expect(controls.handle(.menu, context(paused: true)) == [])
     #expect(controls.mode == .hidden)
     #expect(controls.handle(.menu, context(paused: true)) == [.exit])
@@ -210,16 +229,13 @@ extension PlayerControls {
     #expect(controls.handle(.menu, context(card: false)) == [.exit])
 }
 
-@Test func idleHidesTheBarOnlyWhileNothingInItHasFocus() {
+@Test func idleHidesTheScrubberButNotThePanel() {
     var controls = PlayerControls()
     _ = controls.handle(.down, context())
     controls.idle()
-    #expect(controls.mode == .buttons(menu: nil))
-    controls.open(.subtitles)
-    controls.idle()
-    #expect(controls.mode == .buttons(menu: .subtitles))
+    #expect(controls.mode == .panel(.info))
     _ = controls.handle(.menu, context())
-    _ = controls.handle(.up, context())
+    _ = controls.handle(.touched, context())
     controls.idle()
     #expect(controls.mode == .hidden)
 }

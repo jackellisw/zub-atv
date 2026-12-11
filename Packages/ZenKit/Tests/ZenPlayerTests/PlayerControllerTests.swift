@@ -71,16 +71,20 @@ private struct Harness {
     var seconds: Double = 0
 
     init(_ source: PlaybackSource, next: [String: PlaybackSource] = [:], preferences: TrackPreferencesStore = Harness.freshPreferences(),
-         thumbnails: TrickplayThumbnails.Fetch? = nil) {
+         settings: PlayerSettingsStore = PlayerSettingsStore(defaults: Harness.freshDefaults()), thumbnails: TrickplayThumbnails.Fetch? = nil) {
         let session = PlaybackSession(source: source, reporter: reporter, nextUp: next.isEmpty ? nil : { @Sendable current in next[current.title] })
-        controller = PlayerController(session: session, engine: engine, preferences: preferences) { manifest in
+        controller = PlayerController(session: session, engine: engine, preferences: preferences, settings: settings) { manifest in
             TrickplayThumbnails(manifest: manifest, fetch: thumbnails ?? { _ in throw URLError(.fileDoesNotExist) })
         }
         controller.start()
     }
 
     static func freshPreferences() -> TrackPreferencesStore {
-        TrackPreferencesStore(defaults: UserDefaults(suiteName: "PlayerControllerTests-\(UUID().uuidString)")!)
+        TrackPreferencesStore(defaults: freshDefaults())
+    }
+
+    static func freshDefaults() -> UserDefaults {
+        UserDefaults(suiteName: "PlayerControllerTests-\(UUID().uuidString)")!
     }
 
     var now: ContinuousClock.Instant { start + .milliseconds(Int(seconds * 1000)) }
@@ -174,22 +178,49 @@ private struct Harness {
     #expect(h.controller.overlay.card == nil)
 }
 
-@Test @MainActor func choosingFromTheSubtitlesMenuShowsTheTrackAndClosesTheMenu() async {
+@Test @MainActor func choosingASubtitleInThePanelShowsItAndKeepsThePanelOpen() async {
     var h = Harness(episode(1))
     await h.play(for: 1)
     h.press(.down)
-    h.controller.open(.subtitles, at: h.now)
-    #expect(h.controller.controls.mode == .buttons(menu: .subtitles))
-    h.controller.selectSubtitle(french)
+    h.controller.show(.subtitles, at: h.now)
+    #expect(h.controller.controls.mode == .panel(.subtitles))
+    h.controller.perform(.subtitle(4), at: h.now)
     #expect(h.engine.selectedSubtitleIndex == 4)
-    #expect(h.controller.controls.mode == .buttons(menu: nil))
+    #expect(h.controller.controls.mode == .panel(.subtitles))
+    let rows = h.controller.panel().sections(for: .subtitles).flatMap(\.rows)
+    #expect(rows.filter(\.isSelected).map(\.id) == ["subtitle.4"])
+}
+
+@Test @MainActor func aChapterFromThePanelSeeksAndShowsTheScrubber() async {
+    var source = episode(1)
+    source.chapters = [Chapter(start: 0, name: "Cold Open"), Chapter(start: 60, name: "Act One")]
+    var h = Harness(source)
+    await h.play(for: 1)
+    h.press(.down)
+    h.controller.perform(.chapter(60), at: h.now)
+    #expect(h.engine.seeks == [60])
+    #expect(h.controller.controls.mode == .scrubber)
+}
+
+@Test @MainActor func clicksFollowChaptersOnceChosenAndTheChoiceIsKept() async {
+    var source = episode(1)
+    source.chapters = [Chapter(start: 0, name: nil), Chapter(start: 60, name: nil)]
+    let defaults = Harness.freshDefaults()
+    var h = Harness(source, settings: PlayerSettingsStore(defaults: defaults))
+    await h.play(for: 1)
+    h.click(.right)
+    #expect(h.engine.seeks == [11], "ten seconds by default")
+    h.controller.perform(.clickSkipsChapters(true), at: h.now)
+    h.click(.right)
+    #expect(h.engine.seeks == [11, 60])
+    #expect(PlayerSettingsStore(defaults: defaults).value.clickSkipsChapters, "the choice outlives the session")
 }
 
 @Test @MainActor func theNextEpisodeStartsAfterTheCountdownWithTheRememberedSubtitle() async {
     var h = Harness(episode(1, segments: fakeSegments, startingAt: 90), next: ["E1": episode(2, segments: fakeSegments)])
     #expect(h.engine.selectedSubtitleIndex == nil, "no memory yet and no default subtitle: off")
     await h.play(for: 1)
-    h.controller.selectSubtitle(french)
+    h.controller.perform(.subtitle(french.index), at: h.now)
     while h.controller.next == nil { await Task.yield() }
     await h.play(for: 10)                 // into the credits at 100
     guard case .upNext(let deadline)? = h.controller.overlay.card else { Issue.record("no Next Episode card"); return }
@@ -282,17 +313,17 @@ private struct Harness {
     h.press(.released)
     #expect(h.engine.seeks == [])
     #expect(h.engine.state == .playing)
-    #expect(h.controller.controls.mode == .transport)
+    #expect(h.controller.controls.mode == .scrubber)
     #expect(h.controller.end == nil, "Back cancelled the scrub and stayed in the player")
 }
 
-@Test @MainActor func theTransportBarHidesAfterFiveIdleSeconds() async {
+@Test @MainActor func theScrubberHidesAfterFiveIdleSeconds() async {
     var h = Harness(episode(1))
     await h.play(for: 1)
-    h.press(.select)
-    #expect(h.controller.controls.mode == .transport)
+    h.press(.touched)
+    #expect(h.controller.controls.mode == .scrubber)
     await h.play(for: 4.75)
-    #expect(h.controller.controls.mode == .transport)
+    #expect(h.controller.controls.mode == .scrubber)
     await h.play(for: 0.5)
     #expect(h.controller.controls.mode == .hidden)
 }

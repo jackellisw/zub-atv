@@ -15,6 +15,7 @@ import ZenPlayer
 ///     -ZenFakeSegments YES            an intro at 5–20 s and an outro over the last 20 s, on every source
 ///     -ZenFakeTracks YES              two more audio tracks and nine more subtitles, some with long titles
 ///     -ZenShowStats YES               the stats overlay from the start
+///     -ZenForgetChoices YES           forget remembered tracks and player settings first
 ///     -ZenPlaySubtitle <index>        subtitle stream index to show, instead of the remembered choice
 ///     -ZenPlayExternalSubtitle <url>  a sidecar subtitle for -ZenPlayURL, listed as stream index 100
 ///     -ZenPlayAudio <index|off>       audio stream index to play
@@ -53,8 +54,13 @@ final class DebugPlayer {
         let created = ContinuousClock.now
         let engine = SwitchingEngine(forced: engine)
         log.notice("engine created in \(created.duration(to: .now) / .milliseconds(1), format: .fixed(precision: 0), privacy: .public) ms")
-        let controller = PlayerController(session: session, engine: engine, preferences: TrackPreferencesStore())
-        if defaults.bool(forKey: "ZenShowStats") { controller.toggleStats() }
+        if defaults.bool(forKey: "ZenForgetChoices") {
+            for key in ["trackPreferences", "playerSettings"] { defaults.removeObject(forKey: key) }
+        }
+        let controller = PlayerController(
+            session: session, engine: engine, preferences: TrackPreferencesStore(), settings: PlayerSettingsStore()
+        )
+        if defaults.bool(forKey: "ZenShowStats") { controller.perform(.showStats(true)) }
         return controller
     }
 
