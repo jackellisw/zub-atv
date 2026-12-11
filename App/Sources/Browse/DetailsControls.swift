@@ -26,7 +26,11 @@ struct SeasonTabs<ID: Hashable, Menu: View>: View {
                 .padding(.vertical, 6)
             }
             .scrollClipDisabled()
-            .onAppear { if let selected { scroller.scrollTo(selected, anchor: .center) } }
+            // A tab's name, not its capsule, lines up with the page's margin.
+            .padding(.horizontal, -SeasonTabStyle.inset)
+            // Only as far as it takes to show the selected tab, so the row opening at an early
+            // season starts at the margin rather than cutting the tabs before it off the screen.
+            .onAppear { if let selected { scroller.scrollTo(selected) } }
         }
         .focusSection()
         // Focus enters on whichever tab is nearest, then moves on to the selected one. (defaultFocus
@@ -45,8 +49,9 @@ extension SeasonTabs where Menu == EmptyView {
 }
 
 private struct SeasonTabStyle: ButtonStyle {
-    /// About a quarter of the screen: "Season 2: The Long Name of the Arc" fits whole.
-    static let maxWidth: CGFloat = 520
+    /// Under a quarter of the screen: "Season 2: The Long Name of the Arc" fits whole.
+    static let maxWidth: CGFloat = 420
+    static let inset: CGFloat = 22
 
     let isSelected: Bool
 
@@ -66,11 +71,11 @@ private struct SeasonTabStyle: ButtonStyle {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
-            .font(.system(size: 26, weight: .semibold))
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
+            .font(.system(size: 24, weight: .semibold))
+            .padding(.horizontal, SeasonTabStyle.inset)
+            .padding(.vertical, 11)
             .foregroundStyle(isFocused ? theme.onAccent : isSelected ? theme.text : theme.secondaryText)
-            .controlFill(isFocused ? theme.focusFill : isSelected ? .glass() : .none, in: .capsule)
+            .controlFill(isFocused ? theme.focusFill : isSelected ? .glass(tint: .white.opacity(0.14)) : .none, in: .capsule)
             .contentShape(Capsule())
             .scaleEffect(isFocused ? 1.06 : 1)
             .animation(.easeOut(duration: 0.16), value: isFocused)
@@ -92,53 +97,87 @@ private struct WidthCap: Layout {
     }
 }
 
-/// The details page's buttons, as Infuse draws them: Play a wide pill, the rest round icons.
-/// White glass in every look, never the accent: Play is pale glass with a dark label, the icons
-/// clear glass, and focus turns either white and lifts it.
+/// The details page's buttons, in white glass in every look, never the accent: Play a pale pill
+/// with its icon and a dark label, the rest clear round icons whose name shows under them while
+/// they have focus. Focus turns either solid white, which glass never quite is over a bright
+/// backdrop, and lifts it.
 struct DetailsButtonStyle: ButtonStyle {
     enum Shape { case pill, round }
 
     var shape = Shape.round
 
-    static let height: CGFloat = 84
-    static let pillWidth: CGFloat = 460
+    static let height: CGFloat = 72
 
     func makeBody(configuration: Configuration) -> some View {
-        Styled(configuration: configuration, shape: shape)
+        switch shape {
+        case .pill: Pill(configuration: configuration)
+        case .round: Round(configuration: configuration)
+        }
     }
 
-    private struct Styled: View {
+    /// As wide as its label, from 260 to 440 points.
+    private struct Pill: View {
         let configuration: Configuration
-        let shape: Shape
         @Environment(\.isFocused) private var isFocused
 
         var body: some View {
-            label
+            configuration.label
+                .labelStyle(PillLabel())
                 .lineLimit(1)
-                .foregroundStyle(isFocused || shape == .pill ? .black : .white)
-                .controlFill(.glass(tint: .white.opacity(isFocused ? 0.95 : shape == .pill ? 0.6 : 0.08)), in: .capsule)
+                .padding(.horizontal, 34)
+                .frame(minWidth: 260, maxWidth: 440, minHeight: DetailsButtonStyle.height)
+                .fixedSize()
+                .foregroundStyle(.black.opacity(isFocused ? 0.95 : 0.9))
+                .controlFill(isFocused ? .solid(.white) : .glass(tint: .white.opacity(0.72)), in: .capsule)
                 .contentShape(Capsule())
-                .scaleEffect(isFocused ? (configuration.isPressed ? 1.03 : 1.1) : 1)
-                .animation(.easeOut(duration: 0.16), value: isFocused)
-                .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+                .lift(isFocused, scale: 1.08, pressed: configuration.isPressed)
         }
+    }
 
-        @ViewBuilder
-        private var label: some View {
-            switch shape {
-            case .pill:
-                configuration.label
-                    .labelStyle(.titleOnly)
-                    .font(.system(size: 32, weight: .semibold))
-                    .padding(.horizontal, 40)
-                    .frame(minWidth: DetailsButtonStyle.pillWidth, minHeight: DetailsButtonStyle.height)
-            case .round:
-                configuration.label
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 32, weight: .semibold))
-                    .frame(width: DetailsButtonStyle.height, height: DetailsButtonStyle.height)
+    private struct PillLabel: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 12) {
+                configuration.icon.font(.system(size: 22, weight: .semibold))
+                configuration.title.font(.system(size: 28, weight: .semibold))
             }
         }
+    }
+
+    private struct Round: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .labelStyle(.iconOnly)
+                .font(.system(size: 26, weight: .medium))
+                .frame(width: DetailsButtonStyle.height, height: DetailsButtonStyle.height)
+                .foregroundStyle(isFocused ? .black.opacity(0.92) : .white.opacity(0.92))
+                .controlFill(isFocused ? .solid(.white) : .glass(tint: .white.opacity(0.12)), in: .circle)
+                .overlay { Circle().strokeBorder(.white.opacity(isFocused ? 0 : 0.22), lineWidth: 1) }
+                .contentShape(Circle())
+                .lift(isFocused, scale: 1.1, pressed: configuration.isPressed)
+                .overlay(alignment: .bottom) {
+                    configuration.label
+                        .labelStyle(.titleOnly)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .fixedSize()
+                        // 10 points under the lifted circle, which grows 3.6 each way.
+                        .alignmentGuide(.bottom) { $0[.top] - 14 }
+                        .opacity(isFocused ? 1 : 0)
+                        .animation(.easeOut(duration: 0.15), value: isFocused)
+                        .accessibilityHidden(true)
+                }
+        }
+    }
+}
+
+private extension View {
+    func lift(_ isFocused: Bool, scale: CGFloat, pressed: Bool) -> some View {
+        scaleEffect(isFocused ? (pressed ? 1.03 : scale) : 1)
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+            .animation(.easeOut(duration: 0.1), value: pressed)
     }
 }
 

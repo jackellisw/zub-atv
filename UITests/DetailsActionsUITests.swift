@@ -37,9 +37,8 @@ final class DetailsActionsUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(tab.frame.height, oneLine * 0.8, "\(preset): \(tab.label) shrank too far")
                 XCTAssertLessThan(tab.frame.width, 620, "\(preset): \(tab.label) is wider than a tab may be")
             }
-            // The row starts at the season Play is in (S2, after up.sh's seed), so Down, past the
-            // round buttons under Play, lands there.
-            remote.press(.down)
+            // The row starts at the season Play is in (S2, after up.sh's seed), so Down from the
+            // buttons lands there.
             remote.press(.down)
             let next = seasons.buttons["Season 2: The Long Name of the Arc"]
             XCTAssert(waitUntil(next.hasFocus), "\(preset): Down did not land on the next episode's season")
@@ -51,6 +50,9 @@ final class DetailsActionsUITests: XCTestCase {
             let last = seasons.buttons["Season 16"].frame
             XCTAssertLessThanOrEqual(last.maxX, app.frame.maxX, "\(preset): the last season is off screen")
             if preset == "Zen" { snapshot("seasons-scrolled") }
+            // Back from the tabs returns to Play first.
+            remote.press(.menu)
+            XCTAssert(waitUntil(self.app.buttons["details.play"].hasFocus), "\(preset): Menu did not return to Play")
             remote.press(.menu)
             XCTAssert(waitUntil(!self.seasons.exists), "\(preset): Menu did not leave the show")
         }

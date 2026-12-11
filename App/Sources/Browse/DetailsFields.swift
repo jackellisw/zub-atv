@@ -1,7 +1,7 @@
 import SwiftUI
 import ZenCore
 
-/// A fact about a title the details page shows under its overview.
+/// A fact about a title the details page shows in its About block.
 enum DetailsFact: String, CaseIterable, Sendable {
     case director, writers, studio, country, status, years
 

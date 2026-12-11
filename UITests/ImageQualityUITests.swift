@@ -56,6 +56,9 @@ final class ImageQualityUITests: XCTestCase {
             focus(cast, in: app)
             settle()
             expectSharp("\(preset) details cast")
+            // Back from the rows returns to Play, then leaves.
+            remote.press(.menu)
+            XCTAssert(waitUntil(app.buttons["details.play"].hasFocus), "Menu did not return to Play")
             remote.press(.menu)
             XCTAssert(waitUntil(movies.cells["Test Pattern"].hasFocus), "Menu did not return to the grid")
             // Back to the Movies page, which the next look's visit starts from.
