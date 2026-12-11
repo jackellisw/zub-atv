@@ -60,9 +60,9 @@ These filled gaps the brief left open or changed a plan after measuring.
   and setup screens assume dark. Screenshots in `docs/screenshots/themes/`,
   taken by `scripts/theme-ui-test.sh`.
 - **Top bar** (asked for after the brief): every look shares one top bar
-  laid out like Netflix's 2026 TV bar: the user's mark on the left, then
-  Search, Home, Discover, the libraries and Settings in the centre with the
-  selected one in a soft pill, and the app's mark on the right. The side menu
+  laid out like Netflix's 2026 TV bar: Search, Home, Discover, the libraries
+  and Settings in the centre with the selected one in a soft pill, and nothing
+  either side of it. The side menu
   some looks used is gone; saved presets that chose it open with the top bar.
   Libraries named Anime start out of the bar and Settings shows each library's
   switch; a hidden library is still on Home and in Search.
