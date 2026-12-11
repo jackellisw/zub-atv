@@ -30,6 +30,12 @@ package struct ItemDTO: Decodable {
     package var CriticRating: Double?
     package var Genres: [String]?
     package var ProviderIds: [String: String]?
+    /// Asked for only by the details page, like `People`.
+    package var Studios: [NameDTO]?
+    package var ProductionLocations: [String]?
+    /// A show's run: `Continuing` or `Ended`.
+    package var Status: String?
+    package var EndDate: Date?
     package var DateCreated: Date?
     package var Etag: String?
     package var UserData: UserDataDTO?
@@ -60,6 +66,10 @@ package struct ItemDTO: Decodable {
     package var RemoteTrailers: [MediaURLDTO]?
     /// Jellyfin only. Media source id, then thumbnail width, then the sheet layout.
     package var Trickplay: [String: [String: TrickplayInfoDTO]]?
+}
+
+package struct NameDTO: Decodable {
+    package var Name: String?
 }
 
 package struct PersonDTO: Decodable {
@@ -107,8 +117,12 @@ package struct PlaybackInfoResponseDTO: Decodable {
 
 package struct MediaSourceDTO: Decodable {
     package var Id: String
+    /// Where the server keeps the file, in its own file system: `/media/Movies/Title (2020)/Title (2020).mkv`.
+    package var Path: String?
     package var Container: String?
     package var Size: Int64?
+    /// Bits per second, the whole file.
+    package var Bitrate: Int?
     package var RunTimeTicks: Int64?
     package var DefaultAudioStreamIndex: Int?
     package var DefaultSubtitleStreamIndex: Int?

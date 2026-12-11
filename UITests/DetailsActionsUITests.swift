@@ -39,7 +39,9 @@ final class DetailsActionsUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(tab.frame.height, oneLine * 0.8, "\(preset): \(tab.label) shrank too far")
                 XCTAssertLessThan(tab.frame.width, 620, "\(preset): \(tab.label) is wider than a tab may be")
             }
-            // The row starts at the season Play is in (S2, after up.sh's seed), so Down lands there.
+            // The row starts at the season Play is in (S2, after up.sh's seed), so Down, past the
+            // round buttons under Play, lands there.
+            remote.press(.down)
             remote.press(.down)
             let next = seasons.buttons["Season 2: The Long Name of the Arc"]
             XCTAssert(waitUntil(next.hasFocus), "\(preset): Down did not land on the next episode's season")

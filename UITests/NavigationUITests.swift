@@ -194,8 +194,13 @@ final class NavigationUITests: XCTestCase {
         XCTAssert(episode.appears(within: 5), "\(name) should show in its season's row")
         XCTAssert(episode.isSelected, "\(name) should be the selected episode")
         snapshot("next-up-opens-show")
-        remote.press(.down)
-        remote.press(.down)
+        // Down past the buttons and the season tabs, into the row.
+        let tabs = app.descendants(matching: .any)["details.seasons"]
+        let belowTabs = { (self.focused(in: self.app)?.frame.minY ?? 0) > tabs.frame.maxY }
+        for _ in 0..<4 where !belowTabs() {
+            remote.press(.down)
+            _ = waitUntil(belowTabs(), timeout: 1)
+        }
         XCTAssert(waitUntil(episode.hasFocus, timeout: 5), "Down into the episodes should land on \(name); focus is on \(focused(in: app)?.debugDescription ?? "nothing")")
         snapshot("next-up-episode-focused")
         remote.press(.menu)
