@@ -51,6 +51,11 @@ final class DetailsUITests: XCTestCase {
             let ada = app.otherElements["details.cast"].buttons["Ada Lumen, The Engineer"]
             focus(ada, in: app)
             XCTAssert(app.otherElements["details.cast"].buttons["Mira Okafor, Director"].exists, "Cast & Crew should list the director")
+            let file = app.descendants(matching: .any)["details.file"]
+            XCTAssert(file.exists, "no file footer")
+            for fact in ["Test Pattern (2020).mkv", "H.264", "(1080p)", "AAC 2.0", "23.976 fps"] {
+                XCTAssert(file.label.contains(fact), "the footer should say \(fact): \(file.label)")
+            }
             settle()
             snapshot("\(name)-cast")
 
@@ -84,6 +89,50 @@ final class DetailsUITests: XCTestCase {
         XCTAssert(app.otherElements["details.similar"].buttons["Other Show"].exists, "More Like This should list Other Show")
         settle()
         snapshot("compact-show-extras")
+    }
+
+    /// Test Pattern's director and writer show under its overview; Settings > Details Page turns
+    /// the director and the file footer off, and back on.
+    func testFactsAndFooterFollowSettings() throws {
+        launchSignedIn(app, to: server)
+        homeRow("Recently Added", in: app)
+        let movies = openGrid("Movies", in: app)
+        select(movies.cells["Test Pattern"], in: app)
+        let director = app.descendants(matching: .any)["details.fact.director"]
+        let writers = app.descendants(matching: .any)["details.fact.writers"]
+        let file = app.descendants(matching: .any)["details.file"]
+        XCTAssert(director.appears(within: 10), "Test Pattern shows no director")
+        XCTAssert(director.label.contains("Mira Okafor"), "the director should be Mira Okafor: \(director.label)")
+        XCTAssert(writers.label.contains("Jon Vale"), "the writer should be Jon Vale: \(writers.label)")
+        XCTAssert(file.exists, "no file footer")
+        settle()
+        snapshot("facts-on")
+
+        let toggles = ["settings.details.fact.director", "settings.details.file"]
+        func flip() {
+            for id in toggles {
+                select(app.buttons[id], in: app)
+            }
+        }
+        remote.press(.menu)
+        XCTAssert(waitUntil(movies.cells["Test Pattern"].hasFocus), "Menu did not return to the grid")
+        openTab("Settings", showing: app.buttons["look.customize"], in: app)
+        flip()
+        XCTAssertEqual(app.buttons["settings.details.fact.director"].value as? String, "Off")
+        settle()
+        snapshot("settings-details")
+        openGrid("Movies", in: app)
+        select(movies.cells["Test Pattern"], in: app)
+        XCTAssert(writers.appears(within: 10), "the writer should still show")
+        XCTAssertFalse(director.exists, "the director should be turned off")
+        XCTAssertFalse(file.exists, "the footer should be turned off")
+        snapshot("facts-off")
+
+        remote.press(.menu)
+        XCTAssert(waitUntil(movies.cells["Test Pattern"].hasFocus), "Menu did not return to the grid")
+        openTab("Settings", showing: app.buttons["look.customize"], in: app)
+        flip()
+        XCTAssertEqual(app.buttons["settings.details.fact.director"].value as? String, "On")
     }
 
     private func settle() {

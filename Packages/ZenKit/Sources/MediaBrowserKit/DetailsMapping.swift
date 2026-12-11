@@ -4,10 +4,13 @@ import ZenCore
 // Wire types to the details page's extras. Pure functions, so fixtures test them without a server.
 
 package extension QueryResultDTO<ItemDTO> {
-    /// People from `item`, the format from `media`; both may be rows of this one answer.
+    /// People, trailers and facts from `item`, the format from `media`; both may be rows of this one answer.
     func details(item: ItemID, media: ItemID?) -> ItemDetails {
         let row = { (id: ItemID) in Items.first { $0.Id == id.rawValue } }
-        return ItemDetails(people: row(item)?.people ?? [], format: media.flatMap(row)?.MediaSources?.format, trailers: row(item)?.trailers ?? .init())
+        return ItemDetails(
+            people: row(item)?.people ?? [], format: media.flatMap(row)?.MediaSources?.format,
+            trailers: row(item)?.trailers ?? .init(), facts: row(item)?.facts ?? .init()
+        )
     }
 }
 
@@ -15,6 +18,19 @@ package extension ItemDTO {
     /// Both servers turn an NFO's Kodi YouTube link into a `https://www.youtube.com/watch` page.
     var trailers: Trailers {
         Trailers(local: LocalTrailerCount ?? 0, remote: (RemoteTrailers ?? []).compactMap { $0.Url.flatMap(URL.init(string:)) })
+    }
+
+    var facts: TitleFacts {
+        let status: TitleFacts.Status? = switch Status {
+        case "Continuing": .continuing
+        case "Ended": .ended
+        default: nil
+        }
+        return TitleFacts(
+            studios: (Studios ?? []).compactMap { $0.Name.flatMap { $0.isEmpty ? nil : $0 } },
+            countries: ProductionLocations ?? [], status: status,
+            endYear: status == .ended ? EndDate.map { Calendar(identifier: .gregorian).component(.year, from: $0) } : nil
+        )
     }
 
     /// Actors in billing order, then directors, then writers. Producers, composers and
@@ -47,13 +63,25 @@ package extension PersonDTO {
 package extension [MediaSourceDTO] {
     /// The first source is the version Play starts; the others only count as versions.
     var format: MediaFormat? {
-        guard let streams = first?.MediaStreams, let video = streams.first(where: { $0.Type == "Video" }) else { return nil }
+        guard let source = first, let streams = source.MediaStreams, let video = streams.first(where: { $0.Type == "Video" }) else { return nil }
+        let audio = streams.filter { $0.Type == "Audio" }
+        let playing = audio.first { $0.Index == source.DefaultAudioStreamIndex } ?? audio.first { $0.IsDefault == true } ?? audio.first
         return MediaFormat(
             resolution: .init(width: video.Width ?? 0, height: video.Height ?? 0),
             range: video.range, videoCodec: video.Codec ?? "",
-            audio: AudioFormat.best(streams.filter { $0.Type == "Audio" }.map(\.audioFormat)),
-            versions: count
+            audio: AudioFormat.best(audio.map(\.audioFormat)),
+            versions: count,
+            file: MediaFile(
+                name: source.Path.flatMap(Self.fileName), size: source.Size, bitrate: source.Bitrate ?? video.BitRate,
+                width: video.Width, height: video.Height, frameRate: video.RealFrameRate ?? video.AverageFrameRate,
+                audio: playing?.audioFormat, audioBitDepth: playing?.BitDepth
+            )
         )
+    }
+
+    /// The last part of a path from a Linux, macOS or Windows server.
+    static func fileName(_ path: String) -> String? {
+        path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init)
     }
 }
 
