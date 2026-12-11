@@ -92,7 +92,57 @@ private struct WidthCap: Layout {
     }
 }
 
-/// Trailer, when one can play: the server's trailer file in the app's own player, else a web
+/// The details page's buttons, as Infuse draws them: Play a wide pill, the rest round icons.
+/// White glass in every look, never the accent: Play is pale glass with a dark label, the icons
+/// clear glass, and focus turns either white and lifts it.
+struct DetailsButtonStyle: ButtonStyle {
+    enum Shape { case pill, round }
+
+    var shape = Shape.round
+
+    static let height: CGFloat = 84
+    static let pillWidth: CGFloat = 460
+
+    func makeBody(configuration: Configuration) -> some View {
+        Styled(configuration: configuration, shape: shape)
+    }
+
+    private struct Styled: View {
+        let configuration: Configuration
+        let shape: Shape
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            label
+                .lineLimit(1)
+                .foregroundStyle(isFocused || shape == .pill ? .black : .white)
+                .controlFill(.glass(tint: .white.opacity(isFocused ? 0.95 : shape == .pill ? 0.6 : 0.08)), in: .capsule)
+                .contentShape(Capsule())
+                .scaleEffect(isFocused ? (configuration.isPressed ? 1.03 : 1.1) : 1)
+                .animation(.easeOut(duration: 0.16), value: isFocused)
+                .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        }
+
+        @ViewBuilder
+        private var label: some View {
+            switch shape {
+            case .pill:
+                configuration.label
+                    .labelStyle(.titleOnly)
+                    .font(.system(size: 32, weight: .semibold))
+                    .padding(.horizontal, 40)
+                    .frame(minWidth: DetailsButtonStyle.pillWidth, minHeight: DetailsButtonStyle.height)
+            case .round:
+                configuration.label
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 32, weight: .semibold))
+                    .frame(width: DetailsButtonStyle.height, height: DetailsButtonStyle.height)
+            }
+        }
+    }
+}
+
+/// Trailer, when one can play:the server's trailer file in the app's own player, else a web
 /// trailer in its Apple TV app (YouTube, Vimeo) when that app is installed. Absent otherwise.
 struct TrailerButton: View {
     let trailers: Trailers?

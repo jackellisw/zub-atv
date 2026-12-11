@@ -231,12 +231,13 @@ struct DetailsView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 22) {
+        // Room for Play's lift, which grows it 23 points each way.
+        HStack(spacing: 40) {
             if let target {
                 Button { session.playback.play(item: target) } label: {
                     Label(playTitle(target), systemImage: "play.fill")
                 }
-                .buttonStyle(CompactButtonStyle(prominent: true))
+                .buttonStyle(DetailsButtonStyle(shape: .pill))
                 .accessibilityIdentifier("details.play")
                 if target.userData.isInProgress {
                     Button { session.playback.play(item: target, fromStart: true) } label: {
@@ -254,12 +255,12 @@ struct DetailsView: View {
                 if item.userData.played {
                     Label("Mark Unwatched", systemImage: "eye.slash")
                 } else {
-                    Label("Mark Watched", systemImage: "checkmark")
+                    Label("Mark Watched", systemImage: "eye")
                 }
             }
             .accessibilityIdentifier("details.watched")
         }
-        .buttonStyle(CompactButtonStyle())
+        .buttonStyle(DetailsButtonStyle())
         .focusSection()
         .confirmationDialog(
             item.userData.played ? "Mark all of \(item.name) as unwatched?" : "Mark all of \(item.name) as watched?",
