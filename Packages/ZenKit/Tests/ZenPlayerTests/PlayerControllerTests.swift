@@ -31,6 +31,9 @@ private final class FakeEngine: PlayerEngine {
     func seek(by offset: TimeInterval) { seeks.append(currentTime + offset); currentTime += offset }
     func selectAudio(_ index: Int?) { selectedAudioIndex = index }
     func selectSubtitle(_ index: Int?) { selectedSubtitleIndex = index }
+    var supportsTimingOffsets: Bool { true }
+    var applied = PlaybackAdjustments()
+    func apply(_ adjustments: PlaybackAdjustments) { applied = adjustments }
     func stop() { state = .idle }
 }
 
@@ -103,7 +106,7 @@ private struct Harness {
 
     func press(_ input: RemoteInput) { controller.handle(input, at: now) }
 
-    /// Presses left or right and lets go at once.
+    /// Presses select, left or right and lets go at once.
     func click(_ input: RemoteInput) {
         press(input)
         press(.released)
@@ -172,7 +175,7 @@ private struct Harness {
     var h = Harness(episode(1, segments: fakeSegments))
     await h.play(for: 6)
     #expect(h.controller.overlay.card == .skip(fakeSegments[0]))
-    h.press(.select)
+    h.click(.select)
     #expect(h.engine.seeks == [20])
     await h.play(for: 1)
     #expect(h.controller.overlay.card == nil)
@@ -265,7 +268,7 @@ private struct Harness {
     while h.controller.next == nil { await Task.yield() }
     await h.play(for: 6)                  // 91.25: inside the last 30 s, 76% in
     #expect(h.controller.overlay.card == .upNext(deadline: 120))
-    h.press(.select)
+    h.click(.select)
     #expect(h.controller.source.title == "E2")
     h.press(.menu)
     let reports = await h.reports()
@@ -337,4 +340,37 @@ private func pngSheet(width: Int, height: Int) -> Data? {
     guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
     CGImageDestinationAddImage(destination, image, nil)
     return CGImageDestinationFinalize(destination) ? data as Data : nil
+}
+
+@Test @MainActor func holdingSelectDoublesTheSpeedTheViewerChose() async {
+    var h = Harness(episode(1))
+    await h.play(for: 1)
+    h.controller.perform(.speed(1.5), at: h.now)
+    #expect(h.engine.applied.speed == 1.5)
+    h.hold(.select, for: 0.6)
+    #expect(h.engine.applied.speed == 2)
+    #expect(h.controller.speed == 2)
+    h.press(.released)
+    #expect(h.engine.applied.speed == 1.5, "letting go returns to the chosen speed")
+    #expect(h.engine.state == .playing, "a hold is not a click: playback never paused")
+}
+
+@Test @MainActor func timingResetsForTheNextFileButZoomIsKept() async {
+    let defaults = Harness.freshDefaults()
+    var h = Harness(episode(1, segments: fakeSegments), next: ["E1": episode(2)], settings: PlayerSettingsStore(defaults: defaults))
+    await h.play(for: 1)
+    h.controller.perform(.subtitleDelay(0.3), at: h.now)
+    h.controller.perform(.audioDelay(-20), at: h.now)
+    h.controller.perform(.zoom(.fill), at: h.now)
+    #expect(h.engine.applied.subtitleDelay == 0.3)
+    #expect(h.engine.applied.audioDelay == -PlayerController.maxDelay, "delays stop at ten seconds")
+    #expect(h.engine.applied.zoom == .fill)
+
+    h.engine.currentTime = 100
+    await h.play(for: 11)
+    #expect(h.engine.loaded == ["E1", "E2"])
+    #expect(h.engine.applied.subtitleDelay == 0)
+    #expect(h.engine.applied.audioDelay == 0)
+    #expect(h.engine.applied.zoom == .fill)
+    #expect(PlayerSettingsStore(defaults: defaults).value.zoom == .fill, "zoom outlives the session")
 }

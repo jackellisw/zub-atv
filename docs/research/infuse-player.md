@@ -24,7 +24,10 @@ The Infuse facts come from Firecore's support pages and release notes: [Playback
 | Infuse feature | Here |
 |---|---|
 | Nothing on screen at rest | `ControlsMode.hidden` |
-| Click toggles pause and shows the scrubber | `.select` toggles pause and moves to `.scrubber` |
+| Click toggles pause and shows the scrubber | `.select` acts when let go. A click toggles pause and moves to `.scrubber` |
+| Hold select for double speed | A hold past 0.4 s while playing sends `PlayerCommand.doubleSpeed(true)`, and letting go returns to the chosen speed |
+| Subtitle offset and audio delay | Steppers in Subtitles and Audio, 0.1 s and 0.05 s a press. mpv only: AVPlayer cannot shift either, so the row is left out |
+| Zoom and playback speed | Video tab. Zoom (fit, fill, stretch) is kept in `PlayerSettings`. Speed, offset and delay reset for each file |
 | Elapsed and remaining time | Below the progress track, with the play state |
 | Click left or right skips 10 seconds, or a chapter | Chapters tab, **Left and Right Clicks**. The choice is kept in `PlayerSettings.clickSkipsChapters` |
 | Swipe down opens a tabbed panel | `ControlsMode.panel(PanelTab)`. Down opens it on the tab last shown. Back, or up past the tabs, closes it |

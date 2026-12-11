@@ -241,6 +241,23 @@ public final class MPVEngine: PlayerEngine {
         applyPendingSelections()
     }
 
+    public var supportsTimingOffsets: Bool { true }
+
+    public func apply(_ adjustments: PlaybackAdjustments) {
+        let (panscan, aspect) = switch adjustments.zoom {
+        case .fit: ("0", "no")
+        case .fill: ("1", "no")
+        // The screen's shape: Apple TV always outputs 16:9.
+        case .stretch: ("0", "16:9")
+        }
+        for (name, value) in [
+            ("speed", String(adjustments.speed)), ("audio-delay", String(adjustments.audioDelay)),
+            ("sub-delay", String(adjustments.subtitleDelay)), ("panscan", panscan), ("video-aspect-override", aspect),
+        ] {
+            mpv?.command(["set", name, value])
+        }
+    }
+
     public func stop() {
         loadGeneration += 1
         mpv?.command(["stop"])
