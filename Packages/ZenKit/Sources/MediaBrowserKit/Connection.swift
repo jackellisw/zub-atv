@@ -32,7 +32,9 @@ public enum MediaBrowserError: Error, Hashable, Sendable {
 package struct Connection: Sendable {
     package var dialect: Dialect
     package var baseURL: URL
-    package var device: ClientDevice
+    package var device: ClientDevice {
+        didSet { cachedAuthorization = Self.makeAuthorization(device: device, token: token) }
+    }
     package var token: String? {
         didSet { cachedAuthorization = Self.makeAuthorization(device: device, token: token) }
     }

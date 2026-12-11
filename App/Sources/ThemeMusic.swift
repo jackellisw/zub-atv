@@ -15,7 +15,7 @@ import ZenCache
 @MainActor
 final class ThemeMusic {
     static let enabledKey = "themeMusic"
-    private static let volume: Float = 0.5
+    static let volumeKey = "themeMusicVolume"
     private static let fade: TimeInterval = 1
     private static let grace = Duration.milliseconds(400)
     private static let log = Logger(subsystem: "io.github.jackellisw.zenmedia", category: "theme")
@@ -33,6 +33,10 @@ final class ThemeMusic {
     }
 
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+
+    private static var volume: Float {
+        (UserDefaults.standard.string(forKey: volumeKey).flatMap(ThemeVolume.init) ?? .medium).gain
+    }
 
     func want(_ id: String) {
         wants[id, default: 0] += 1
@@ -62,13 +66,19 @@ final class ThemeMusic {
         fadeOut()
     }
 
+    /// The volume setting changed: the playing song fades to the new level.
+    func volumeChanged() {
+        player?.setVolume(Self.volume, fadeDuration: Self.fade)
+        Self.log.notice("theme \(self.current ?? "?", privacy: .public) volume \(Self.volume, format: .fixed(precision: 2)): isPlaying \(self.player?.isPlaying ?? false)")
+    }
+
     private func start(_ file: URL, _ id: String) {
         guard let player = try? AVAudioPlayer(contentsOf: file) else { return }
         player.volume = 0
         player.play()
         player.setVolume(Self.volume, fadeDuration: Self.fade)
         self.player = player
-        Self.log.notice("theme \(id, privacy: .public) started: isPlaying \(player.isPlaying), duration \(player.duration, format: .fixed(precision: 1)) s")
+        Self.log.notice("theme \(id, privacy: .public) started: volume \(Self.volume, format: .fixed(precision: 2)), isPlaying \(player.isPlaying), duration \(player.duration, format: .fixed(precision: 1)) s")
     }
 
     private func fadeOut() {
@@ -81,6 +91,37 @@ final class ThemeMusic {
         Task {
             try? await Task.sleep(for: .seconds(Self.fade))
             player.stop()
+        }
+    }
+}
+
+/// How loud theme songs play. Medium is the level they always had.
+enum ThemeVolume: String {
+    case low, medium, high
+
+    /// 6 dB apart.
+    var gain: Float {
+        switch self {
+        case .low: 0.25
+        case .medium: 0.5
+        case .high: 1
+        }
+    }
+
+    /// Settings steps through the levels with one button.
+    var next: ThemeVolume {
+        switch self {
+        case .low: .medium
+        case .medium: .high
+        case .high: .low
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .low: "speaker.wave.1"
+        case .medium: "speaker.wave.2"
+        case .high: "speaker.wave.3"
         }
     }
 }
