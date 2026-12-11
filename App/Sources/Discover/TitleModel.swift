@@ -19,6 +19,8 @@ final class TitleModel {
 
     let title: DiscoverTitle
     private(set) var details: TitleDetails?
+    /// Rotten Tomatoes' and IMDb's scores, once Seerr answers; nil when no source knows the title.
+    private(set) var ratings: TitleRatings?
     /// For a show: the episode Play and Sources are for.
     private(set) var episode: EpisodeRef?
     private(set) var episodes: [Int: [EpisodeInfo]] = [:]
@@ -64,8 +66,9 @@ final class TitleModel {
 
     func load() async {
         guard details == nil else { return }
+        let title = title
+        Task { ratings = try? await seerr.call { try await $0.ratings(title.mediaType, tmdbID: title.tmdbID) } }
         do {
-            let title = title
             details = try await seerr.call { try await $0.details(title.mediaType, tmdbID: title.tmdbID) }
         } catch {
             failure = SeerrAccount.describe(error)

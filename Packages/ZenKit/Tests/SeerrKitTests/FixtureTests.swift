@@ -223,3 +223,47 @@ private func body(_ draft: RequestDraft) throws -> NSDictionary {
         "mediaType": "tv", "mediaId": 1396, "seasons": [1, 3], "serverId": 0, "profileId": 4, "rootFolder": "/data/anime",
     ])
 }
+
+@Test func movieDetailsNameWhoMadeItAndWhatItCost() throws {
+    let movie = try details("movie_fight_club", .movie)
+    #expect(movie.tagline == "Mischief. Mayhem. Soap.")
+    #expect(movie.status == "Released")
+    #expect(movie.originalLanguage == "en")
+    #expect(movie.studios.first == "Fox 2000 Pictures")
+    #expect(movie.budget == 63_000_000)
+    #expect(movie.revenue == 100_853_753)
+    #expect(movie.lastAirDate == nil)
+    let makers = movie.credits.prefix { if case .actor = $0.role { false } else { true } }
+    #expect(makers.map(\.name) == ["David Fincher", "Jim Uhls"])
+    #expect(makers.map(\.role) == [.director, .writer])
+    let cast = movie.credits.dropFirst(makers.count)
+    #expect(cast.first?.name == "Edward Norton")
+    #expect(cast.first?.role == .actor("Narrator"))
+    #expect(cast.first?.photo != nil)
+    #expect(cast.count <= 20)
+}
+
+@Test func showDetailsNameTheCreatorNetworkAndRun() throws {
+    let show = try details("tv_unrequested", .tv)
+    #expect(show.studios == ["AMC"])
+    #expect(show.status == "Ended")
+    #expect(show.episodeCount == 62)
+    #expect(show.lastAirDate == "2013-09-29")
+    #expect(show.nextAirDate == nil)
+    #expect(show.credits.first == Credit(personID: 66633, name: "Vince Gilligan", role: .creator, photo: TMDBImage(path: "/wJIxATESjzsjSgvRhVavOmdamXc.jpg")))
+    #expect(show.credits.contains { $0.name == "Bryan Cranston" && $0.role == .actor("Walter White") })
+}
+
+@Test func unknownMoneyIsNil() throws {
+    // TMDB writes 0 for a budget or revenue it does not know.
+    let bunny = try details("movie_unrequested", .movie)
+    #expect(bunny.revenue == nil)
+    #expect(bunny.budget != nil)
+}
+
+@Test func ratingsReadEachSource() throws {
+    let movie = try fixture("ratings_movie", as: RatingsDTO.self).ratings
+    #expect(movie == TitleRatings(critics: nil, audience: 53, imdb: 6.4))
+    let show = try fixture("ratings_tv", as: RatingsDTO.RottenTomatoes.self).ratings
+    #expect(show == TitleRatings(critics: 96, audience: 97))
+}
