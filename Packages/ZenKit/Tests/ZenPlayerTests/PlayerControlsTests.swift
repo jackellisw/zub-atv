@@ -16,7 +16,7 @@ private func context(
 }
 
 extension PlayerControls {
-    /// Presses left or right and lets go at once.
+    /// Presses select, left or right and lets go at once.
     mutating func click(_ input: RemoteInput, _ context: Context) -> [PlayerCommand] {
         handle(input, context) + handle(.released, context)
     }
@@ -91,9 +91,9 @@ extension PlayerControls {
 
 @Test func selectTogglesPauseAndShowsTheScrubber() {
     var controls = PlayerControls()
-    #expect(controls.handle(.select, context()) == [.pause])
+    #expect(controls.click(.select, context()) == [.pause])
     #expect(controls.mode == .scrubber)
-    #expect(controls.handle(.select, context(paused: true)) == [.play])
+    #expect(controls.click(.select, context(paused: true)) == [.play])
     #expect(controls.mode == .scrubber)
 }
 
@@ -224,7 +224,7 @@ extension PlayerControls {
 
 @Test func aSegmentCardTakesSelectAndMenu() {
     var controls = PlayerControls()
-    #expect(controls.handle(.select, context(card: true)) == [.activateCard])
+    #expect(controls.click(.select, context(card: true)) == [.activateCard])
     #expect(controls.handle(.menu, context(card: true)) == [.dismissCard])
     #expect(controls.handle(.menu, context(card: false)) == [.exit])
 }
@@ -238,4 +238,33 @@ extension PlayerControls {
     _ = controls.handle(.touched, context())
     controls.idle()
     #expect(controls.mode == .hidden)
+}
+
+@Test func holdingSelectPlaysAtDoubleSpeedUntilLetGo() {
+    var controls = PlayerControls()
+    #expect(controls.handle(.select, context()) == [], "select acts once it is let go or held")
+    #expect(controls.handle(.holdTick, context(seconds: 0.3)) == [])
+    #expect(controls.handle(.holdTick, context(seconds: 0.45)) == [.doubleSpeed(true)])
+    #expect(controls.isDoubleSpeed)
+    #expect(controls.handle(.holdTick, context(seconds: 1)) == [], "double speed starts once")
+    #expect(controls.handle(.released, context(seconds: 2)) == [.doubleSpeed(false)], "letting go neither pauses nor shows the scrubber")
+    #expect(controls.mode == .hidden)
+    #expect(!controls.isDoubleSpeed)
+}
+
+@Test func holdingSelectWhilePausedIsAClick() {
+    var controls = PlayerControls()
+    _ = controls.handle(.select, context(paused: true))
+    #expect(controls.handle(.holdTick, context(paused: true, seconds: 1)) == [])
+    #expect(controls.handle(.released, context(paused: true, seconds: 1)) == [.play])
+}
+
+@Test func backWhileHoldingSelectReturnsToNormalSpeed() {
+    var controls = PlayerControls()
+    _ = controls.handle(.touched, context())
+    _ = controls.handle(.select, context())
+    _ = controls.handle(.holdTick, context(seconds: 0.5))
+    #expect(controls.handle(.menu, context(seconds: 0.6)) == [.doubleSpeed(false)])
+    #expect(controls.mode == .hidden, "Back also hid the scrubber")
+    #expect(controls.handle(.released, context(seconds: 1)) == [])
 }

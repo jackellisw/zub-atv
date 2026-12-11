@@ -166,6 +166,19 @@ public final class AVEngine: PlayerEngine {
         applyPendingSelections()
     }
 
+    public var supportsTimingOffsets: Bool { false }
+
+    public func apply(_ adjustments: PlaybackAdjustments) {
+        let rate = Float(adjustments.speed)
+        player.defaultRate = rate
+        if player.rate != 0 { player.rate = rate }
+        view.playerLayer.videoGravity = switch adjustments.zoom {
+        case .fit: .resizeAspect
+        case .fill: .resizeAspectFill
+        case .stretch: .resize
+        }
+    }
+
     public func stop() {
         closeItem()
         source = nil

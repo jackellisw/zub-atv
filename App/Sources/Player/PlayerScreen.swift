@@ -161,11 +161,12 @@ final class PlayerViewController: UIViewController {
         if !unhandled.isEmpty { super.pressesCancelled(unhandled, with: event) }
     }
 
-    /// Left and right act on release: a click skips, a hold commits its scrub. Returns the presses left to UIKit.
+    /// Select, left and right act on release: a click toggles pause or skips, a hold ends double
+    /// speed or commits its scrub. Returns the presses left to UIKit.
     private func released(_ presses: Set<UIPress>) -> Set<UIPress> {
         presses.filter { press in
             let input = input(for: press.type)
-            if input == .left || input == .right { controller.handle(.released) }
+            if input == .select || input == .left || input == .right { controller.handle(.released) }
             return input == nil
         }
     }

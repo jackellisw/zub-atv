@@ -30,6 +30,9 @@ private final class FakeEngine: PlayerEngine {
     func seek(by offset: TimeInterval) { currentTime += offset }
     func selectAudio(_ index: Int?) { selectedAudioIndex = index }
     func selectSubtitle(_ index: Int?) { selectedSubtitleIndex = index }
+    var supportsTimingOffsets: Bool { false }
+    var applied: PlaybackAdjustments?
+    func apply(_ adjustments: PlaybackAdjustments) { applied = adjustments }
     func stop() { stops += 1; state = .idle }
 }
 
@@ -221,4 +224,15 @@ private final class Harness {
     await h.settle { $0.engine.stats.engine == .native }
     #expect(h.native?.loads.count == 2)
     #expect(h.mpv?.stops == 1, "mpv stops when the next source goes native")
+}
+
+@MainActor @Test func adjustmentsFollowPlaybackToTheEngineThatTakesOver() async {
+    let h = Harness()
+    await h.play(dolbyVision)
+    var adjustments = PlaybackAdjustments(zoom: .fill)
+    adjustments.speed = 1.5
+    h.engine.apply(adjustments)
+    #expect(h.native?.applied == adjustments)
+    h.engine.selectSubtitle(4)
+    #expect(h.mpv?.applied == adjustments, "mpv took over at the same speed and zoom")
 }

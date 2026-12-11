@@ -5,6 +5,7 @@ import Foundation
 public struct PlayerSettings: Hashable, Codable, Sendable {
     /// Left and right clicks jump between chapters instead of skipping 10 seconds, in files that have chapters.
     public var clickSkipsChapters = false
+    public var zoom = VideoZoom.fit
 
     public init() {}
 }

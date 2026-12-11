@@ -8,9 +8,9 @@ public enum RemoteInput: Hashable, Sendable {
     case menu
     /// Pressing down the clickpad's edges. Left and right stay down until `.released`.
     case left, right, up, down
-    /// Letting go of left or right.
+    /// Letting go of select, left or right.
     case released
-    /// Time passing while left or right is held.
+    /// Time passing while select, left or right is held.
     case holdTick
     /// A finger moved on the touch surface.
     case touched
@@ -44,12 +44,19 @@ public struct Scrub: Hashable, Sendable {
     var resumeOnCancel: Bool
 }
 
-/// Left or right held down: a click until `PlayerControls.holdDelay`, then a scrub that speeds up.
+/// A button held down: a click until `PlayerControls.holdDelay`. Then left or right scrubs,
+/// faster the longer it is held, and select plays at double speed until it is let go.
 public struct Hold: Hashable, Sendable {
-    var forward: Bool
+    public enum Button: Hashable, Sendable { case select, left, right }
+
+    var button: Button
     var began: ContinuousClock.Instant
-    /// Where the scrub moves from: the playhead, or the paused scrub's target.
+    /// Where a scrub moves from: the playhead, or the paused scrub's target.
     var origin: TimeInterval
+    /// Select is playing at double speed.
+    var fast = false
+
+    var forward: Bool { button == .right }
 }
 
 /// What an input asks of the engine and the segment card.
@@ -58,6 +65,8 @@ public enum PlayerCommand: Hashable, Sendable {
     case pause
     case seek(to: TimeInterval)
     case skip(by: TimeInterval)
+    /// Select held: play at double speed until it is let go.
+    case doubleSpeed(Bool)
     /// Select on Skip Intro or Next Episode.
     case activateCard
     case dismissCard
@@ -65,7 +74,7 @@ public enum PlayerCommand: Hashable, Sendable {
 }
 
 /// Maps remote inputs to the controls' mode and to player commands, modelled on Infuse's player:
-/// select toggles pause and shows the scrubber, a click on left or right skips 10 seconds (or a
+/// select toggles pause and shows the scrubber, holding select plays at double speed, a click on left or right skips 10 seconds (or a
 /// chapter) while playing and steps the scrub target while paused, holding left or right scrubs
 /// faster the longer it is held and seeks once on release, a horizontal swipe scrubs, down opens
 /// the options panel, and Menu backs out one layer at a time: the panel, a scrub, the segment
@@ -99,8 +108,11 @@ public struct PlayerControls: Hashable, Sendable {
     static let holdStepInterval: Duration = .milliseconds(150)
 
     public private(set) var mode = ControlsMode.hidden
-    /// Left or right is down.
+    /// Select, left or right is down.
     public private(set) var hold: Hold?
+
+    /// Select is held and playback runs at double speed.
+    public var isDoubleSpeed: Bool { hold?.fast == true }
     /// The tab the panel opens on: the one last shown.
     private var lastTab = PanelTab.info
 
@@ -124,7 +136,7 @@ public struct PlayerControls: Hashable, Sendable {
         case .scrubbing(var scrub):
             switch input {
             case .left, .right:
-                hold = Hold(forward: input == .right, began: context.now, origin: scrub.target)
+                hold = Hold(button: input == .right ? .right : .left, began: context.now, origin: scrub.target)
             case .scrubBegan:
                 scrub.panBase = scrub.target
             case .scrubMoved(let fraction):
@@ -144,14 +156,13 @@ public struct PlayerControls: Hashable, Sendable {
         case .hidden, .scrubber:
             switch input {
             case .select:
-                if context.cardShowing { return [.activateCard] }
-                mode = .scrubber
-                return [context.paused ? .play : .pause]
+                hold = Hold(button: .select, began: context.now, origin: context.position)
+                return []
             case .playPause:
                 mode = .scrubber
                 return [context.paused ? .play : .pause]
             case .left, .right:
-                hold = Hold(forward: input == .right, began: context.now, origin: context.position)
+                hold = Hold(button: input == .right ? .right : .left, began: context.now, origin: context.position)
                 return []
             case .scrubBegan:
                 mode = .scrubbing(Scrub(target: context.position, panBase: context.position, resumeOnCancel: !context.paused))
@@ -176,9 +187,10 @@ public struct PlayerControls: Hashable, Sendable {
         }
     }
 
-    /// While left or right is down, only time passing, letting go and Menu count.
+    /// While a button is down, only time passing, letting go and Menu count.
     private mutating func handle(_ input: RemoteInput, holding hold: Hold, _ context: Context) -> [PlayerCommand] {
         let held = context.now - hold.began
+        if hold.button == .select { return handle(input, holdingSelect: hold, heldFor: held, context) }
         switch input {
         case .holdTick:
             return scrub(hold, heldFor: held, context)
@@ -193,6 +205,27 @@ public struct PlayerControls: Hashable, Sendable {
             // Menu cancels the scrub the hold started, as it cancels any scrub.
             self.hold = nil
             return handle(.menu, context)
+        default:
+            return []
+        }
+    }
+
+    /// Select acts when let go: a click toggles pause (or takes the segment card), and a hold
+    /// while playing runs at double speed until then.
+    private mutating func handle(_ input: RemoteInput, holdingSelect hold: Hold, heldFor held: Duration, _ context: Context) -> [PlayerCommand] {
+        switch input {
+        case .holdTick where !hold.fast && held >= Self.holdDelay && !context.paused && !context.cardShowing:
+            self.hold?.fast = true
+            return [.doubleSpeed(true)]
+        case .released:
+            self.hold = nil
+            if hold.fast { return [.doubleSpeed(false)] }
+            if context.cardShowing { return [.activateCard] }
+            mode = .scrubber
+            return [context.paused ? .play : .pause]
+        case .menu:
+            self.hold = nil
+            return (hold.fast ? [.doubleSpeed(false)] : []) + handle(.menu, context)
         default:
             return []
         }

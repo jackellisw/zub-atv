@@ -65,3 +65,38 @@ private func state(position: TimeInterval = 0, subtitle: Int? = nil, endsAt: Dat
     #expect(Clock.endsAt(position: 200, duration: 180, now: now) == now, "past the end, it ends now")
     #expect(Clock.endsAt(position: 0, duration: nil, now: now) == nil)
 }
+
+@Test func delaysStepFromWhereTheyAreAndShowOnlyForMPV() {
+    var adjustments = PlaybackAdjustments()
+    adjustments.subtitleDelay = 0.3
+    let english = SubtitleTrack(index: 3, language: "eng", codec: "subrip")
+    let mpv = PanelPlayerState.make(adjustments: adjustments, timing: true)
+    let panel = PlayerPanel(source: movie(subtitles: [english]), state: mpv)
+    let offset = panel.sections(for: .subtitles)[1].rows[0]
+    #expect(offset.control == .stepper(value: "+0.3 s", down: .subtitleDelay(0.2), up: .subtitleDelay(0.4)))
+    let delay = panel.sections(for: .audio)[1].rows[0]
+    #expect(delay.control == .stepper(value: "None", down: .audioDelay(-0.05), up: .audioDelay(0.05)))
+
+    let native = PlayerPanel(source: movie(subtitles: [english]), state: PanelPlayerState.make(adjustments: adjustments, timing: false))
+    #expect(native.tabs.first { $0.tab == .audio }?.sections.map(\.title) == ["Language"], "AVPlayer cannot shift audio")
+}
+
+@Test func videoOffersZoomSpeedAndStats() {
+    var adjustments = PlaybackAdjustments(zoom: .fill)
+    adjustments.speed = 1.5
+    let panel = PlayerPanel(source: movie(), state: PanelPlayerState.make(adjustments: adjustments, timing: true))
+    let sections = panel.sections(for: .video)
+    #expect(sections.map(\.title) == ["Zoom", "Speed", "Playback Stats"])
+    #expect(sections[0].rows.filter(\.isSelected).map(\.id) == ["zoom.fill"])
+    #expect(sections[1].rows.map(\.title) == ["0.5×", "0.75×", "Normal", "1.25×", "1.5×", "2×"])
+    #expect(sections[1].rows.filter(\.isSelected).map(\.id) == ["speed.1.5"])
+}
+
+private enum PanelPlayerState {
+    static func make(adjustments: PlaybackAdjustments, timing: Bool) -> PlayerPanel.State {
+        PlayerPanel.State(
+            position: 0, duration: 180, audio: 1, subtitle: nil, showsStats: false, clickSkipsChapters: false,
+            adjustments: adjustments, supportsTimingOffsets: timing, engine: timing ? .mpv : .native, endsAt: nil
+        )
+    }
+}

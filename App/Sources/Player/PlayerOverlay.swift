@@ -41,6 +41,17 @@ struct PlayerOverlay: View {
                     .padding(.top, 48).padding(.leading, 64)
             }
             PlaybackStatus(state: controller.engine.state)
+            if controller.controls.isDoubleSpeed {
+                Label("2×", systemImage: "forward.fill")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .glassEffect(.regular.tint(.black.opacity(0.3)), in: .capsule)
+                    .padding(.top, 48).padding(.trailing, 80)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .accessibilityIdentifier("player.doubleSpeed")
+            }
             VStack(alignment: .trailing, spacing: 28) {
                 Spacer()
                 if let card = controller.overlay.card {
@@ -149,7 +160,12 @@ private struct Timeline: View {
                     Text(Clock.format(shown)).accessibilityIdentifier("player.elapsed")
                 }
                 Spacer()
-                if let ends = Clock.endsAt(position: shown, duration: controller.duration, now: .now) {
+                if controller.speed != 1 {
+                    Text("\(PlayerPanel.trimmed(controller.speed))×")
+                        .foregroundStyle(.white.opacity(0.7))
+                        .accessibilityIdentifier("player.speed")
+                }
+                if let ends = Clock.endsAt(position: shown, duration: controller.duration, speed: controller.speed, now: .now) {
                     Text("Ends at \(Clock.timeOfDay(ends))")
                         .foregroundStyle(.white.opacity(0.7))
                         .accessibilityIdentifier("player.endsAt")
@@ -401,8 +417,12 @@ private struct TabContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(section.rows) { row in
-                        ChoiceRow(row: row) { if case .choice(let action, _) = row.control { controller.perform(action) } }
-                            .focused(focus, equals: .row(row.id))
+                        if case .stepper(let value, let down, let up) = row.control {
+                            StepperRow(row: row, value: value, focus: focus) { controller.perform($0 ? up : down) }
+                        } else {
+                            ChoiceRow(row: row) { if case .choice(let action, _) = row.control { controller.perform(action) } }
+                                .focused(focus, equals: .row(row.id))
+                        }
                     }
                 }
                 .padding(.vertical, 4)
@@ -484,6 +504,65 @@ private struct ChoiceRow: View {
         .buttonStyle(RowStyle())
         .accessibilityIdentifier("player.\(row.id)")
         .accessibilityAddTraits(row.isSelected ? .isSelected : [])
+    }
+}
+
+/// A delay: its name, then a button either side of the value that steps it down or up.
+private struct StepperRow: View {
+    let row: PanelRow
+    let value: String
+    let focus: FocusState<PanelFocus?>.Binding
+    let step: (_ up: Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(row.title).font(.system(size: 26, weight: .medium))
+            HStack(spacing: 20) {
+                button("minus", up: false)
+                Text(value)
+                    .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                    .frame(minWidth: 120)
+                    .accessibilityIdentifier("player.\(row.id).value")
+                button("plus", up: true)
+            }
+            if let detail = row.detail {
+                Text(detail).font(.system(size: 20)).opacity(0.7)
+            }
+        }
+        .padding(.leading, ChoiceRow.textInset)
+        .padding(.vertical, 8)
+    }
+
+    private func button(_ symbol: String, up: Bool) -> some View {
+        Button { step(up) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .bold))
+                .frame(width: 64, height: 64)
+        }
+        .buttonStyle(RoundStyle())
+        .focused(focus, equals: .row("\(row.id).\(up ? "up" : "down")"))
+        .accessibilityIdentifier("player.\(row.id).\(up ? "up" : "down")")
+        .accessibilityLabel(up ? "Later" : "Earlier")
+    }
+}
+
+/// A round glass button, white under focus.
+private struct RoundStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Styled(configuration: configuration)
+    }
+
+    private struct Styled: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(focused ? Color.black : .white)
+                .controlFill(focused ? .solid(.white) : .glass(), in: .circle)
+                .scaleEffect(focused ? 1.1 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
     }
 }
 
