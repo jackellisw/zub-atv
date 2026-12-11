@@ -148,6 +148,34 @@ struct FactBadge: View {
     }
 }
 
+/// A score's source, as the details page marks it: IMDb's yellow tag, Rotten Tomatoes' red,
+/// TMDB's blue, a star for the server's community rating.
+struct RatingBadge: View {
+    let source: RatingSource
+
+    var body: some View {
+        switch source {
+        case .community:
+            Image(systemName: "star.fill").accessibilityLabel(source.title)
+        case .imdb: tag("IMDb", .black, on: Color(red: 0.96, green: 0.77, blue: 0.09))
+        case .rottenTomatoes: tag("RT", .white, on: Color(red: 0.98, green: 0.2, blue: 0.04))
+        case .rottenTomatoesAudience: tag("RT Audience", .white, on: Color(red: 0.98, green: 0.2, blue: 0.04))
+        case .tmdb: tag("TMDB", .black, on: Color(red: 0.0, green: 0.71, blue: 0.89))
+        }
+    }
+
+    private func tag(_ text: String, _ ink: Color, on fill: Color) -> some View {
+        Text(text)
+            .font(.system(size: 18, weight: .heavy))
+            .foregroundStyle(ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 5).fill(fill))
+            .fixedSize()
+            .accessibilityLabel(source.title)
+    }
+}
+
 /// The foot of the details page, as Infuse's: the server and the file's name on the left, and
 /// on the right its size, codecs, bitrate and frame rate, for the file Play starts.
 struct FileFooter: View {

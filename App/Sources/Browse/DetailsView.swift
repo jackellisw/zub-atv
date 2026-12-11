@@ -28,6 +28,8 @@ struct DetailsView: View {
     @State private var scrolledDown = false
     /// Asking before a whole show is marked watched or unwatched.
     @State private var confirmingShow = false
+    /// The facts, rating sources and footer Settings has turned on.
+    @AppStorage(DetailsFields.key) private var fields = DetailsFields()
     /// The show's TVDB id, which its theme song is keyed by.
     @State private var themeID: String?
 
@@ -69,7 +71,7 @@ struct DetailsView: View {
                 }
                 moreLikeThis
                 castAndCrew
-                if let format = mediaID.flatMap({ session.extras.formats[$0] }) {
+                if fields.shows(.file), let format = mediaID.flatMap({ session.extras.formats[$0] }) {
                     FileFooter(server: session.account.serverName, format: format)
                 }
             }
@@ -103,7 +105,8 @@ struct DetailsView: View {
             let extras = session.extras
             async let details: Void = extras.loadDetails(item: item.id, media: mediaID)
             async let similar: Void = hasSimilar ? extras.loadSimilar(to: item.id) : ()
-            _ = await (details, similar)
+            async let ratings: Void = extras.loadRatings(for: item, from: session.seerr)
+            _ = await (details, similar, ratings)
             extrasSettled = true
         }
     }
@@ -188,6 +191,7 @@ struct DetailsView: View {
                     .lineLimit(3)
                     .frame(maxWidth: 1100, alignment: .leading)
             }
+            titleFacts
             ratings
             if let failure {
                 Text(failure).foregroundStyle(theme.warning)
@@ -255,17 +259,50 @@ struct DetailsView: View {
         .lineLimit(1)
     }
 
-    /// The scores the server has for the title.
+    /// Director, writers, studio and the rest, as Settings allows, three to a line.
+    @ViewBuilder
+    private var titleFacts: some View {
+        let people = session.extras.people[item.id] ?? []
+        let facts = session.extras.facts[item.id] ?? TitleFacts()
+        let entries = DetailsFact.allCases.filter { fields.shows(.fact($0)) }.compactMap { fact in
+            fact.entry(item, people: people, facts: facts).map { (fact, $0.label, $0.value) }
+        }
+        if !entries.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(stride(from: 0, to: entries.count, by: 3)), id: \.self) { start in
+                    HStack(spacing: 40) {
+                        ForEach(entries[start..<min(start + 3, entries.count)], id: \.0) { fact, label, value in
+                            HStack(spacing: 10) {
+                                Text(label).foregroundStyle(theme.secondaryText)
+                                Text(value).foregroundStyle(theme.text)
+                            }
+                            .lineLimit(1)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("details.fact.\(fact.rawValue)")
+                        }
+                    }
+                }
+            }
+            .font(.system(size: 24, weight: .medium))
+        }
+    }
+
+    /// Each source's score that Settings allows: the server's, and Seerr's when it is signed in.
     @ViewBuilder
     private var ratings: some View {
-        let scores = [
-            item.communityRating.map { ("star.fill", $0.formatted(.number.precision(.fractionLength(1)))) },
-            item.criticRating.map { ("checkmark.seal.fill", "\(Int($0))% critics") },
-        ].compactMap { $0 }
+        let external = session.extras.ratings[item.id]
+        let scores = RatingSource.allCases.filter { fields.shows(.rating($0)) }.compactMap { source in
+            source.score(item, external).map { (source, $0) }
+        }
         if !scores.isEmpty {
-            HStack(spacing: 30) {
-                ForEach(scores, id: \.1) { icon, score in
-                    Label(score, systemImage: icon)
+            HStack(spacing: 34) {
+                ForEach(scores, id: \.0) { source, score in
+                    HStack(spacing: 10) {
+                        RatingBadge(source: source)
+                        Text(score)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("details.rating.\(source.rawValue)")
                 }
             }
             .font(.system(size: 26, weight: .semibold))

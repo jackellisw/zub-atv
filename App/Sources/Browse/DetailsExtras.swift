@@ -1,4 +1,5 @@
 import Observation
+import SeerrKit
 import ZenCore
 
 /// What the details page fetches beyond the library cache: people, file formats, similar
@@ -12,6 +13,10 @@ final class DetailsExtras {
     private(set) var formats: [ItemID: MediaFormat] = [:]
     /// By title, fetched with its people.
     private(set) var trailers: [ItemID: Trailers] = [:]
+    /// By title, fetched with its people.
+    private(set) var facts: [ItemID: TitleFacts] = [:]
+    /// Seerr's scores, by title.
+    private(set) var ratings: [ItemID: ExternalRatings] = [:]
     private(set) var similar: [ItemID: [MediaItem]] = [:]
     /// By person.
     private(set) var titles: [ItemID: [MediaItem]] = [:]
@@ -29,7 +34,20 @@ final class DetailsExtras {
               let details = try? await server.details(for: item, media: media) else { return }
         people[item] = details.people
         trailers[item] = details.trailers
+        facts[item] = details.facts
         if let media, let format = details.format { formats[media] = format }
+    }
+
+    /// Seerr's scores for a movie or show with a TMDB id, when Seerr is signed in.
+    func loadRatings(for item: MediaItem, from seerr: SeerrAccount) async {
+        guard ratings[item.id] == nil, item.kind != .episode, let tmdbID = item.tmdbID.flatMap(Int.init),
+              let client = seerr.client else { return }
+        let type: MediaType = item.kind == .movie ? .movie : .tv
+        async let details = try? client.details(type, tmdbID: tmdbID)
+        async let scores = try? client.ratings(type, tmdbID: tmdbID)
+        let (tmdb, found) = await (details?.summary.rating, scores)
+        guard tmdb != nil || found != nil else { return }
+        ratings[item.id] = ExternalRatings(critics: found?.critics, audience: found?.audience, imdb: found?.imdb, tmdb: tmdb)
     }
 
     func loadSimilar(to item: ItemID) async {

@@ -118,3 +118,15 @@ private func movie(_ name: String) throws -> ItemDetails {
     #expect(format.fileFacts == ["71.1 MB", "H.264", "(1080p)", "AAC 2.0", "3.2 Mbps", "23.976 fps"])
     #expect([MediaSourceDTO].fileName(#"D:\Media\Film (2001)\Film.mkv"#) == "Film.mkv")
 }
+
+@Test func factsComeFromTheTitlesRow() throws {
+    let json = """
+    {"Items": [{"Id": "s1", "Type": "Series", "Status": "Ended", "EndDate": "2019-05-19T00:00:00.0000000Z",
+      "Studios": [{"Name": "HBO", "Id": "x"}, {"Name": ""}], "ProductionLocations": ["United States of America"]}]}
+    """
+    let result = try Wire.decode(QueryResultDTO<ItemDTO>.self, from: Data(json.utf8))
+    let facts = result.details(item: "s1", media: nil).facts
+    #expect(facts == TitleFacts(studios: ["HBO"], countries: ["United States of America"], status: .ended, endYear: 2019))
+    // A recorded movie with no studios or countries says nothing.
+    #expect(try movie("details_test_pattern").facts == TitleFacts())
+}
