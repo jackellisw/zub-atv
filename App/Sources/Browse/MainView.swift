@@ -49,7 +49,7 @@ struct MainView: View {
     /// The tabs: Search and Settings as icons at either end, the sections between them by name.
     private var sections: some View {
         TabView(selection: $section) {
-            Tab(value: Section.search, role: .search) {
+            Tab(value: Section.search) {
                 BrowseStack { SearchView(session: session) }
             } label: {
                 Label("Search", systemImage: "magnifyingglass").labelStyle(.iconOnly)
