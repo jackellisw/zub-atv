@@ -30,8 +30,10 @@ final class DiscoverModel {
 
     init(store: LibraryStore) {
         region = UserDefaults.standard.string(forKey: Self.regionKey) ?? Self.defaultRegion
-        onServer = (try? store.fetch(.byTMDB)) ?? [:]
-        let updates = store.observe(.byTMDB)
+        let snapshot = try? store.snapshot(.byTMDB)
+        let initial = snapshot?.value ?? [:]
+        onServer = initial
+        let updates = store.observeChanges(to: .byTMDB, initial: initial, since: snapshot?.revision ?? store.currentRevision)
         watcher = Task { [weak self] in
             do {
                 for try await index in updates where index != self?.onServer { self?.onServer = index }

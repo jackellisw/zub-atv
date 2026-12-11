@@ -57,6 +57,9 @@ final class IndexedGridController: UIViewController {
         ])
     }
 
+    /// Whether the rail is currently showing an index.
+    var isIndexed: Bool { indexedNames != nil }
+
     /// Shows the rail for titles with these sort names, in the grid's order, or hides it for nil.
     func index(_ sortNames: [String]?) {
         guard sortNames != indexedNames else { return }

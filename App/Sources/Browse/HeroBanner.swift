@@ -198,8 +198,10 @@ struct HeroBanner: View {
 
     private func buttons(_ item: HeroItem) -> some View {
         HStack(spacing: 22) {
-            if let media = media(item) {
-                Button { play(media) } label: {
+            if case .library(let id) = item.destination {
+                Button {
+                    if let media = try? session.store.fetch(.item(id)) { play(media) }
+                } label: {
                     Label("Play", systemImage: "play.fill")
                 }
                 .buttonStyle(CompactButtonStyle(prominent: true))
@@ -213,12 +215,6 @@ struct HeroBanner: View {
             .focused($focused, equals: .info)
             .modifier(HeroAccessibility(item: item, carousel: session.hero.carousel))
         }
-    }
-
-    /// The server's copy of a title, which Play can start.
-    private func media(_ item: HeroItem) -> MediaItem? {
-        guard case .library(let id) = item.destination else { return nil }
-        return try? session.store.fetch(.item(id))
     }
 
     /// A movie or episode plays; a show plays its next episode, or opens when there is none.
@@ -320,7 +316,7 @@ private struct FactsLine: View {
             if let rating = item.rating {
                 Image(systemName: "star.fill").foregroundStyle(Color(red: 0.98, green: 0.78, blue: 0.25))
                     .padding(.trailing, -8)
-                Text(rating.formatted(.number.precision(.fractionLength(1))))
+                Text(String(format: "%.1f", rating))
                 bar
             }
             if let year = item.year {
@@ -349,8 +345,8 @@ private struct Scores: View {
 
     var body: some View {
         let critics = item.criticRating.map { "\(Int($0.rounded()))%" }
-        let tmdb = item.tmdbRating.map { $0.formatted(.number.precision(.fractionLength(1))) }
-        let imdb = item.imdbRating.map { $0.formatted(.number.precision(.fractionLength(1))) }
+        let tmdb = item.tmdbRating.map { String(format: "%.1f", $0) }
+        let imdb = item.imdbRating.map { String(format: "%.1f", $0) }
         if critics != nil || tmdb != nil || imdb != nil || item.badge != nil {
             HStack(spacing: 24) {
                 if let critics { ScoreBadge(source: "Critics", score: critics) }

@@ -11,8 +11,8 @@ struct PlayerScreen: UIViewControllerRepresentable {
     private let makeController: @MainActor () -> PlayerController
     private let onDismiss: (PlaybackEnd) -> Void
 
-    init(session: PlaybackSession, onDismiss: @escaping (PlaybackEnd) -> Void) {
-        makeController = { PlayerController(session: session, engine: SwitchingEngine(), preferences: TrackPreferencesStore()) }
+    init(session: PlaybackSession, engine: @autoclosure @escaping @MainActor () -> SwitchingEngine = SwitchingEngine(), onDismiss: @escaping (PlaybackEnd) -> Void) {
+        makeController = { PlayerController(session: session, engine: engine(), preferences: TrackPreferencesStore()) }
         self.onDismiss = onDismiss
     }
 

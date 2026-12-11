@@ -52,26 +52,14 @@ private struct TransportBar: View {
     let controller: PlayerController
 
     var body: some View {
-        let engine = controller.engine
-        let duration = controller.duration ?? 0
-        let target: TimeInterval? = if case .scrubbing(let scrub) = controller.controls.mode { scrub.target } else { nil }
-        let shown = target ?? engine.currentTime
         VStack(alignment: .leading, spacing: 16) {
             Text(controller.source.title)
                 .font(.system(size: 30, weight: .semibold))
                 .lineLimit(1)
                 .accessibilityIdentifier("player.title")
-            ProgressTrack(
-                position: engine.currentTime, target: target, duration: duration, buffered: engine.bufferedRange,
-                preview: controller.preview, hasTrickplay: controller.source.trickplay != nil
-            )
-            HStack {
-                Text(Clock.format(shown)).accessibilityIdentifier("player.elapsed")
-                Spacer()
-                Text("-" + Clock.format(max(0, duration - shown))).accessibilityIdentifier("player.remaining")
-            }
-            .font(.system(size: 24, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.8))
+            // Isolated into its own leaf view so `currentTime` and `bufferedRange` updates
+            // never re-evaluate the title, gradient, or Liquid Glass buttons and track menus.
+            TransportTimeline(controller: controller)
             BarButtons(controller: controller)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -82,6 +70,28 @@ private struct TransportBar: View {
         .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player.transport")
+    }
+}
+
+private struct TransportTimeline: View {
+    let controller: PlayerController
+
+    var body: some View {
+        let engine = controller.engine
+        let duration = controller.duration ?? 0
+        let target: TimeInterval? = if case .scrubbing(let scrub) = controller.controls.mode { scrub.target } else { nil }
+        let shown = target ?? engine.currentTime
+        ProgressTrack(
+            position: engine.currentTime, target: target, duration: duration, buffered: engine.bufferedRange,
+            preview: controller.preview, hasTrickplay: controller.source.trickplay != nil
+        )
+        HStack {
+            Text(Clock.format(shown)).accessibilityIdentifier("player.elapsed")
+            Spacer()
+            Text("-" + Clock.format(max(0, duration - shown))).accessibilityIdentifier("player.remaining")
+        }
+        .font(.system(size: 24, weight: .medium).monospacedDigit())
+        .foregroundStyle(.white.opacity(0.8))
     }
 }
 

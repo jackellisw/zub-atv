@@ -67,12 +67,13 @@ final class Session {
         seerr = SeerrAccount(account: account, approve: approve)
         addons = AddonLibrary(account: account)
         discover = DiscoverModel(store: store)
+        let initRev = store.currentRevision
         let libraries = (try? store.fetch(.libraries)) ?? []
         self.libraries = libraries
         home = HomeModel(store: store, server: server, nextUpFile: directory.root.appending(path: "next-up.json"), libraries: libraries)
         hero = HeroModel(store: store, file: directory.root.appending(path: "hero.json"))
         lastSynced = latestSync()
-        watch()
+        watch(since: initRev)
         // Watched state and resume points moved on the server; bring them into the cache.
         playback.finished = { [weak self] in self?.refresh() }
     }
@@ -139,13 +140,14 @@ final class Session {
     func close() {
         for watcher in watchers { watcher.cancel() }
         refreshing?.cancel()
+        playback.close()
         home.close()
         seerr.close()
         discover.close()
     }
 
-    private func watch() {
-        let libraryUpdates = store.observe(.libraries)
+    private func watch(since revision: UInt64) {
+        let libraryUpdates = store.observeChanges(to: .libraries, initial: libraries, since: revision)
         watchers.append(Task { [weak self] in
             do {
                 for try await libraries in libraryUpdates where libraries != self?.libraries {
@@ -228,6 +230,8 @@ enum HomeRow: Hashable, Identifiable {
 final class HomeModel {
     private(set) var rows: [HomeRow] = []
     private(set) var items: [HomeRow: [MediaItem]] = [:]
+    /// Pre-grouped Recently Added cards so SwiftUI never recomputes grouping on every body pass.
+    private(set) var recentlyAddedCards: [RecentlyAdded] = []
 
     private let store: LibraryStore
     private let server: any MediaServer
@@ -248,18 +252,35 @@ final class HomeModel {
             observation.cancel()
             observations[row] = nil
             items[row] = nil
+            if row == .recentlyAdded { recentlyAddedCards = [] }
         }
-        for row in rows where observations[row] == nil {
-            guard let query = row.query else { continue }
-            items[row] = try? store.fetch(query)
-            let updates = store.observe(query)
+        let pending: [(HomeRow, LibraryQuery<[MediaItem]>)] = rows.compactMap { row in
+            guard observations[row] == nil, let query = row.query else { return nil }
+            return (row, query)
+        }
+        guard !pending.isEmpty else { return }
+        // Batch every initial Home row fetch into one SQLite read transaction, then observe
+        // only subsequent changes (skipping duplicate initial reads).
+        let rev = store.currentRevision
+        let initial = (try? store.fetchBatch(pending)) ?? [:]
+        for (row, query) in pending {
+            let value = initial[row] ?? []
+            setItems(value, for: row)
+            let updates = store.observeChanges(to: query, initial: value, since: rev)
             observations[row] = Task { [weak self] in
                 do {
                     for try await value in updates where value != self?.items[row] {
-                        self?.items[row] = value
+                        self?.setItems(value, for: row)
                     }
                 } catch {}
             }
+        }
+    }
+
+    private func setItems(_ value: [MediaItem], for row: HomeRow) {
+        items[row] = value
+        if row == .recentlyAdded {
+            recentlyAddedCards = RecentlyAdded.group(value, limit: 20)
         }
     }
 

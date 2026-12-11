@@ -64,51 +64,118 @@ public actor LibrarySync {
 
     /// How many full rows to ask for per `items(_:)` call during a sweep.
     static let fetchBatch = 100
+    /// Maximum concurrent `items(_:)` batch fetches during a sweep.
+    private static let maxConcurrentBatches = 4
+
+    private var syncedCount = 0
+
+    private func report(_ library: Library?, added: Int = 0) {
+        syncedCount += added
+        state = .syncing(SyncProgress(library: library?.name, itemsSynced: syncedCount))
+    }
 
     private func perform() async throws {
-        var synced = 0
-        func report(_ library: Library?) { state = .syncing(SyncProgress(library: library?.name, itemsSynced: synced)) }
+        syncedCount = 0
         report(nil)
         let libraries = try await server.libraries()
-        try await store.setLibraries(libraries)
+        if (try? store.fetch(.libraries)) != libraries {
+            try await store.setLibraries(libraries)
+        }
 
-        for library in libraries {
-            report(library)
-            // Never finished a full pull: page through everything. Pages an
-            // interrupted pull already wrote are overwritten in place.
-            if try store.fetch(.lastSynced(library.id)) == nil {
+        // Sync libraries concurrently so Movies and Shows overlap network & SQLite work.
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for library in libraries {
+                group.addTask {
+                    try await self.syncLibrary(library)
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    private func syncLibrary(_ library: Library) async throws {
+        report(library)
+        let server = server
+        let store = store
+
+        // Never finished a full pull: page through everything, pipelining the next network
+        // page while SQLite writes the current one.
+        if try store.fetch(.lastSynced(library.id)) == nil {
+            let hadPrevious = try store.hasItems(in: library.id)
+            var pulledIDs = Set<ItemID>()
+            var pendingWrite: Task<Void, Error>?
+            do {
                 for try await page in server.allItems(in: library) {
-                    try await store.upsert(page.map { $0.in(library) })
-                    synced += page.count
-                    report(library)
+                    let mapped = page.map { $0.in(library) }
+                    if hadPrevious {
+                        for item in mapped { pulledIDs.insert(item.id) }
+                    }
+                    // Wait for the previous page's write before starting the next write so
+                    // writes stay serialized while the server streams the upcoming page.
+                    try await pendingWrite?.value
+                    let count = mapped.count
+                    pendingWrite = Task { try await store.upsert(mapped) }
+                    report(library, added: count)
                 }
+                try await pendingWrite?.value
+            } catch {
+                pendingWrite?.cancel()
+                throw error
             }
-
-            // The sweep diffs the server's fingerprints against what is stored
-            // now, so it also repairs anything a pull or an earlier sweep missed.
-            let remote = try await server.fingerprints(in: library)
-            let local = try store.fingerprints(in: library.id)
-            let remoteIDs = Set(remote.map(\.id))
-            var stale: [ItemID] = [], userData: [ItemID: UserData] = [:]
-            for fingerprint in remote {
-                guard let stored = local[fingerprint.id], stored.etag == fingerprint.etag else {
-                    stale.append(fingerprint.id)
-                    continue
-                }
-                if stored.userData != fingerprint.userData { userData[fingerprint.id] = fingerprint.userData }
-            }
-            try await store.reconcile(removing: local.keys.filter { !remoteIDs.contains($0) }, userData: userData)
-            synced += userData.count
-            report(library)
-
-            for start in stride(from: 0, to: stale.count, by: Self.fetchBatch) {
-                let items = try await server.items(Array(stale[start..<min(start + Self.fetchBatch, stale.count)]))
-                try await store.upsert(items.map { $0.in(library) })
-                synced += items.count
-                report(library)
+            if hadPrevious {
+                try await store.prune(in: library.id, keeping: pulledIDs)
             }
             try await store.markSynced(library.id, at: Date())
+            return
         }
+
+        // Incremental sweep: fetch remote fingerprints while reading local fingerprints in parallel.
+        async let remoteTask = server.fingerprints(in: library)
+        let local = try store.fingerprints(in: library.id)
+        let remote = try await remoteTask
+
+        var remoteIDs = Set<ItemID>(minimumCapacity: remote.count)
+        var stale: [ItemID] = []
+        var userData: [ItemID: UserData] = [:]
+        for fingerprint in remote {
+            remoteIDs.insert(fingerprint.id)
+            guard let stored = local[fingerprint.id], stored.etag == fingerprint.etag else {
+                stale.append(fingerprint.id)
+                continue
+            }
+            if stored.userData != fingerprint.userData { userData[fingerprint.id] = fingerprint.userData }
+        }
+        let removed = local.keys.filter { !remoteIDs.contains($0) }
+        if !removed.isEmpty || !userData.isEmpty {
+            try await store.reconcile(removing: removed, userData: userData)
+            report(library, added: userData.count)
+        }
+
+        if !stale.isEmpty {
+            let batches = stride(from: 0, to: stale.count, by: Self.fetchBatch).map { start in
+                Array(stale[start..<min(start + Self.fetchBatch, stale.count)])
+            }
+            try await withThrowingTaskGroup(of: [MediaItem].self) { group in
+                var nextBatch = 0
+                let initial = min(Self.maxConcurrentBatches, batches.count)
+                for _ in 0..<initial {
+                    let ids = batches[nextBatch]
+                    nextBatch += 1
+                    group.addTask { try await server.items(ids) }
+                }
+                while let items = try await group.next() {
+                    if nextBatch < batches.count {
+                        let ids = batches[nextBatch]
+                        nextBatch += 1
+                        group.addTask { try await server.items(ids) }
+                    }
+                    let mapped = items.map { $0.in(library) }
+                    try await store.upsert(mapped)
+                    report(library, added: mapped.count)
+                }
+            }
+        }
+        try await store.markSynced(library.id, at: Date())
     }
 }
 

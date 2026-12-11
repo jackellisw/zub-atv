@@ -129,7 +129,6 @@ struct CardFace<Artwork: View, Badges: View>: View {
     var prominent = false
     @ViewBuilder var artwork: Artwork
     @ViewBuilder var badges: Badges
-    @Environment(\.isFocused) private var isFocused
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -141,11 +140,13 @@ struct CardFace<Artwork: View, Badges: View>: View {
                     if style.captions == .inside { inside }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: style.radius, style: .continuous))
-                .modifier(FocusMark(style: style, isFocused: isFocused))
-            // Moved, not laid out again, so the row keeps its height, as the grid's caption does.
-            if style.captions == .under { under.offset(y: isFocused ? style.focusOverhang : 0) }
+                .modifier(FocusMark(style: style))
+            if style.captions == .under {
+                // Moved, not laid out again, in its own leaf view so focus moves never
+                // re-evaluate CardFace, ArtworkView, or badges.
+                FocusedCaption(overhang: style.focusOverhang) { under }
+            }
         }
-        .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 
     private var under: some View {
@@ -185,26 +186,76 @@ struct CardFace<Artwork: View, Badges: View>: View {
     }
 }
 
+/// Shifts a caption below the artwork clear of focus growth, isolating `@Environment(\.isFocused)`
+/// from `CardFace` and `ArtworkView`.
+private struct FocusedCaption<Content: View>: View {
+    let overhang: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if overhang > 0 {
+            Shifted(overhang: overhang, content: content)
+        } else {
+            content
+        }
+    }
+
+    private struct Shifted: View {
+        let overhang: CGFloat
+        let content: Content
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            content
+                .offset(y: isFocused ? overhang : 0)
+                .animation(.easeOut(duration: 0.15), value: isFocused)
+        }
+    }
+}
+
 /// What focus does to a card's artwork: tvOS's lift, a border round it, or a ring a little away.
+/// In `.lift` mode, `@Environment(\.isFocused)` is never read so focus moves cause zero SwiftUI
+/// body re-evaluations on the CPU.
 private struct FocusMark: ViewModifier {
     let style: CardStyle
-    let isFocused: Bool
-    @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
         switch style.focus {
         case .lift:
             content.hoverEffect(.highlight)
         case .border:
-            // The artwork grows, not the caption, which keeps its line with the row's others.
-            content
-                .overlay {
-                    RoundedRectangle(cornerRadius: style.radius, style: .continuous)
-                        .strokeBorder(theme.text, lineWidth: isFocused ? 4 : 0)
-                }
-                .scaleEffect(isFocused ? style.growth : 1)
+            content.modifier(BorderFocusMark(style: style))
         case .outline:
-            content.overlay {
+            content.modifier(OutlineFocusMark(style: style))
+        }
+    }
+}
+
+private struct BorderFocusMark: ViewModifier {
+    let style: CardStyle
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        // The artwork grows, not the caption, which keeps its line with the row's others.
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: style.radius, style: .continuous)
+                    .strokeBorder(theme.text, lineWidth: isFocused ? 4 : 0)
+            }
+            .scaleEffect(isFocused ? style.growth : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
+private struct OutlineFocusMark: ViewModifier {
+    let style: CardStyle
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
                 // Only while focused: even at no opacity, a ring outside the card would widen the
                 // card's frame for VoiceOver and the focus engine by its 9 points a side.
                 if isFocused {
@@ -214,7 +265,7 @@ private struct FocusMark: ViewModifier {
                         .transition(.opacity)
                 }
             }
-        }
+            .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 }
 
@@ -291,7 +342,9 @@ struct ItemCard: View {
                     ProgressBar(progress: item.progress).padding(12).frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
-            .background { FocusReporter(ref: item.backdropRef) }
+            .background {
+                if look.background == .focusedBackdrop { FocusReporter(ref: item.backdropRef) }
+            }
         }
         .cardButtonStyle(style)
         .accessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
@@ -337,7 +390,9 @@ struct ResumeCard: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
-            .background { FocusReporter(ref: item.backdropRef) }
+            .background {
+                if look.background == .focusedBackdrop { FocusReporter(ref: item.backdropRef) }
+            }
         }
         .cardButtonStyle(style)
         .accessibilityLabel(item.name)
@@ -420,6 +475,7 @@ struct RankNumber: View {
         }
         .frame(height: height, alignment: .bottom)
         .fixedSize()
+        .drawingGroup()
         .accessibilityHidden(true)
     }
 }
@@ -432,13 +488,22 @@ struct ProgressBar: View {
         if let progress {
             Capsule()
                 .fill(.black.opacity(0.45))
-                .frame(height: 6)
-                .overlay(alignment: .leading) {
-                    GeometryReader { proxy in
-                        Capsule().fill(theme.accent).frame(width: proxy.size.width * progress)
-                    }
+                .overlay {
+                    ProgressFill(progress: progress)
+                        .fill(theme.accent)
                 }
+                .clipShape(Capsule())
+                .frame(height: 6)
         }
+    }
+}
+
+private struct ProgressFill: Shape {
+    let progress: Double
+
+    func path(in rect: CGRect) -> Path {
+        let width = max(0, min(rect.width, rect.width * progress))
+        return Path(roundedRect: CGRect(x: 0, y: 0, width: width, height: rect.height), cornerRadius: rect.height / 2)
     }
 }
 

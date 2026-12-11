@@ -13,11 +13,15 @@ enum MPVOptions {
             ("target-colorspace-hint", "yes"),
             ("ao", "avfoundation"), ("audio-channels", "auto-safe"), ("audio-format", "float"),
             ("cache", "yes"),
-            // Reads ahead until the byte cap: about 10 s of a 100 Mb/s remux, 2.5 s behind.
+            // Start playback immediately without waiting to pre-fill the cache.
+            ("cache-pause-initial", "no"),
+            // Reads ahead aggressively within the byte cap: ~10 s of a 100 Mb/s remux, 2.5 s behind.
             ("demuxer-max-bytes", "128MiB"), ("demuxer-max-back-bytes", "32MiB"),
+            ("demuxer-readahead-secs", "60"), ("cache-secs", "60"),
             ("demuxer-seekable-cache", "yes"),
             ("hr-seek", "no"),
             ("demuxer-mkv-subtitle-preroll", "yes"), ("demuxer-mkv-subtitle-preroll-secs", "2"),
+            ("vd-lavc-threads", "0"),
             ("network-timeout", "15"),
             ("video-sync", "display-resample"),
             ("keep-open", "yes"),
@@ -72,6 +76,12 @@ struct MPVTrackList {
 
 /// mpv property values read as strings, parsed into the app's types.
 struct MPVProperties: Sendable {
+    static let videoNames = [
+        "video-params/w", "video-params/h", "video-params/primaries", "video-params/gamma",
+        "current-tracks/video/codec", "current-tracks/video/dolby-vision-profile",
+        "container-fps", "estimated-vf-fps",
+    ]
+
     static let statsNames = [
         "video-params/w", "video-params/h", "video-params/primaries", "video-params/gamma",
         "current-tracks/video/codec", "current-tracks/video/dolby-vision-profile", "current-tracks/audio/codec",

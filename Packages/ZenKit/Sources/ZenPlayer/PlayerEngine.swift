@@ -39,6 +39,10 @@ public protocol PlayerEngine: AnyObject, Observable {
     /// `SubtitleTrack.index` of the shown track, nil when subtitles are off.
     var selectedSubtitleIndex: Int? { get }
     var stats: PlayerStats { get }
+    /// Whether the UI currently displays the stats overlay; engines skip heavy polling when false.
+    var collectsStats: Bool { get set }
+    /// Whether the UI currently displays the transport bar buffer indicator.
+    var observesBuffer: Bool { get set }
 
     func load(_ source: PlaybackSource)
     func play()
@@ -53,4 +57,16 @@ public protocol PlayerEngine: AnyObject, Observable {
     /// The surface the engine draws into. Embed it full screen behind the controls.
     var videoView: UIView { get }
     #endif
+}
+
+extension PlayerEngine {
+    public var collectsStats: Bool {
+        get { false }
+        set {}
+    }
+
+    public var observesBuffer: Bool {
+        get { false }
+        set {}
+    }
 }
