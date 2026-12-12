@@ -2,15 +2,19 @@ import SwiftUI
 
 @main
 struct ZenMediaApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
     /// Set when launched with -ZenPlayURL or -ZenPlayItem: the player alone, for checking it.
-    private let debugPlayer = DebugPlayer()
+    private let debugPlayer: DebugPlayer?
 
     init() {
         LaunchClock.reach("main")
-        if debugPlayer == nil {
-            model.start()
+        let debug = DebugPlayer()
+        debugPlayer = debug
+        let appModel = AppModel()
+        if debug == nil {
+            appModel.start()
         }
+        _model = State(initialValue: appModel)
     }
 
     var body: some Scene {
@@ -43,6 +47,7 @@ private struct RootView: View {
         .environment(model)
         .environment(model.presets)
         .environment(model.topBar)
+        .task { model.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }
         }
