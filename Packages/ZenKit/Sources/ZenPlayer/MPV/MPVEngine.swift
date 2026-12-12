@@ -19,10 +19,16 @@ public final class MPVEngine: PlayerEngine {
     public var videoView: UIView { view }
 
     @ObservationIgnored public var collectsStats = false {
-        didSet { if collectsStats && !oldValue { Task { await refreshStats() } } }
+        didSet {
+            updateStatsLoop()
+            if collectsStats && !oldValue { Task { await refreshStats() } }
+        }
     }
     @ObservationIgnored public var observesBuffer = false {
-        didSet { if observesBuffer && !oldValue && !collectsStats { Task { await refreshBufferOnly() } } }
+        didSet {
+            updateStatsLoop()
+            if observesBuffer && !oldValue && !collectsStats { Task { await refreshBufferOnly() } }
+        }
     }
 
     private let view = MPVVideoView()
@@ -46,6 +52,18 @@ public final class MPVEngine: PlayerEngine {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     private enum TrackChoice { case off, stream(Int) }
+
+    /// Numeric userdata tags for observed mpv properties so 24–60 Hz property events never
+    /// allocate `String(cString: property.name)` on `@MainActor`.
+    private enum ObservedProperty: UInt64 {
+        case pause = 1
+        case pausedForCache = 2
+        case seeking = 3
+        case eofReached = 4
+        case timePos = 5
+        case duration = 6
+        case trackList = 7
+    }
 
     public init() {
         mpv = MPVHandle()
@@ -74,22 +92,22 @@ public final class MPVEngine: PlayerEngine {
         for (name, value) in MPVOptions.startup(shaderCache: Self.shaderCache()) where mpv.setOption(name, value) < 0 {
             log.error("mpv option \(name, privacy: .public)=\(value, privacy: .public) rejected")
         }
-        #if DEBUG
-        mpv.requestLogMessages(minLevel: "info")
-        #else
         mpv.requestLogMessages(minLevel: "warn")
-        #endif
         let status = mpv.initialize()
         guard status >= 0 else {
             playback.phase = .failed(.engineUnavailable(MPVHandle.errorString(status)))
             return
         }
-        for (name, format) in [
-            ("pause", MPV_FORMAT_FLAG), ("paused-for-cache", MPV_FORMAT_FLAG), ("seeking", MPV_FORMAT_FLAG),
-            ("eof-reached", MPV_FORMAT_FLAG), ("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE),
-            ("track-list", MPV_FORMAT_STRING),
+        for (name, format, id) in [
+            ("pause", MPV_FORMAT_FLAG, ObservedProperty.pause),
+            ("paused-for-cache", MPV_FORMAT_FLAG, ObservedProperty.pausedForCache),
+            ("seeking", MPV_FORMAT_FLAG, ObservedProperty.seeking),
+            ("eof-reached", MPV_FORMAT_FLAG, ObservedProperty.eofReached),
+            ("time-pos", MPV_FORMAT_DOUBLE, ObservedProperty.timePos),
+            ("duration", MPV_FORMAT_DOUBLE, ObservedProperty.duration),
+            ("track-list", MPV_FORMAT_STRING, ObservedProperty.trackList),
         ] {
-            mpv.observe(name, format)
+            mpv.observe(name, format, userdata: id.rawValue)
         }
         // Vulkan freezes the picture after a trip to the background unless video is off meanwhile (MPVKit issue #4).
         observers = [
@@ -103,16 +121,28 @@ public final class MPVEngine: PlayerEngine {
                 MainActor.assumeIsolated { self?.mpv?.command(["set", "vid", "auto"]) }
             },
         ]
-        statsTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard let self else { return }
-                if self.collectsStats {
-                    await self.refreshStats()
-                } else if self.observesBuffer {
-                    await self.refreshBufferOnly()
+    }
+
+    private func updateStatsLoop() {
+        if collectsStats || observesBuffer {
+            guard statsTask == nil else { return }
+            statsTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self else { return }
+                    if self.collectsStats {
+                        await self.refreshStats()
+                    } else if self.observesBuffer {
+                        await self.refreshBufferOnly()
+                    } else {
+                        self.statsTask = nil
+                        return
+                    }
                 }
             }
+        } else {
+            statsTask?.cancel()
+            statsTask = nil
         }
     }
 
@@ -291,15 +321,17 @@ public final class MPVEngine: PlayerEngine {
     private func handle(_ event: mpv_event) {
         switch event.event_id {
         case MPV_EVENT_PROPERTY_CHANGE:
-            guard let property = event.data?.load(as: mpv_event_property.self) else { return }
-            propertyChanged(String(cString: property.name), property.format, property.data)
+            guard let property = event.data?.load(as: mpv_event_property.self),
+                  let id = ObservedProperty(rawValue: event.reply_userdata) else { return }
+            propertyChanged(id, property.format, property.data)
         case MPV_EVENT_FILE_LOADED:
             guard playback.phase == .opening else { return }
             playback.phase = .opened
             milestone("file loaded")
-            if let json = mpv?.string("track-list") { tracksChanged(json) }
-            // Only fetch the selected external subtitle before the first frame; non-selected
-            // sidecars load after PLAYBACK_RESTART so they never compete with initial buffering.
+            // Only fetch synchronously if the observed `track-list` event hasn't landed yet.
+            if tracks == nil, let json = mpv?.string("track-list") { tracksChanged(json) }
+            // Only fetch the selected external subtitle; unused sidecars load on demand when picked
+            // in the Subtitles tab so they never stampede HTTP connections during 4K startup.
             if case .stream(let index) = pendingSubtitle {
                 addSidecarIfNeeded(index, select: true)
             }
@@ -346,21 +378,21 @@ public final class MPVEngine: PlayerEngine {
         }
     }
 
-    private func propertyChanged(_ name: String, _ format: mpv_format, _ data: UnsafeMutableRawPointer?) {
+    private func propertyChanged(_ id: ObservedProperty, _ format: mpv_format, _ data: UnsafeMutableRawPointer?) {
         let flag = format == MPV_FORMAT_FLAG && data?.load(as: Int32.self) == 1
         let double = format == MPV_FORMAT_DOUBLE ? data?.load(as: Double.self) : nil
-        switch name {
-        case "pause":
+        switch id {
+        case .pause:
             playback.paused = flag
             if flag { currentTime = rawTime }
-        case "paused-for-cache": playback.stalled = flag
-        case "seeking":
+        case .pausedForCache: playback.stalled = flag
+        case .seeking:
             playback.seeking = flag
             if !flag { currentTime = rawTime }
-        case "eof-reached":
+        case .eofReached:
             playback.ended = flag
             if flag { currentTime = rawTime }
-        case "time-pos":
+        case .timePos:
             if let double {
                 rawTime = double
                 // Throttle observable updates to ~4 Hz during steady playback to avoid
@@ -369,11 +401,10 @@ public final class MPVEngine: PlayerEngine {
                     currentTime = double
                 }
             }
-        case "duration": if let double { duration = double }
-        case "track-list":
+        case .duration: if let double { duration = double }
+        case .trackList:
             guard playback.fileIsOpen, format == MPV_FORMAT_STRING, let json = data?.load(as: UnsafePointer<CChar>?.self) else { return }
             tracksChanged(String(cString: json))
-        default: break
         }
     }
 
@@ -384,7 +415,6 @@ public final class MPVEngine: PlayerEngine {
             stats.startupTime = loadStart.duration(to: now)
             self.loadStart = nil
             log.notice("first frame \(Self.ms(self.stats.startupTime), privacy: .public) ms after load")
-            addRemainingSidecars()
         } else if let seekStart {
             stats.lastSeekTime = seekStart.duration(to: now)
             self.seekStart = nil

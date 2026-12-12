@@ -6,8 +6,8 @@ import ZenCore
 public struct JellyfinServer: MediaServer {
     let core: ServerCore
 
-    public init(account: Account, device: ClientDevice, session: URLSession = .shared) {
-        core = ServerCore(dialect: .jellyfin, account: account, device: device, session: session)
+    public init(account: Account, device: ClientDevice, session: URLSession? = nil) {
+        core = ServerCore(dialect: .jellyfin, account: account, device: device, session: session ?? Connection.defaultSession)
     }
 
     public var account: Account { core.account }

@@ -25,7 +25,9 @@ final class MPVHandle: @unchecked Sendable {
 
     func requestLogMessages(minLevel: String) { mpv_request_log_messages(raw, minLevel) }
 
-    func observe(_ name: String, _ format: mpv_format) { mpv_observe_property(raw, 0, name, format) }
+    func observe(_ name: String, _ format: mpv_format, userdata: UInt64 = 0) {
+        mpv_observe_property(raw, userdata, name, format)
+    }
 
     func setWakeup(_ context: UnsafeMutableRawPointer, _ callback: @convention(c) (UnsafeMutableRawPointer?) -> Void) {
         mpv_set_wakeup_callback(raw, callback, context)

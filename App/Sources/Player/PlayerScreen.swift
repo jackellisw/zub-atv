@@ -11,9 +11,15 @@ struct PlayerScreen: UIViewControllerRepresentable {
     private let makeController: @MainActor () -> PlayerController
     private let onDismiss: (PlaybackEnd) -> Void
 
-    init(session: PlaybackSession, engine: @autoclosure @escaping @MainActor () -> SwitchingEngine = SwitchingEngine(), onDismiss: @escaping (PlaybackEnd) -> Void) {
+    init(
+        session: PlaybackSession,
+        engine: @autoclosure @escaping @MainActor () -> SwitchingEngine = SwitchingEngine(),
+        preferences: TrackPreferencesStore = TrackPreferencesStore(),
+        settings: PlayerSettingsStore = PlayerSettingsStore(),
+        onDismiss: @escaping (PlaybackEnd) -> Void
+    ) {
         makeController = { PlayerController(
-            session: session, engine: engine(), preferences: TrackPreferencesStore(), settings: PlayerSettingsStore()
+            session: session, engine: engine(), preferences: preferences, settings: settings
         ) }
         self.onDismiss = onDismiss
     }
@@ -89,6 +95,10 @@ final class PlayerViewController: UIViewController {
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
         pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
         view.addGestureRecognizer(pan)
+
+        // Start playback immediately on view load instead of waiting for SwiftUI `.task` after
+        // the full-screen cover transition finishes. `start()` is idempotent.
+        controller.start()
     }
 
     override func viewDidDisappear(_ animated: Bool) {

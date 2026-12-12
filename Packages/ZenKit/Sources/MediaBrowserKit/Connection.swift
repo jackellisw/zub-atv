@@ -30,8 +30,21 @@ public enum MediaBrowserError: Error, Hashable, Sendable {
 
 /// One server address plus the credentials every request carries.
 package struct Connection: Sendable {
+    /// Dedicated session for server API calls: disables URLCache and keeps 10 connections per host
+    /// so background syncs don't starve interactive details/playback requests or other kits.
+    public static let defaultSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpMaximumConnectionsPerHost = 10
+        config.timeoutIntervalForRequest = 60
+        return URLSession(configuration: config)
+    }()
+
     package var dialect: Dialect
-    package var baseURL: URL
+    package var baseURL: URL {
+        didSet { normalizedBaseURL = Self.normalizeBase(baseURL) }
+    }
     package var device: ClientDevice {
         didSet { cachedAuthorization = Self.makeAuthorization(device: device, token: token) }
     }
@@ -40,11 +53,19 @@ package struct Connection: Sendable {
     }
     package var session: URLSession
     package var timeout: TimeInterval = 60
+    package private(set) var normalizedBaseURL: String
     private var cachedAuthorization: String
 
     package init(dialect: Dialect, baseURL: URL, device: ClientDevice, token: String?, session: URLSession) {
         self.dialect = dialect; self.baseURL = baseURL; self.device = device; self.token = token; self.session = session
+        self.normalizedBaseURL = Self.normalizeBase(baseURL)
         self.cachedAuthorization = Self.makeAuthorization(device: device, token: token)
+    }
+
+    private static func normalizeBase(_ url: URL) -> String {
+        var s = url.absoluteString
+        while s.hasSuffix("/") { s.removeLast() }
+        return s
     }
 
     /// The `Authorization` header, which both servers read. Jellyfin 12 ignores the legacy `X-Emby-*` forms.
@@ -81,6 +102,7 @@ package struct Connection: Sendable {
     package func send(_ method: String, _ path: String, _ query: [String: String] = [:], body: (any Encodable)? = nil) async throws -> Data {
         var request = URLRequest(url: url(path, query))
         request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = timeout
         request.setValue(authorization, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

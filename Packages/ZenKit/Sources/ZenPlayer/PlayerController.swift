@@ -53,7 +53,10 @@ public final class PlayerController {
     @ObservationIgnored private var schedule = ProgressSchedule()
     @ObservationIgnored private var nextLookup: Task<Void, Never>?
     @ObservationIgnored private var previewLookup: Task<Void, Never>?
-    @ObservationIgnored private var previewTarget: TimeInterval?
+    @ObservationIgnored private var previewTile: (sheet: Int, column: Int, row: Int)?
+    /// Cached positive chapter starts so Timeline & remote input never allocate `chapters.map(\.start)` at 4–60 Hz.
+    @ObservationIgnored public private(set) var chapterStarts: [TimeInterval] = []
+    @ObservationIgnored public private(set) var positiveChapterStarts: [TimeInterval] = []
     /// Moves a held scrub on while left or right is down.
     @ObservationIgnored private var holdTicker: Task<Void, Never>?
     @ObservationIgnored private var lastInput = ContinuousClock.now
@@ -143,6 +146,11 @@ public final class PlayerController {
         Clock.endsAt(position: engine.currentTime, duration: duration, speed: speed, now: now)
     }
 
+    /// Tabs available for the current source, without reading `currentTime` or `stats`.
+    public var availablePanelTabs: [PanelTab] {
+        PlayerPanel.availableTabs(for: source, supportsTimingOffsets: engine.supportsTimingOffsets)
+    }
+
     /// The options panel's tabs and rows, as things stand.
     public func panel(at now: Date = .now) -> PlayerPanel {
         PlayerPanel(source: source, state: PlayerPanel.State(
@@ -152,6 +160,21 @@ public final class PlayerController {
         ))
     }
 
+    /// Builds only the sections for `tab`, avoiding reading `currentTime` or `stats` for tabs
+    /// (Subtitles, Audio, Video) that don't depend on playback time.
+    public func panelSections(for tab: PanelTab, at now: Date = .now) -> [PanelSection] {
+        let needsTime = (tab == .info || tab == .chapters)
+        let position = needsTime ? engine.currentTime : 0
+        let ends = tab == .info ? Clock.endsAt(position: position, duration: duration, speed: speed, now: now) : nil
+        let engineKind = tab == .info ? engine.stats.engine : nil
+        let built = PlayerPanel(source: source, state: PlayerPanel.State(
+            position: position, duration: duration, audio: engine.selectedAudioIndex, subtitle: engine.selectedSubtitleIndex,
+            showsStats: showsStats, clickSkipsChapters: settings.clickSkipsChapters, adjustments: adjustments,
+            supportsTimingOffsets: engine.supportsTimingOffsets, engine: engineKind, endsAt: ends
+        ))
+        return built.tabs.first { $0.tab == tab }?.sections ?? []
+    }
+
     // MARK: Input
 
     public func handle(_ input: RemoteInput, at now: ContinuousClock.Instant = .now) {
@@ -159,22 +182,28 @@ public final class PlayerController {
         lastInput = now
         let context = PlayerControls.Context(
             position: engine.currentTime, duration: duration, paused: engine.state == .paused, cardShowing: overlay.card != nil,
-            clickStops: settings.clickSkipsChapters ? source.chapters.map(\.start) : [], now: now
+            clickStops: settings.clickSkipsChapters ? chapterStarts : [], now: now
         )
-        for command in controls.handle(input, context) {
+        // Mutate a local copy so `@Observable` only notifies views when `controls` actually changed
+        // (eliminating 20-33 Hz SwiftUI invalidations during hold ticks between 150 ms steps).
+        var nextControls = controls
+        let commands = nextControls.handle(input, context)
+        if nextControls != controls { controls = nextControls }
+        for command in commands {
             apply(command, at: now)
         }
         if case .scrubbing(let scrub) = controls.mode {
-            if scrub.target != previewTarget { showPreview(at: scrub.target) }
-        } else {
+            showPreviewIfNeeded(at: scrub.target)
+        } else if previewTile != nil || preview != nil {
             previewLookup?.cancel()
-            previewTarget = nil
-            preview = nil
+            previewLookup = nil
+            previewTile = nil
+            if preview != nil { preview = nil }
         }
         if controls.hold != nil, holdTicker == nil {
             holdTicker = Task {
                 while controls.hold != nil, end == nil, !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(30))
+                    try? await Task.sleep(for: .milliseconds(50))
                     handle(.holdTick)
                 }
                 holdTicker = nil
@@ -224,8 +253,9 @@ public final class PlayerController {
     }
 
     /// The trickplay frame at `time`, for chapter cards. Nil without a manifest.
+    /// Skips neighbour-sheet prefetching so random-access chapter cards don't thrash the sheet cache.
     public func thumbnail(at time: TimeInterval) async -> CGImage? {
-        await thumbnails?.thumbnail(at: time)
+        await thumbnails?.thumbnail(at: time, prefetchNeighbour: false)
     }
 
     /// Menu with nothing left to close, or the end of the last source.
@@ -245,7 +275,12 @@ public final class PlayerController {
             report(event)
             if case .started = event { lookUpNext() }
         }
-        if overlay.update(position: position, duration: duration, segments: source.segments, hasNext: next != nil) {
+        // Mutate a local copy so `@Observable` only notifies views when the segment card actually changes
+        // (eliminating continuous 4 Hz full-overlay redraws when no controls or cards are showing).
+        var nextOverlay = overlay
+        let advance = nextOverlay.update(position: position, duration: duration, segments: source.segments, hasNext: next != nil)
+        if nextOverlay != overlay { overlay = nextOverlay }
+        if advance {
             playNext()
             return
         }
@@ -253,7 +288,7 @@ public final class PlayerController {
             if overlay.shouldAdvanceAtEnd(), next != nil { playNext() } else { finish() }
             return
         }
-        if state == .playing, lastInput.duration(to: now) >= Self.controlsTimeout {
+        if state == .playing, controls.mode == .scrubber, lastInput.duration(to: now) >= Self.controlsTimeout {
             controls.idle()
         }
     }
@@ -303,6 +338,8 @@ public final class PlayerController {
 
     private func load(_ next: PlaybackSource) {
         source = next
+        chapterStarts = next.chapters.map(\.start)
+        positiveChapterStarts = chapterStarts.filter { $0 > 0 }
         self.next = nil
         nextLookup?.cancel()
         nextLookup = nil
@@ -311,7 +348,7 @@ public final class PlayerController {
         schedule = ProgressSchedule()
         thumbnails = next.trickplay.map(makeThumbnails)
         previewLookup?.cancel()
-        previewTarget = nil
+        previewTile = nil
         preview = nil
         adjustments = PlaybackAdjustments(zoom: settings.zoom)
         engine.load(next)
@@ -365,10 +402,16 @@ public final class PlayerController {
         reports.yield(.event(event, source.origin, duration: duration))
     }
 
-    private func showPreview(at time: TimeInterval) {
-        guard let thumbnails else { return }
+    /// Deduplicates scrub preview lookups by trickplay tile `(sheet, column, row)` so 60 Hz pan
+    /// updates within the same ~10 s tile never spawn redundant actor hops, crops, or UI redraws.
+    private func showPreviewIfNeeded(at time: TimeInterval) {
+        guard let thumbnails, let manifest = source.trickplay else { return }
+        let tile = manifest.locate(time)
+        if let current = previewTile, current.sheet == tile.sheet, current.column == tile.column, current.row == tile.row {
+            return
+        }
         previewLookup?.cancel()
-        previewTarget = time
+        previewTile = tile
         previewLookup = Task {
             let image = await thumbnails.thumbnail(at: time)
             guard !Task.isCancelled else { return }

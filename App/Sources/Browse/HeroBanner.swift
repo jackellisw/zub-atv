@@ -40,12 +40,29 @@ final class HeroModel {
             answer = .failed
         }
         let (store, current) = (store, carousel.items)
-        // The cache reads stay off the main thread.
+        // Batch all SQLite lookups off the main thread in a couple of queries instead of N+1.
         let items = await Task.detached(priority: .utility) {
-            HeroItem.list(
-                after: answer, showing: current, onServer: (try? store.fetch(.byTMDB)) ?? [:],
-                library: { try? store.fetch(.item($0)) },
-                recent: { (try? store.fetch(.recentlyAdded(limit: 100))) ?? [] }
+            let onServer = (try? store.fetch(.byTMDB)) ?? [:]
+            var prefetched: [ItemID: MediaItem] = [:]
+            var recentItems: [MediaItem]?
+            if case .titles(let titles) = answer {
+                let ids = titles.compactMap { onServer[$0.tmdbKey] }
+                prefetched = (try? store.fetch(.items(ids: ids))) ?? [:]
+            }
+            func loadRecent() -> [MediaItem] {
+                if let recentItems { return recentItems }
+                let loaded = (try? store.fetch(.recentlyAdded(limit: 100))) ?? []
+                recentItems = loaded
+                let seriesIDs = Array(Set(loaded.compactMap { $0.episode?.seriesID }.filter { prefetched[$0] == nil }))
+                if !seriesIDs.isEmpty, let shows = try? store.fetch(.items(ids: seriesIDs)) {
+                    prefetched.merge(shows) { _, new in new }
+                }
+                return loaded
+            }
+            return HeroItem.list(
+                after: answer, showing: current, onServer: onServer,
+                library: { prefetched[$0] ?? (try? store.fetch(.item($0))) },
+                recent: loadRecent
             )
         }.value
         let earlier = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -87,7 +104,10 @@ final class HeroModel {
     }
 
     private func save(_ items: [HeroItem]) {
-        try? JSONEncoder().encode(items).write(to: file, options: .atomic)
+        let file = file
+        Task.detached(priority: .utility) {
+            try? JSONEncoder().encode(items).write(to: file, options: .atomic)
+        }
     }
 }
 
@@ -166,8 +186,14 @@ struct HeroBanner: View {
             }
             .overlay {
                 // Centred on the whole banner, up under the tab bar, so they sit clear of the title.
-                if !billboard { Chevrons(shown: focused == .banner).padding(.top, -reach) }
+                // Only mounted while focused so idle glass circles aren't composited on every Home frame.
+                if !billboard, focused == .banner {
+                    Chevrons()
+                        .padding(.top, -reach)
+                        .transition(.opacity)
+                }
             }
+            .animation(.easeOut(duration: 0.2), value: focused == .banner)
             // Up from any card in the row below comes back to the banner.
             .focusSection()
             .background {
@@ -281,7 +307,6 @@ private struct HeroDetails: View {
             Scores(item: item)
         }
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.45), radius: 10)
     }
 
     private var logoSize: CGSize { large ? CGSize(width: 720, height: 230) : CGSize(width: 620, height: 200) }
@@ -403,8 +428,6 @@ private struct PageDots: View {
 
 /// Left and right chevrons near the screen's edges, while the banner has focus.
 private struct Chevrons: View {
-    let shown: Bool
-
     var body: some View {
         HStack {
             chevron("chevron.left")
@@ -413,8 +436,6 @@ private struct Chevrons: View {
         }
         // Out past the safe area, near the screen's edges.
         .padding(.horizontal, -56)
-        .opacity(shown ? 1 : 0)
-        .animation(.easeOut(duration: 0.2), value: shown)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -468,12 +489,12 @@ struct HeroBackdrop: View {
                 }
             }
             .clipped()
-            // Shade behind the text, so it reads on a bright picture.
+            // Single scrim behind the text + subtle left-edge shade, avoiding a second 4K `.mask` pass.
             .overlay {
-                LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.6, y: 0.35))
-            }
-            .mask {
-                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black, location: 0.4)], startPoint: .leading, endPoint: .trailing)
+                ZStack {
+                    LinearGradient(colors: [.black.opacity(0.58), .clear], startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.62, y: 0.35))
+                    LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.38)], startPoint: .leading, endPoint: .trailing)
+                }
             }
             .mask {
                 LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -485,7 +506,7 @@ struct HeroBackdrop: View {
             }
     }
 
-    private static func cached(_ artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int) -> CGImage? {
+    static func cached(_ artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int) -> CGImage? {
         switch artwork {
         case .server(let ref): cache.cachedImage(ref, width: pixels)
         case .remote(let url): RemoteImageCache.shared.cached(url, pixels: pixels)
@@ -498,7 +519,7 @@ struct HeroBackdrop: View {
         if let hit = cached(artwork, cache: cache, pixels: pixels) { return hit }
         switch artwork {
         case .server(let ref): return try? await cache.image(ref, width: pixels, priority: priority)
-        case .remote(let url): return await RemoteImageCache.shared.image(url, pixels: pixels)
+        case .remote(let url): return await RemoteImageCache.shared.image(url, pixels: pixels, priority: priority)
         }
     }
 }

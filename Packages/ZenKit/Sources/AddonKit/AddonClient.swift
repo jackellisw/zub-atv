@@ -3,11 +3,22 @@ import Foundation
 /// Talks the Stremio addon protocol: installs addons from a pasted link and asks
 /// installed addons for streams. Holds no state; the app owns the installed list.
 public struct AddonClient: Sendable {
+    /// Dedicated session for Stremio addons so slow external debrid addons never contend with
+    /// local Jellyfin/Emby/Seerr requests on `URLSession.shared`.
+    public static let defaultSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpMaximumConnectionsPerHost = 8
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
+
     public var session: URLSession
     /// Per addon. Debrid addons can take several seconds; past this, that addon is skipped.
     public var timeout: Duration
 
-    public init(session: URLSession = .shared, timeout: Duration = .seconds(15)) {
+    public init(session: URLSession = AddonClient.defaultSession, timeout: Duration = .seconds(15)) {
         self.session = session; self.timeout = timeout
     }
 
@@ -30,15 +41,42 @@ public struct AddonClient: Sendable {
 
     /// Asks every addon that serves `content` at once. Results come back in install order,
     /// then each addon's own order (best first). An addon that fails or runs past
-    /// `timeout` contributes nothing; it never holds up the others.
+    /// `timeout` contributes nothing; once fast addons have returned playable streams, remaining
+    /// hanging addons get a short grace window rather than blocking playback for the full 15 s.
     public func streams(for content: ContentID, from addons: [InstalledAddon]) async -> [AddonStream] {
         let asked = addons.filter { $0.manifest.servesStreams(for: content) }
-        return await withTaskGroup(of: (Int, [AddonStream]).self) { group in
+        guard !asked.isEmpty else { return [] }
+        if asked.count == 1 {
+            return await streams(for: content, from: asked[0])
+        }
+        let grace = min(timeout, Duration.seconds(2.5))
+        return await withTaskGroup(of: (Int?, [AddonStream]).self) { group in
             for (index, addon) in asked.enumerated() {
                 group.addTask { (index, await self.streams(for: content, from: addon)) }
             }
             var results = Array(repeating: [AddonStream](), count: asked.count)
-            for await (index, streams) in group { results[index] = streams }
+            var answered = 0
+            var graceStarted = false
+            for await (index, streams) in group {
+                guard let index else {
+                    // Grace timer fired after we already have playable streams: stop waiting on slow addons.
+                    group.cancelAll()
+                    break
+                }
+                results[index] = streams
+                answered += 1
+                if answered == asked.count {
+                    group.cancelAll()
+                    break
+                }
+                if !streams.isEmpty && !graceStarted {
+                    graceStarted = true
+                    group.addTask {
+                        try? await Task.sleep(for: grace)
+                        return (nil, [])
+                    }
+                }
+            }
             return results.flatMap { $0 }
         }
     }

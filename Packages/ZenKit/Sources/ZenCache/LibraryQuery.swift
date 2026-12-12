@@ -104,6 +104,29 @@ extension LibraryQuery where Value == [MediaItem] {
     }
 }
 
+extension LibraryQuery where Value == [ItemID: MediaItem] {
+    /// Fetches multiple items in one query, keyed by id.
+    public static func items(ids: [ItemID]) -> Self {
+        guard !ids.isEmpty else { return Self { _ in [:] } }
+        let raw = ids.map(\.rawValue)
+        return Self { db in
+            let placeholders = Array(repeating: "?", count: raw.count).joined(separator: ",")
+            let rows = try Row.fetchCursor(
+                db,
+                sql: "SELECT \(itemColumns) FROM items WHERE id IN (\(placeholders))",
+                arguments: StatementArguments(raw)
+            )
+            var result: [ItemID: MediaItem] = [:]
+            result.reserveCapacity(raw.count)
+            while let row = try rows.next() {
+                let item = try decodeRow(row)
+                result[item.id] = item
+            }
+            return result
+        }
+    }
+}
+
 extension LibraryQuery where Value == MediaItem? {
     public static func item(_ id: ItemID) -> Self {
         Self { db in
@@ -136,6 +159,7 @@ extension LibraryQuery where Value == [TMDBKey: ItemID] {
                 WHERE tmdb_id IS NOT NULL AND kind IN ('movie', 'series')
                 """)
             var index: [TMDBKey: ItemID] = [:]
+            index.reserveCapacity(512)
             while let row = try rows.next() {
                 guard let kind = ItemKind(rawValue: row[0]), let tmdb: Int = row[1] else { continue }
                 index[TMDBKey(kind: kind, id: tmdb)] = ItemID(rawValue: row[2])
@@ -158,8 +182,16 @@ extension LibraryQuery where Value == [Library] {
 extension LibraryQuery where Value == Date? {
     /// When the library last finished syncing, or nil if it never has.
     public static func lastSynced(_ library: ItemID) -> Self {
-        Self(tables: ["meta"]) { db in
-            try Double.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [LibraryStore.syncedKey(library)])
+        Self(tables: ["sync_state"]) { db in
+            try Double.fetchOne(db, sql: "SELECT synced_at FROM sync_state WHERE library_id = ?", arguments: [library.rawValue])
+                .map(Date.init(timeIntervalSince1970:))
+        }
+    }
+
+    /// Most recent sync timestamp across all libraries in one query.
+    public static var latestSync: Self {
+        Self(tables: ["sync_state"]) { db in
+            try Double.fetchOne(db, sql: "SELECT MAX(synced_at) FROM sync_state")
                 .map(Date.init(timeIntervalSince1970:))
         }
     }
@@ -168,6 +200,7 @@ extension LibraryQuery where Value == Date? {
 private func decodeItems(_ db: Database, sql: String, arguments: StatementArguments) throws -> [MediaItem] {
     let rows = try Row.fetchCursor(db, sql: sql, arguments: arguments)
     var items: [MediaItem] = []
+    items.reserveCapacity(32)
     while let row = try rows.next() {
         items.append(try decodeRow(row))
     }

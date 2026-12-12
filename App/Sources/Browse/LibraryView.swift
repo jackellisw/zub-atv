@@ -26,16 +26,9 @@ struct LibraryView: View {
         let discover = session.discover
         let page = LibrarySection.page(for: library.kind, region: discover.region, discovers: session.seerr.client != nil)
         let rows = page.compactMap { if case .discover(let row) = $0 { row } else { nil } }
-        let shown = page.filter { section in
-            switch section {
-            case .all: true
-            case .recentlyAdded: !recentCards.isEmpty
-            case .continueWatching: !resuming.isEmpty
-            case .discover(let row): !(discover.pages[row]?.titles.isEmpty ?? true)
-            }
-        }
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
+            // Non-lazy outer stack (like HomeView) so held Up/Down scrolling never stalls on placeholders.
+            VStack(alignment: .leading, spacing: theme.rowSpacing) {
                 HStack {
                     Text(library.name).font(.title3.bold())
                     Spacer()
@@ -45,23 +38,28 @@ struct LibraryView: View {
                 }
                 // Up from any row reaches the button, wherever it sits along the row.
                 .focusSection()
-                ForEach(shown, id: \.self) { section in
+                ForEach(page, id: \.self) { section in
                     switch section {
                     case .recentlyAdded:
-                        let title = section.title(in: library)
-                        Shelf(title: title, id: "library.\(library.name).\(title)") {
-                            ForEach(recentCards) { card in
-                                ItemCard(item: card.item, newEpisodes: card.newEpisodes)
-                            }
-                        } placeholder: {}
+                        if !recentCards.isEmpty {
+                            let title = section.title(in: library)
+                            Shelf(title: title, id: "library.\(library.name).\(title)") {
+                                ForEach(recentCards) { card in
+                                    ItemCard(item: card.item, newEpisodes: card.newEpisodes)
+                                }
+                            } placeholder: {}
+                        }
                     case .continueWatching:
-                        let title = section.title(in: library)
-                        Shelf(title: title, id: "library.\(library.name).\(title)") {
-                            ForEach(resuming) { ResumeCard(item: $0) }
-                        } placeholder: {}
+                        if !resuming.isEmpty {
+                            let title = section.title(in: library)
+                            Shelf(title: title, id: "library.\(library.name).\(title)") {
+                                ForEach(resuming) { ResumeCard(item: $0) }
+                            } placeholder: {}
+                        }
                     case .discover(let row):
                         let title = section.title(in: library)
-                        DiscoverRowView(row: row, title: title, accessibilityID: "library.\(library.name).\(title)")
+                        // Each DiscoverRowView subscribes only to its own `DiscoverRowState`.
+                        DiscoverRowView(row: row, state: discover.state(for: row), title: title, accessibilityID: "library.\(library.name).\(title)")
                     case .all:
                         AllTitlesLink(library: library)
                             .buttonStyle(AllTitlesCardStyle())
@@ -73,7 +71,17 @@ struct LibraryView: View {
         }
         .scrollClipDisabled()
         .task(id: Source(rows: rows, session: session.seerr.client?.session)) {
-            if !rows.isEmpty { discover.load(rows, from: session.seerr) }
+            if !rows.isEmpty {
+                // Prioritize the first 3 rows immediately, then stagger the remaining streaming-provider rows
+                // so opening Movies/Shows doesn't stampede 8 concurrent Seerr requests & 40 image decodes.
+                discover.load(Array(rows.prefix(3)), from: session.seerr)
+                let rest = Array(rows.dropFirst(3))
+                if !rest.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard !Task.isCancelled else { return }
+                    discover.load(rest, from: session.seerr)
+                }
+            }
         }
         .task(id: library) {
             await follow(.recentlyAdded(in: library.id, limit: 100)) { recentCards = RecentlyAdded.group($0, limit: 20) }
@@ -83,13 +91,17 @@ struct LibraryView: View {
         }
     }
 
-    /// Reads `query` now, then each time the cache changes it without duplicating the initial fetch.
+    /// Reads `query` off `@MainActor`, then observes subsequent changes without duplicating the initial fetch.
     private func follow(_ query: LibraryQuery<[MediaItem]>, _ update: ([MediaItem]) -> Void) async {
-        let snapshot = try? session.store.snapshot(query)
+        let store = session.store
+        let snapshot = await Task.detached(priority: .userInitiated) {
+            try? store.snapshot(query)
+        }.value
+        guard !Task.isCancelled else { return }
         let initial = snapshot?.value ?? []
         update(initial)
         do {
-            for try await value in session.store.observeChanges(to: query, initial: initial, since: snapshot?.revision ?? session.store.currentRevision) {
+            for try await value in store.observeChanges(to: query, initial: initial, since: snapshot?.revision ?? store.currentRevision) {
                 update(value)
             }
         } catch {}

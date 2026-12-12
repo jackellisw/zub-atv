@@ -24,11 +24,19 @@ struct ArtworkView: View {
 
     private struct Loaded {
         var ref: ImageRef
+        var width: Int
         var image: CGImage
     }
 
+    private struct TaskKey: Equatable {
+        var ref: ImageRef?
+        var width: Int
+    }
+
     var body: some View {
-        let image = loaded?.ref == ref ? loaded?.image : ref.flatMap { session.artwork.cachedImage($0, width: pixelWidth) }
+        let image = (loaded?.ref == ref && loaded?.width == pixelWidth)
+            ? loaded?.image
+            : ref.flatMap { session.artwork.cachedImage($0, width: pixelWidth) }
         ZStack {
             if let image {
                 (label.map { Image(image, scale: 1, label: Text($0)) } ?? Image(decorative: image, scale: 1))
@@ -39,26 +47,31 @@ struct ArtworkView: View {
             }
         }
         .imageCheck(ref?.checkID, image, requestedWidth: pixelWidth, growth: growth, fill: contentMode == .fill)
-        .task(id: ref) {
+        .task(id: TaskKey(ref: ref, width: pixelWidth)) {
             guard let ref else { return }
             if let hit = session.artwork.cachedImage(ref, width: pixelWidth) {
                 // Another view may have loaded it after this body drew the placeholder.
-                if loaded?.ref != ref { loaded = Loaded(ref: ref, image: hit) }
+                if loaded?.ref != ref || loaded?.width != pixelWidth {
+                    loaded = Loaded(ref: ref, width: pixelWidth, image: hit)
+                }
                 return shown()
             }
             guard let image = try? await session.artwork.image(ref, width: pixelWidth) else { return }
-            loaded = Loaded(ref: ref, image: image)
+            loaded = Loaded(ref: ref, width: pixelWidth, image: image)
             shown()
         }
     }
 }
 
 /// Opens an item's details page, or a TMDB title's page, from anywhere inside a browse
-/// stack, such as a context menu or the hero banner.
-struct ShowDetailsAction: Sendable {
+/// stack, such as a context menu or the hero banner. Equatable by identity so storing it once
+/// per `BrowseStack` prevents spurious environment invalidation across every card.
+struct ShowDetailsAction: Sendable, Equatable {
+    private let id = UUID()
     var perform: @MainActor @Sendable (any Hashable & Sendable) -> Void = { _ in }
     @MainActor func callAsFunction(_ item: MediaItem) { perform(item) }
     @MainActor func callAsFunction(_ title: DiscoverTitle) { perform(title) }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 }
 
 extension EnvironmentValues {
@@ -188,7 +201,7 @@ struct CardFace<Artwork: View, Badges: View>: View {
 
 /// Shifts a caption below the artwork clear of focus growth, isolating `@Environment(\.isFocused)`
 /// from `CardFace` and `ArtworkView`.
-private struct FocusedCaption<Content: View>: View {
+struct FocusedCaption<Content: View>: View {
     let overhang: CGFloat
     @ViewBuilder var content: Content
 
@@ -312,6 +325,7 @@ struct CardRow<Content: View>: View {
             }
             .scrollClipDisabled()
         }
+        .focusSection()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(id)
     }
@@ -459,25 +473,47 @@ struct EpisodeCard: View {
 }
 
 /// A rank on a Top 10 row: a tall outlined numeral that the poster beside it overlaps.
+/// Rendered once per (rank, height, palette) into a cached UIImage instead of 9× stacked Text
+/// views inside a `.drawingGroup()` Metal offscreen texture.
 struct RankNumber: View {
     let rank: Int
     /// The poster's height; the numeral stands as tall.
     let height: CGFloat
-    @Environment(\.theme) private var theme
+    @Environment(\.look) private var look
 
     var body: some View {
-        let numeral = Text("\(rank)").font(.system(size: height * 0.92, weight: .heavy)).monospacedDigit()
-        let edge: CGFloat = 3
-        ZStack {
-            ForEach(Array([(-edge, 0), (edge, 0), (0, -edge), (0, edge), (-edge, -edge), (edge, edge), (-edge, edge), (edge, -edge)].enumerated()), id: \.offset) { _, offset in
-                numeral.foregroundStyle(theme.secondaryText).offset(x: offset.0, y: offset.1)
-            }
-            numeral.foregroundStyle(theme.background)
+        let image = Self.cachedImage(rank: rank, height: height, palette: look.palette)
+        Image(uiImage: image)
+            .frame(height: height, alignment: .bottom)
+            .fixedSize()
+            .accessibilityHidden(true)
+    }
+
+    @MainActor private static var cache: [String: UIImage] = [:]
+
+    @MainActor
+    private static func cachedImage(rank: Int, height: CGFloat, palette: Palette) -> UIImage {
+        let key = "\(rank)_\(Int(height.rounded()))_\(palette.rawValue)"
+        if let hit = cache[key] { return hit }
+        let text = "\(rank)" as NSString
+        let font = UIFont.monospacedDigitSystemFont(ofSize: height * 0.92, weight: .heavy)
+        let strokeColor = palette.secondaryText.uiColor
+        let fillColor = palette.background.uiColor
+        let strokeAttrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .strokeColor: strokeColor,
+            .foregroundColor: fillColor,
+            .strokeWidth: -5.0,
+        ]
+        let measured = text.size(withAttributes: strokeAttrs)
+        let size = CGSize(width: ceil(measured.width) + 12, height: ceil(height))
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            let rect = CGRect(x: 6, y: size.height - measured.height, width: measured.width, height: measured.height)
+            text.draw(in: rect, withAttributes: strokeAttrs)
         }
-        .frame(height: height, alignment: .bottom)
-        .fixedSize()
-        .drawingGroup()
-        .accessibilityHidden(true)
+        if cache.count >= 40 { cache.removeAll(keepingCapacity: true) }
+        cache[key] = image
+        return image
     }
 }
 
@@ -493,7 +529,6 @@ struct ProgressBar: View {
                     ProgressFill(progress: progress)
                         .fill(theme.accent)
                 }
-                .clipShape(Capsule())
                 .frame(height: 6)
         }
     }

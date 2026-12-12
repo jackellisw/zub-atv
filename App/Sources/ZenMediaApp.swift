@@ -8,6 +8,9 @@ struct ZenMediaApp: App {
 
     init() {
         LaunchClock.reach("main")
+        if debugPlayer == nil {
+            model.start()
+        }
     }
 
     var body: some Scene {
@@ -40,7 +43,6 @@ private struct RootView: View {
         .environment(model)
         .environment(model.presets)
         .environment(model.topBar)
-        .task { model.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }
         }

@@ -96,6 +96,17 @@ public struct PlayerPanel: Hashable, Sendable {
         }
     }
 
+    /// The tabs available for `source`, without depending on `currentTime` or `stats`, so
+    /// `PanelHint` never subscribes `PlayerOverlay` to 4 Hz playback ticks.
+    public static func availableTabs(for source: PlaybackSource, supportsTimingOffsets: Bool) -> [PanelTab] {
+        var tabs: [PanelTab] = [.info]
+        if !source.subtitles.isEmpty || supportsTimingOffsets { tabs.append(.subtitles) }
+        if !source.audio.isEmpty || supportsTimingOffsets { tabs.append(.audio) }
+        tabs.append(.video)
+        if !source.chapters.isEmpty { tabs.append(.chapters) }
+        return tabs
+    }
+
     private let source: PlaybackSource
     private let state: State
 

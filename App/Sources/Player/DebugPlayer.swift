@@ -35,7 +35,7 @@ final class DebugPlayer {
     private let fakeSegments: Bool
     private let engine: EngineKind?
 
-    init?(arguments defaults: UserDefaults = .standard, environment: [String: String] = ProcessInfo.processInfo.environment) {
+    init?(arguments defaults: UserDefaults = .standard, environment: [String: String]? = nil) {
         if let url = defaults.string(forKey: "ZenPlayURL").flatMap(URL.init(string:)) {
             target = .url(url)
         } else if let name = defaults.string(forKey: "ZenPlayItem") {
@@ -44,7 +44,7 @@ final class DebugPlayer {
             return nil
         }
         self.defaults = defaults
-        self.environment = environment
+        self.environment = environment ?? ProcessInfo.processInfo.environment
         fakeSegments = defaults.bool(forKey: "ZenFakeSegments")
         engine = defaults.string(forKey: "ZenEngine").flatMap(EngineKind.init(rawValue:))
     }

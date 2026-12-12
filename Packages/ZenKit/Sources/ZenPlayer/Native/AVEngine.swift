@@ -19,7 +19,10 @@ public final class AVEngine: PlayerEngine {
     public private(set) var stats = PlayerStats()
     public var videoView: UIView { view }
     @ObservationIgnored public var collectsStats = false {
-        didSet { if collectsStats && !oldValue { Task { await refreshStats() } } }
+        didSet {
+            updateStatsLoop()
+            if collectsStats && !oldValue { Task { await refreshStats() } }
+        }
     }
     @ObservationIgnored public var observesBuffer = false
 
@@ -84,12 +87,26 @@ public final class AVEngine: PlayerEngine {
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.timeChanged(time) }
         }
-        statsTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard let self else { return }
-                if self.collectsStats { await self.refreshStats() }
+    }
+
+    private func updateStatsLoop() {
+        if collectsStats {
+            guard statsTask == nil else { return }
+            statsTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self else { return }
+                    if self.collectsStats {
+                        await self.refreshStats()
+                    } else {
+                        self.statsTask = nil
+                        return
+                    }
+                }
             }
+        } else {
+            statsTask?.cancel()
+            statsTask = nil
         }
     }
 
@@ -147,6 +164,7 @@ public final class AVEngine: PlayerEngine {
         playback.ended = false
         seekGeneration += 1
         let seek = seekGeneration
+        item.cancelPendingSeeks()
         item.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] finished in
             Task { @MainActor [weak self] in self?.seekFinished(seek, finished: finished) }
         }
@@ -212,9 +230,11 @@ public final class AVEngine: PlayerEngine {
         let loader = delivery == .remux ? MasterPlaylistLoader(headers: headers, mode: remuxMode) : nil
         let asset = AVURLAsset(url: loader == nil ? variant.url : MasterPlaylistLoader.asset(for: variant.url), options: options)
         if let loader { asset.resourceLoader.setDelegate(loader, queue: loader.queue) }
-        let item = AVPlayerItem(asset: asset)
-        // Keep forward buffer snappy on LAN so startup and seeks don't wait to over-buffer.
-        item.preferredForwardBufferDuration = 5
+        // Preload asset keys alongside readyToPlay to collapse sequential post-ready awaits.
+        let item = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: ["tracks", "duration", "preferredDisplayCriteria"])
+        // Start with a short buffer (3 s) for instant first frame, then expand to 25 s once playing
+        // so 4K Dolby Vision HLS remuxes hold 4–6 segments ahead and never stall on Wi-Fi jitter.
+        item.preferredForwardBufferDuration = 3
         opened = Opened(item: item, variant: variant, loader: loader)
         selectedAudioIndex = variant.audioIndex
         watch(item)
@@ -264,6 +284,8 @@ public final class AVEngine: PlayerEngine {
         playback.phase = .loaded
         stats.startupTime = loadStart.duration(to: .now)
         self.loadStart = nil
+        // Expand forward buffer once first frame is on screen for stall-free 4K remux playback.
+        opened?.item.preferredForwardBufferDuration = 25
         log.notice("first frame \(Self.ms(self.stats.startupTime), privacy: .public) ms after load")
         Task { await loadFormats() }
     }

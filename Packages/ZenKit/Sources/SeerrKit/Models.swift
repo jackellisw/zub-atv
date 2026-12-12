@@ -114,7 +114,11 @@ public struct TMDBImage: Hashable, Codable, Sendable {
 
         /// The smallest size at least `pixels` wide; `original` above 1280.
         public static func atLeast(_ pixels: Int) -> Size {
-            allCases.first { size in Int(size.rawValue.dropFirst()).map { $0 >= pixels } ?? true } ?? .original
+            if pixels <= 342 { return .w342 }
+            if pixels <= 500 { return .w500 }
+            if pixels <= 780 { return .w780 }
+            if pixels <= 1280 { return .w1280 }
+            return .original
         }
     }
 
@@ -144,9 +148,26 @@ public struct DiscoverTitle: Hashable, Codable, Sendable, Identifiable {
     public var releaseDate: String? = nil
 
     /// Out by `date`: released on or before it. A title with no date counts as not out yet.
+    /// Zero-formatter integer comparison against `yyyy-MM-dd`.
     public func isReleased(by date: Date = .now) -> Bool {
         guard let releaseDate, releaseDate.count >= 10 else { return false }
-        return releaseDate.prefix(10) <= date.formatted(.iso8601.year().month().day())
+        return releaseDate.prefix(10) <= Self.isoDayUTC(date)
+    }
+
+    /// Fast UTC `YYYY-MM-DD` via civil-from-days arithmetic (no `Date.FormatStyle` allocation).
+    private static func isoDayUTC(_ date: Date) -> String {
+        let secs = Int64(floor(date.timeIntervalSince1970))
+        let z = (secs >= 0 ? secs / 86400 : (secs - 86399) / 86400) + 719468
+        let era = (z >= 0 ? z : z - 146096) / 146097
+        let doe = UInt64(z - era * 146097)
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+        let y = Int64(yoe) + era * 400
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        let mp = (5 * doy + 2) / 153
+        let d = Int(doy - (153 * mp + 2) / 5 + 1)
+        let m = Int(mp < 10 ? mp + 3 : mp - 9)
+        let year = Int(y + (m <= 2 ? 1 : 0))
+        return String(format: "%04d-%02d-%02d", year, m, d)
     }
 
     /// TMDB ids are unique only within a media type.

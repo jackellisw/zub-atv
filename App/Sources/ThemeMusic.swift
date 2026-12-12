@@ -18,6 +18,9 @@ final class ThemeMusic {
     static let enabledKey = "themeMusic"
     static let volumeKey = "themeMusicVolume"
     private static let fade: TimeInterval = 1
+    /// Fast fade when playback starts so the stereo AVAudioPlayer releases the HDMI audio route
+    /// immediately instead of colliding with 5.1/7.1/Atmos output for a full second.
+    private static let quickFade: TimeInterval = 0.18
     private static let grace = Duration.milliseconds(400)
     private static let log = Logger(subsystem: "io.github.jackellisw.zenmedia", category: "theme")
 
@@ -44,9 +47,15 @@ final class ThemeMusic {
         guard current != id, Self.isEnabled else { return }
         fadeOut()
         current = id
-        loading = Task { [cache] in
-            guard let file = await cache.file(for: id), !Task.isCancelled, current == id else { return }
-            start(file)
+        loading = Task { [weak self, cache] in
+            guard let file = await cache.file(for: id), !Task.isCancelled else { return }
+            let audioPlayer = await Task.detached(priority: .utility) {
+                guard let p = try? AVAudioPlayer(contentsOf: file) else { return nil as AVAudioPlayer? }
+                p.prepareToPlay()
+                return p
+            }.value
+            guard !Task.isCancelled, let self, self.current == id, let audioPlayer else { return }
+            self.start(audioPlayer, file: file)
         }
     }
 
@@ -64,7 +73,7 @@ final class ThemeMusic {
 
     /// Playback is starting, the app is leaving the screen, or the setting went off.
     func silence() {
-        fadeOut()
+        fadeOut(duration: Self.quickFade)
     }
 
     /// The volume setting changed: the playing song fades to the new level.
@@ -73,8 +82,7 @@ final class ThemeMusic {
         Self.log.notice("theme volume \(Self.volume, format: .fixed(precision: 2)): isPlaying \(self.player?.isPlaying ?? false)")
     }
 
-    private func start(_ file: URL) {
-        guard let player = try? AVAudioPlayer(contentsOf: file) else { return }
+    private func start(_ player: AVAudioPlayer, file: URL) {
         player.volume = 0
         player.play()
         player.setVolume(Self.volume, fadeDuration: Self.fade)
@@ -82,15 +90,15 @@ final class ThemeMusic {
         Self.log.notice("theme \(file.lastPathComponent, privacy: .public) started: volume \(Self.volume, format: .fixed(precision: 2)), isPlaying \(player.isPlaying), duration \(player.duration, format: .fixed(precision: 1)) s")
     }
 
-    private func fadeOut() {
+    private func fadeOut(duration: TimeInterval = ThemeMusic.fade) {
         loading?.cancel()
         loading = nil
         guard let player else { return }
         self.player = nil
         Self.log.notice("theme \(player.url?.lastPathComponent ?? "?", privacy: .public) fading out: isPlaying \(player.isPlaying), currentTime \(player.currentTime, format: .fixed(precision: 1)) s")
-        player.setVolume(0, fadeDuration: Self.fade)
+        player.setVolume(0, fadeDuration: duration)
         Task {
-            try? await Task.sleep(for: .seconds(Self.fade))
+            try? await Task.sleep(for: .seconds(duration))
             player.stop()
         }
     }

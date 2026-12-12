@@ -44,8 +44,14 @@ final class PlaybackCoordinator {
     @ObservationIgnored private var saves: Task<Void, Never>?
     /// Reused across plays so mpv/MoltenVK and AVPlayer stay warm instead of re-initializing cold every time.
     @ObservationIgnored private var warmEngine: SwitchingEngine?
-    /// Pre-resolved `PlaybackSource` for the title currently open on DetailsView.
-    @ObservationIgnored private var prefetched: Prefetch?
+    @ObservationIgnored private var warmUpTask: Task<Void, Never>?
+    /// Cached stores avoid synchronous UserDefaults JSON decoding on every play start.
+    @ObservationIgnored let preferences = TrackPreferencesStore()
+    @ObservationIgnored let playerSettings = PlayerSettingsStore()
+    /// Up to 4 pre-resolved `PlaybackSource`s so browsing episodes on DetailsView keeps them warm.
+    @ObservationIgnored private var prefetched: [ItemID: Prefetch] = [:]
+    @ObservationIgnored private var prefetchOrder: [ItemID] = []
+    private static let maxPrefetched = 4
 
     private struct Prefetch {
         let itemID: ItemID
@@ -67,32 +73,52 @@ final class PlaybackCoordinator {
 
     /// Returns the shared warm playback engine, creating it on first use.
     func engine() -> SwitchingEngine {
+        warmUpTask?.cancel()
+        warmUpTask = nil
         if let warmEngine { return warmEngine }
         let engine = SwitchingEngine()
         warmEngine = engine
         return engine
     }
 
+    /// Pre-warms libmpv / MoltenVK shortly after launch settles so the very first Play press
+    /// never stalls on cold engine initialization.
+    func warmUpAfterLaunch() {
+        guard warmEngine == nil, warmUpTask == nil else { return }
+        warmUpTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled, let self, self.warmEngine == nil else { return }
+            let engine = self.engine()
+            engine.warmUp()
+        }
+    }
+
     /// Pre-resolves playback info while the viewer is on DetailsView so pressing Play starts
     /// immediately without waiting for 3 server round-trips.
     func prefetch(item: MediaItem) {
         let now = ContinuousClock.now
-        if let existing = prefetched, existing.itemID == item.id, now < existing.expires {
+        if let existing = prefetched[item.id], now < existing.expires {
             return
         }
-        prefetched?.task.cancel()
         let server = server
         let id = item.id
         let expires = now + .seconds(90)
         let task = Task<PlaybackSource, Error> {
             try await server.playbackSource(for: id)
         }
-        prefetched = Prefetch(itemID: id, expires: expires, task: task, resolved: nil)
+        prefetched[id]?.task.cancel()
+        prefetched[id] = Prefetch(itemID: id, expires: expires, task: task, resolved: nil)
+        prefetchOrder.removeAll { $0 == id }
+        prefetchOrder.append(id)
+        while prefetchOrder.count > Self.maxPrefetched {
+            let evicted = prefetchOrder.removeFirst()
+            prefetched.removeValue(forKey: evicted)?.task.cancel()
+        }
         Task { [weak self] in
             guard let source = try? await task.value,
-                  let self, self.prefetched?.itemID == id, self.prefetched?.task == task
+                  let self, self.prefetched[id]?.task == task
             else { return }
-            self.prefetched?.resolved = source
+            self.prefetched[id]?.resolved = source
         }
     }
 
@@ -103,30 +129,35 @@ final class PlaybackCoordinator {
         let nextUp = item.kind == .episode ? nextEpisode() : nil
         let title = Title(id: item.id.rawValue, name: item.name)
         let now = ContinuousClock.now
-        let match = prefetched.flatMap { $0.itemID == item.id && now < $0.expires ? $0 : nil }
-        prefetched = nil
+        let match = prefetched.removeValue(forKey: item.id).flatMap { now < $0.expires ? $0 : nil }
+        prefetchOrder.removeAll { $0 == item.id }
 
         // Instant start path: if DetailsView already finished pre-resolving, skip the
         // loading screen completely and open the player in the same frame.
         if var ready = match?.resolved {
-            resolving?.cancel()
-            themes.silence()
             if fromStart { ready.startPosition = 0 }
-            request = .playing(title, PlaybackSession(source: ready, reporter: reporter, nextUp: nextUp))
+            playResolved(title, source: ready, nextUp: nextUp)
             return
         }
 
         let inFlight = match?.task
         play(title) {
             var source: PlaybackSource
-            if let inFlight, let prefetchedSource = try? await inFlight.value {
-                source = prefetchedSource
+            if let inFlight {
+                source = try await inFlight.value
             } else {
                 source = try await server.playbackSource(for: item.id)
             }
             if fromStart { source.startPosition = 0 }
             return (source, nextUp)
         }
+    }
+
+    /// Opens the player immediately for a source that is already resolved, skipping the loading card flash.
+    func playResolved(_ title: Title, source: PlaybackSource, nextUp: NextUp? = nil) {
+        resolving?.cancel()
+        themes.silence()
+        request = .playing(title, PlaybackSession(source: source, reporter: reporter, nextUp: nextUp))
     }
 
     /// Shows the wait while `resolve` finds the source, then the player, or the error in plain words.
@@ -153,19 +184,25 @@ final class PlaybackCoordinator {
     }
 
     func ended(_ end: PlaybackEnd) {
-        prefetched?.task.cancel()
-        prefetched = nil
+        cancelPrefetches()
         request = nil
         finished()
     }
 
     func close() {
+        warmUpTask?.cancel()
+        warmUpTask = nil
         resolving?.cancel()
-        prefetched?.task.cancel()
-        prefetched = nil
+        cancelPrefetches()
         saves?.cancel()
         warmEngine?.stop()
         warmEngine = nil
+    }
+
+    private func cancelPrefetches() {
+        for entry in prefetched.values { entry.task.cancel() }
+        prefetched.removeAll()
+        prefetchOrder.removeAll()
     }
 
     /// The episode after the one that just played, in broadcast order from the cache.
@@ -191,7 +228,10 @@ struct PlaybackView: View {
     var body: some View {
         switch request {
         case .playing(_, let session):
-            PlayerScreen(session: session, engine: coordinator.engine()) { end in coordinator.ended(end) }
+            PlayerScreen(
+                session: session, engine: coordinator.engine(),
+                preferences: coordinator.preferences, settings: coordinator.playerSettings
+            ) { end in coordinator.ended(end) }
                 .ignoresSafeArea()
         case .resolving(let title):
             card {

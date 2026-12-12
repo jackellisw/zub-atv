@@ -37,8 +37,8 @@ struct HeroGlass: View {
         }
     }
 
-    /// The glass for a backdrop: from memory, else made from the decoded backdrop, which the
-    /// banner has loaded or is loading at `pixels` wide. Coalesces concurrent requests.
+    /// The glass for a backdrop: from memory, else made from an already-cached full backdrop
+    /// or a tiny 128 px decode so glass generation never decodes a 33 MB 4K bitmap on its own.
     @MainActor
     static func glass(for artwork: HeroItem.Artwork, cache: ArtworkCache, pixels: Int) async -> Glass? {
         let keyString = artwork.checkID
@@ -47,7 +47,13 @@ struct HeroGlass: View {
         if let existing = inFlight[keyString] { return await existing.value }
         let task = Task<Glass?, Never> {
             defer { inFlight[keyString] = nil }
-            guard let backdrop = await HeroBackdrop.load(artwork, cache: cache, pixels: pixels),
+            let backdrop: CGImage?
+            if let cached = HeroBackdrop.cached(artwork, cache: cache, pixels: pixels) {
+                backdrop = cached
+            } else {
+                backdrop = await HeroBackdrop.load(artwork, cache: cache, pixels: 128, priority: .prefetch)
+            }
+            guard let backdrop,
                   let glass = await Task.detached(priority: .utility, operation: { Glass(backdrop) }).value
             else { return nil }
             made.setObject(glass, forKey: key)
@@ -67,16 +73,17 @@ struct HeroGlass: View {
     }()
 }
 
-/// What the glass draws for one backdrop: the picture shrunk and blurred, and its colour.
+/// What the glass draws for one backdrop: the picture shrunk, blurred, and pre-faded vertically,
+/// plus its dominant tint. Pre-baking the vertical alpha ramp eliminates a full-screen 4K `.mask`
+/// offscreen render pass on every Home frame.
 final class Glass: Sendable {
     let blurred: CGImage
     let tint: Tint
 
-    private static let context = CIContext(options: [.cacheIntermediates: false])
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    /// Draws `backdrop` into 64 pixels across, reads its colour from those pixels and blurs them.
-    /// Nil only if Core Graphics cannot make the small copy.
+    /// Draws `backdrop` into 64 pixels across, reads its colour from those pixels, blurs them,
+    /// and pre-bakes the 0.8 opacity + vertical fade (0.3 -> 0.85) directly into the 64×H alpha channel.
     init?(_ backdrop: CGImage) {
         let width = 64
         let height = max(1, Int((Double(backdrop.height) / Double(backdrop.width) * Double(width)).rounded()))
@@ -90,12 +97,37 @@ final class Glass: Sendable {
         tint = Tint(rgbaBuffer: UnsafeBufferPointer(start: pixels.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
         let input = CIImage(cgImage: image)
         let soft = input.clampedToExtent().applyingGaussianBlur(sigma: 2.5).cropped(to: input.extent)
-        guard let blurred = Self.context.createCGImage(soft, from: input.extent) else { return nil }
-        self.blurred = blurred
+        guard let rawBlurred = SharedCI.context.createCGImage(soft, from: input.extent) else { return nil }
+        guard let faded = Self.bakeVerticalFade(rawBlurred, width: width, height: height) else { return nil }
+        self.blurred = faded
+    }
+
+    private static func bakeVerticalFade(_ image: CGImage, width: Int, height: Int) -> CGImage? {
+        guard let ctx = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = ctx.data else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let ptr = data.assumingMemoryBound(to: UInt8.self)
+        let denom = max(1.0, Double(height - 1))
+        for y in 0..<height {
+            let t = Double(y) / denom
+            let ramp: Double = if t <= 0.3 { 1.0 } else if t >= 0.85 { 0.0 } else { (0.85 - t) / 0.55 }
+            let alpha = ramp * 0.8
+            let row = y * width * 4
+            for x in 0..<width {
+                let i = row + x * 4
+                ptr[i] = UInt8((Double(ptr[i]) * alpha).rounded())
+                ptr[i + 1] = UInt8((Double(ptr[i + 1]) * alpha).rounded())
+                ptr[i + 2] = UInt8((Double(ptr[i + 2]) * alpha).rounded())
+                ptr[i + 3] = UInt8((255.0 * alpha).rounded())
+            }
+        }
+        return ctx.makeImage()
     }
 }
 
-/// The glass itself: the tint as a light-to-deep wash, the blurred picture over its top half,
+/// The glass itself: the tint as a light-to-deep wash, the pre-faded blurred picture over its top half,
 /// and the deep tone gathering towards the bottom of the screen, where the rows sit.
 private struct GlassLayer: View {
     let glass: Glass
@@ -110,10 +142,6 @@ private struct GlassLayer: View {
                 .aspectRatio(contentMode: .fill)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .clipped()
-                .opacity(0.8)
-                .mask {
-                    LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 0.85)], startPoint: .top, endPoint: .bottom)
-                }
             // Some of the deep tone even at the top, so white text reads on a bright picture's glass.
             LinearGradient(
                 stops: [.init(color: deep.opacity(0.4), location: 0), .init(color: deep.opacity(0.8), location: 0.7), .init(color: deep, location: 1)],

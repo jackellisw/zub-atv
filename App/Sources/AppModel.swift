@@ -21,6 +21,10 @@ final class AppModel {
     /// Which libraries the top bar shows, by library id, kept beside the presets.
     let topBar = TopBarLibraries(defaults: .standard)
     private let accounts = AccountStore()
+    @ObservationIgnored private var lastActiveRefresh: ContinuousClock.Instant?
+    /// Minimum interval between automatic foreground refreshes so cold launch (which already
+    /// kicks off a refresh) and brief Control Center / Siri overlays don't trigger redundant sweeps.
+    private static let foregroundRefreshCooldown: Duration = .seconds(30)
 
     /// Opens the stored account without touching the network, or shows setup.
     func start() {
@@ -53,7 +57,13 @@ final class AppModel {
 
     /// The app came back to the foreground.
     func becameActive() {
-        if case .ready(let session) = phase { session.refresh() }
+        guard case .ready(let session) = phase else { return }
+        let now = ContinuousClock.now
+        if let last = lastActiveRefresh, last.duration(to: now) < Self.foregroundRefreshCooldown {
+            return
+        }
+        lastActiveRefresh = now
+        session.refresh()
     }
 
     /// Ends the session on the server, then forgets the account here. An unreachable
@@ -76,6 +86,7 @@ final class AppModel {
             let session = try Session(account: account, device: accounts.device)
             session.onUnauthorized = { [weak self] in self?.forget(notice: "Your sign-in has expired. Sign in again.") }
             phase = .ready(session)
+            lastActiveRefresh = .now
             session.refresh()
         } catch {
             phase = .setup(makeSetup(notice: "Couldn't open the library cache: \(error.localizedDescription)"))

@@ -13,19 +13,52 @@ final class DisplayMatcher {
     private var requested: AnyHashable?
 
     /// The mode mpv's output needs, from the video parameters mpv reports.
-    func match(_ criteria: DisplayCriteria?, in window: UIWindow, stopVideo: () -> Void, startVideo: () -> Void) async {
+    func match(_ criteria: DisplayCriteria?, in window: UIWindow, stopVideo: @escaping @MainActor () -> Void, startVideo: () -> Void) async {
         let display = criteria.flatMap { c in c.formatDescription().map { AVDisplayCriteria(refreshRate: c.refreshRate, formatDescription: $0) } }
         await match(display, key: criteria.map(AnyHashable.init), in: window, stopVideo: stopVideo, startVideo: startVideo)
     }
 
-    /// Requests `criteria` with video output stopped around the switch: MoltenVK crashes when
-    /// the HDMI mode changes while it presents. `key` names the mode, so asking for the mode
-    /// already requested returns at once.
+    @MainActor
+    private final class SwitchState {
+        var stopped = false
+        var switchStarted = false
+        var settled = false
+        var continuation: CheckedContinuation<Void, Never>?
+        let stopVideo: @MainActor () -> Void
+
+        init(stopVideo: @escaping @MainActor () -> Void) {
+            self.stopVideo = stopVideo
+        }
+
+        func handle(inProgress: Bool) {
+            if inProgress {
+                switchStarted = true
+                if !stopped {
+                    stopped = true
+                    stopVideo()
+                }
+            } else if switchStarted {
+                finish()
+            }
+        }
+
+        func finish() {
+            guard !settled else { return }
+            settled = true
+            let pending = continuation
+            continuation = nil
+            pending?.resume()
+        }
+    }
+
+    /// Requests `criteria` and only pauses/restarts video output when the TV actually initiates
+    /// an HDMI mode switch, using KVO instead of a 100 ms polling loop.
     func match(
-        _ criteria: AVDisplayCriteria?, key: AnyHashable?, in window: UIWindow, stopVideo: () -> Void = {}, startVideo: () -> Void = {}
+        _ criteria: AVDisplayCriteria?, key: AnyHashable?, in window: UIWindow,
+        stopVideo: @escaping @MainActor () -> Void = {}, startVideo: () -> Void = {}
     ) async {
         let manager = window.avDisplayManager
-        guard key != requested else { return }
+        guard let criteria, key != requested else { return }
         guard manager.isDisplayCriteriaMatchingEnabled else {
             log.info("Match Content is off, display mode left alone")
             return
@@ -33,14 +66,46 @@ final class DisplayMatcher {
         self.window = window
         requested = key
         log.notice("requesting display mode \(String(describing: key), privacy: .public)")
-        stopVideo()
-        manager.preferredDisplayCriteria = criteria
-        let deadline = ContinuousClock.now + .seconds(6)
-        try? await Task.sleep(for: .milliseconds(100))
-        while manager.isDisplayModeSwitchInProgress, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(100))
+
+        let state = SwitchState(stopVideo: stopVideo)
+        let observation = manager.observe(\.isDisplayModeSwitchInProgress, options: [.new]) { _, change in
+            let inProgress = change.newValue ?? false
+            Task { @MainActor in state.handle(inProgress: inProgress) }
         }
-        startVideo()
+        defer { observation.invalidate() }
+
+        manager.preferredDisplayCriteria = criteria
+        if manager.isDisplayModeSwitchInProgress {
+            state.handle(inProgress: true)
+        }
+
+        // Wait briefly (~30 ms) to see if an HDMI switch starts; if not, the TV is already in the
+        // requested mode and we avoid tearing down VideoToolbox/MoltenVK or wasting 100+ ms.
+        if !state.switchStarted {
+            try? await Task.sleep(for: .milliseconds(30))
+            if manager.isDisplayModeSwitchInProgress {
+                state.handle(inProgress: true)
+            }
+        }
+
+        if state.switchStarted && manager.isDisplayModeSwitchInProgress && !state.settled {
+            let timeoutTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(6))
+                state.finish()
+            }
+            await withCheckedContinuation { cont in
+                if state.settled || !manager.isDisplayModeSwitchInProgress {
+                    cont.resume()
+                } else {
+                    state.continuation = cont
+                }
+            }
+            timeoutTask.cancel()
+        }
+
+        if state.stopped {
+            startVideo()
+        }
     }
 
     func restore() {

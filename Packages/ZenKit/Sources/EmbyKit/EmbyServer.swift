@@ -7,8 +7,8 @@ import ZenCore
 public struct EmbyServer: MediaServer {
     let core: ServerCore
 
-    public init(account: Account, device: ClientDevice, session: URLSession = .shared) {
-        core = ServerCore(dialect: .emby, account: account, device: device, session: session)
+    public init(account: Account, device: ClientDevice, session: URLSession? = nil) {
+        core = ServerCore(dialect: .emby, account: account, device: device, session: session ?? Connection.defaultSession)
     }
 
     public var account: Account { core.account }

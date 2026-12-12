@@ -5,7 +5,7 @@ import ZenLook
 /// The current look resolved into what views draw with: colours, corner radius, spacing, row
 /// titles and the focus effect. Passed through the environment; structural choices (hero, card
 /// shapes) are read from the preset itself.
-struct Theme: Sendable {
+struct Theme: Sendable, Equatable {
     var background = Palette.graphite.background.color
     /// Where the background ends when it fades corner to corner; nil when it is one colour.
     var backgroundEnd: Color?

@@ -72,10 +72,13 @@ final class Session {
         self.libraries = libraries
         home = HomeModel(store: store, server: server, nextUpFile: directory.root.appending(path: "next-up.json"), libraries: libraries)
         hero = HeroModel(store: store, file: directory.root.appending(path: "hero.json"))
-        lastSynced = latestSync()
         watch(since: initRev)
+        refreshLastSynced()
         // Watched state and resume points moved on the server; bring them into the cache.
         playback.finished = { [weak self] in self?.refresh() }
+        // Pre-warm the playback engine after launch settles so first Play avoids synchronous
+        // libmpv / MoltenVK initialization on @MainActor.
+        playback.warmUpAfterLaunch()
     }
 
     /// Syncs the library and Next Up, then the hero banner. Runs on launch, on return to the
@@ -106,14 +109,28 @@ final class Session {
         case .season(let series, _): series
         case .episode(let episode): episode.seriesID
         }
-        let rows = (try? store.fetch(.show(show))).flatMap { $0.isEmpty ? nil : $0 } ?? [item]
-        let changed = rows.markingPlayed(played, item.id, at: Date())
-        let before = rows.filter { row in changed.contains { $0.id == row.id } }
-        try await store.upsert(changed)
+        let store = store
+        let (changedUpdates, rollbackUpdates) = await Task.detached(priority: .userInitiated) {
+            let rows = (try? store.fetch(.show(show))).flatMap { $0.isEmpty ? nil : $0 } ?? [item]
+            let changed = rows.markingPlayed(played, item.id, at: Date())
+            let changedIDs = Set(changed.map(\.id))
+            var before: [ItemID: UserData] = [:]
+            before.reserveCapacity(changedIDs.count)
+            for row in rows where changedIDs.contains(row.id) {
+                before[row.id] = row.userData
+            }
+            var after: [ItemID: UserData] = [:]
+            after.reserveCapacity(changed.count)
+            for row in changed {
+                after[row.id] = row.userData
+            }
+            return (after, before)
+        }.value
+        try await store.updateUserData(changedUpdates)
         do {
             try await server.setPlayed(played, item: item.id)
         } catch {
-            try? await store.upsert(before)
+            try? await store.updateUserData(rollbackUpdates)
             throw error
         }
         refresh()
@@ -122,10 +139,13 @@ final class Session {
     /// Where a page's theme song is looked for: the movie's, or the show's for the show, a season
     /// or an episode. Plex's library holds no movies, so a movie has only the server's song.
     func themeSources(for item: MediaItem) async -> [ThemeSource] {
+        let store = store
         let title: MediaItem? = switch item.placement {
         case .standalone: item
-        case .season(let series, _): try? store.fetch(.item(series))
-        case .episode(let episode): try? store.fetch(.item(episode.seriesID))
+        case .season(let series, _):
+            await Task.detached(priority: .utility) { try? store.fetch(.item(series)) }.value
+        case .episode(let episode):
+            await Task.detached(priority: .utility) { try? store.fetch(.item(episode.seriesID)) }.value
         }
         guard let title else { return [] }
         return ThemeSource.lookup(title: title.id, tvdbID: title.kind == .series ? await tvdbID(of: title) : nil)
@@ -145,6 +165,8 @@ final class Session {
     func close() {
         for watcher in watchers { watcher.cancel() }
         refreshing?.cancel()
+        let sync = sync
+        Task { await sync.cancel() }
         playback.close()
         home.close()
         seerr.close()
@@ -155,7 +177,7 @@ final class Session {
         let libraryUpdates = store.observeChanges(to: .libraries, initial: libraries, since: revision)
         watchers.append(Task { [weak self] in
             do {
-                for try await libraries in libraryUpdates where libraries != self?.libraries {
+                for try await libraries in libraryUpdates {
                     self?.libraries = libraries
                     self?.home.setLibraries(libraries)
                 }
@@ -170,13 +192,19 @@ final class Session {
     }
 
     private func syncChanged(_ state: SyncState) {
-        if case .syncing = syncState, case .idle = state { lastSynced = latestSync() }
+        if case .syncing = syncState, case .idle = state { refreshLastSynced() }
         syncState = state
         if case .failed(let error) = state, (error as? MediaBrowserError) == .unauthorized { onUnauthorized() }
     }
 
-    private func latestSync() -> Date? {
-        libraries.compactMap { try? store.fetch(.lastSynced($0.id)) }.max()
+    private func refreshLastSynced() {
+        let store = store
+        Task { [weak self] in
+            let date = await Task.detached(priority: .utility) {
+                try? store.fetch(.latestSync)
+            }.value
+            if self?.lastSynced != date { self?.lastSynced = date }
+        }
     }
 }
 
@@ -228,15 +256,26 @@ enum HomeRow: Hashable, Identifiable {
     }
 }
 
+/// Per-row observable state so updating one Home row (e.g. Next Up) never invalidates other rows.
+@Observable @MainActor
+final class HomeRowState {
+    var items: [MediaItem] = []
+    var recentlyAddedCards: [RecentlyAdded] = []
+    var isEmpty: Bool { items.isEmpty }
+}
+
 /// Home's rows and their items. Cache rows are read once up front, so the first
 /// frame has content, then follow the store. Next Up shows the last server
 /// answer, kept in a small file, until a fresh one arrives.
 @Observable @MainActor
 final class HomeModel {
     private(set) var rows: [HomeRow] = []
-    private(set) var items: [HomeRow: [MediaItem]] = [:]
-    /// Pre-grouped Recently Added cards so SwiftUI never recomputes grouping on every body pass.
-    private(set) var recentlyAddedCards: [RecentlyAdded] = []
+    private(set) var hasContent = false
+    /// Non-observed storage of per-row observable boxes; views subscribe only to the rows they show.
+    @ObservationIgnored private var rowStates: [HomeRow: HomeRowState] = [:]
+    /// Cached lookup table for `rows(in:)` so SwiftUI body passes don't rebuild a dictionary each frame.
+    @ObservationIgnored private var rowsByID: [HomeRowID: HomeRow] = [:]
+    @ObservationIgnored private var rowIDs: [HomeRowID] = []
 
     private let store: LibraryStore
     private let server: any MediaServer
@@ -247,23 +286,44 @@ final class HomeModel {
         self.store = store
         self.server = server
         self.nextUpFile = nextUpFile
-        items[.nextUp] = (try? Data(contentsOf: nextUpFile)).flatMap { try? JSONDecoder().decode([MediaItem].self, from: $0) }
+        if let saved = (try? Data(contentsOf: nextUpFile)).flatMap({ try? JSONDecoder().decode([MediaItem].self, from: $0) }) {
+            setItems(saved, for: .nextUp)
+        }
         setLibraries(libraries)
     }
 
+    func state(for row: HomeRow) -> HomeRowState {
+        if let existing = rowStates[row] { return existing }
+        let created = HomeRowState()
+        rowStates[row] = created
+        return created
+    }
+
+    /// Convenience snapshot of items by row for callers outside row-scoped views (e.g. initial backdrop).
+    var items: [HomeRow: [MediaItem]] {
+        var result: [HomeRow: [MediaItem]] = [:]
+        for (row, state) in rowStates { result[row] = state.items }
+        return result
+    }
+
     func setLibraries(_ libraries: [Library]) {
-        rows = HomeRow.standard(for: libraries)
-        for (row, observation) in observations where !rows.contains(row) {
+        let newRows = HomeRow.standard(for: libraries)
+        rows = newRows
+        rowIDs = newRows.map(\.lookID)
+        rowsByID = Dictionary(uniqueKeysWithValues: newRows.map { ($0.lookID, $0) })
+        for (row, observation) in observations where !newRows.contains(row) {
             observation.cancel()
             observations[row] = nil
-            items[row] = nil
-            if row == .recentlyAdded { recentlyAddedCards = [] }
+            rowStates[row] = nil
         }
-        let pending: [(HomeRow, LibraryQuery<[MediaItem]>)] = rows.compactMap { row in
+        let pending: [(HomeRow, LibraryQuery<[MediaItem]>)] = newRows.compactMap { row in
             guard observations[row] == nil, let query = row.query else { return nil }
             return (row, query)
         }
-        guard !pending.isEmpty else { return }
+        guard !pending.isEmpty else {
+            recomputeHasContent()
+            return
+        }
         // Batch every initial Home row fetch into one SQLite read transaction, then observe
         // only subsequent changes (skipping duplicate initial reads).
         let rev = store.currentRevision
@@ -274,33 +334,46 @@ final class HomeModel {
             let updates = store.observeChanges(to: query, initial: value, since: rev)
             observations[row] = Task { [weak self] in
                 do {
-                    for try await value in updates where value != self?.items[row] {
+                    for try await value in updates {
                         self?.setItems(value, for: row)
                     }
                 } catch {}
             }
         }
+        recomputeHasContent()
     }
 
     private func setItems(_ value: [MediaItem], for row: HomeRow) {
-        items[row] = value
+        let box = state(for: row)
+        box.items = value
         if row == .recentlyAdded {
-            recentlyAddedCards = RecentlyAdded.group(value, limit: 20)
+            box.recentlyAddedCards = RecentlyAdded.group(value, limit: 20)
         }
+        recomputeHasContent()
+    }
+
+    private func recomputeHasContent() {
+        let nonEmpty = rowStates.values.contains { !$0.items.isEmpty }
+        if hasContent != nonEmpty { hasContent = nonEmpty }
     }
 
     func refreshNextUp() async {
         guard let fresh = try? await server.nextUp() else { return }
-        if fresh != items[.nextUp] { items[.nextUp] = fresh }
-        try? JSONEncoder().encode(fresh).write(to: nextUpFile, options: .atomic)
+        let box = state(for: .nextUp)
+        guard fresh != box.items else { return }
+        box.items = fresh
+        recomputeHasContent()
+        let file = nextUpFile
+        Task.detached(priority: .utility) {
+            try? JSONEncoder().encode(fresh).write(to: file, options: .atomic)
+        }
     }
 
-    var isEmpty: Bool { items.values.allSatisfy(\.isEmpty) }
+    var isEmpty: Bool { !hasContent }
 
     /// The rows `layout` shows, in its order.
     func rows(in layout: HomeLayout) -> [HomeRow] {
-        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.lookID, $0) })
-        return layout.visible(rows.map(\.lookID)).compactMap { byID[$0] }
+        layout.visible(rowIDs).compactMap { rowsByID[$0] }
     }
 
     func close() {

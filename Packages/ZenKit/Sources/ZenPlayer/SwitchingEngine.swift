@@ -145,6 +145,11 @@ public final class SwitchingEngine: PlayerEngine {
         active?.engine.apply(adjustments)
     }
 
+    /// Pre-creates the mpv engine so first playback never pays cold MoltenVK / libmpv init on Play press.
+    public func warmUp() {
+        _ = engine(.mpv)
+    }
+
     public func stop() {
         generation += 1
         watchdog?.cancel()

@@ -7,7 +7,7 @@ import ZenCore
 /// The file is a cache: a missing, corrupt or outdated database is replaced
 /// by an empty one and the next sync refills it.
 public final class LibraryStore: Sendable {
-    static let schemaVersion = 2
+    static let schemaVersion = 3
 
     private static let observeQueue = DispatchQueue(label: "ZenCache.observe", qos: .userInitiated)
 
@@ -29,13 +29,19 @@ public final class LibraryStore: Sendable {
 
     private static func open(_ url: URL) throws -> DatabasePool {
         var config = Configuration()
+        config.maximumReaderCount = 3
         config.prepareDatabase { db in
             try db.execute(sql: """
-                PRAGMA synchronous = NORMAL;
                 PRAGMA temp_store = MEMORY;
-                PRAGMA mmap_size = 67108864;
-                PRAGMA cache_size = -16384;
+                PRAGMA mmap_size = 33554432;
+                PRAGMA cache_size = -8192;
                 """)
+            if !db.configuration.readonly {
+                try db.execute(sql: """
+                    PRAGMA synchronous = NORMAL;
+                    PRAGMA journal_size_limit = 16777216;
+                    """)
+            }
         }
         let pool = try DatabasePool(path: url.path, configuration: config)
         // Fast path: check schema version with a read-only transaction so warm launches
@@ -143,15 +149,16 @@ public final class LibraryStore: Sendable {
                     do {
                         let db = try result.get()
                         let next = try query.fetch(db)
-                        let shouldRepeat = state.withLock { s -> Bool in
+                        // Compare outside the lock so GRDB's writer queue never stalls on deep equality.
+                        let previous = state.withLock { $0.last }
+                        let changed = next != previous
+                        let (shouldYield, shouldRepeat) = state.withLock { s -> (Bool, Bool) in
                             s.readInFlight = false
-                            guard !s.cancelled else { return false }
-                            if next != s.last {
-                                s.last = next
-                                continuation.yield(next)
-                            }
-                            return s.readPending
+                            guard !s.cancelled else { return (false, false) }
+                            if changed { s.last = next }
+                            return (changed, s.readPending)
                         }
+                        if shouldYield { continuation.yield(next) }
                         if shouldRepeat { scheduleRead() }
                     } catch {
                         state.withLock { $0.readInFlight = false; $0.cancelled = true }
@@ -205,6 +212,18 @@ public final class LibraryStore: Sendable {
         bumpRevision()
     }
 
+    /// Updates only the watched/progress columns for `updates`, avoiding blob rewrites and FTS triggers.
+    public func updateUserData(_ updates: [ItemID: UserData]) async throws {
+        try await reconcile(removing: [], userData: updates)
+    }
+
+    /// Updates SQLite planner statistics cheaply when tables have grown significantly.
+    public func optimize() async {
+        try? await pool.write { db in
+            try db.execute(sql: "PRAGMA optimize")
+        }
+    }
+
     private func bumpRevision() {
         revision.withLock { $0 &+= 1 }
     }
@@ -238,10 +257,11 @@ public final class LibraryStore: Sendable {
     }
 
     /// What the store holds for each of the library's items, to diff against the server's sweep.
-    /// Reads directly from SQLite columns with zero JSON decoding.
+    /// Reads directly from the covering index `items_fingerprints` with zero blob or JSON reads.
     func fingerprints(in library: ItemID) throws -> [ItemID: ItemFingerprint] {
         try pool.read { db in
             var result: [ItemID: ItemFingerprint] = [:]
+            result.reserveCapacity(512)
             let rows = try Row.fetchCursor(
                 db,
                 sql: "SELECT id, etag, played, position, last_played, favorite, unplayed_count FROM items WHERE library_id = ?",
@@ -287,12 +307,13 @@ public final class LibraryStore: Sendable {
         bumpRevision()
     }
 
-    /// Records a finished sync of `library`. A library with no record has never completed a full pull.
+    /// Records a finished sync of `library`. Stored in `sync_state` so marking a sync never wakes
+    /// observers tracking `meta` (such as `.libraries`).
     func markSynced(_ library: ItemID, at date: Date) async throws {
         try await pool.write { db in
             try db.execute(
-                sql: "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                arguments: [Self.syncedKey(library), date.timeIntervalSince1970]
+                sql: "INSERT INTO sync_state(library_id, synced_at) VALUES (?, ?) ON CONFLICT(library_id) DO UPDATE SET synced_at = excluded.synced_at",
+                arguments: [library.rawValue, date.timeIntervalSince1970]
             )
         }
         bumpRevision()
@@ -301,8 +322,9 @@ public final class LibraryStore: Sendable {
     /// Stores the server's library list in its order, and forgets items and sync
     /// records of libraries the server no longer has.
     func setLibraries(_ libraries: [Library]) async throws {
-        let list = try JSONEncoder().encode(libraries)
-        let json = String(decoding: try JSONEncoder().encode(libraries.map(\.id.rawValue)), as: UTF8.self)
+        let encoder = JSONEncoder()
+        let list = try encoder.encode(libraries)
+        let json = String(decoding: try encoder.encode(libraries.map(\.id.rawValue)), as: UTF8.self)
         try await pool.write { db in
             try db.execute(
                 sql: "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -313,14 +335,13 @@ public final class LibraryStore: Sendable {
                 arguments: [json]
             )
             try db.execute(
-                sql: "DELETE FROM meta WHERE key LIKE 'synced.%' AND substr(key, 8) NOT IN (SELECT value FROM json_each(?))",
+                sql: "DELETE FROM sync_state WHERE library_id NOT IN (SELECT value FROM json_each(?))",
                 arguments: [json]
             )
         }
         bumpRevision()
     }
 
-    static func syncedKey(_ library: ItemID) -> String { "synced.\(library.rawValue)" }
     static let librariesKey = "libraries"
 
     @inline(__always)
@@ -382,6 +403,7 @@ public final class LibraryStore: Sendable {
     private static let schema = """
         CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value);
         INSERT INTO meta(key, value) VALUES ('schema_version', \(schemaVersion));
+        CREATE TABLE sync_state (library_id TEXT PRIMARY KEY NOT NULL, synced_at REAL NOT NULL);
 
         CREATE TABLE items (
             id TEXT PRIMARY KEY NOT NULL,
@@ -407,27 +429,38 @@ public final class LibraryStore: Sendable {
         );
         CREATE INDEX items_by_name ON items(library_id, kind, sort_name, id);
         CREATE INDEX items_by_added ON items(library_id, kind, date_added DESC, id);
+        CREATE INDEX items_fingerprints ON items(library_id, id, etag, played, position, last_played, favorite, unplayed_count);
         CREATE INDEX items_recent ON items(date_added DESC) WHERE kind IN ('movie', 'episode');
         CREATE INDEX items_recent_lib ON items(library_id, date_added DESC) WHERE kind IN ('movie', 'episode');
         CREATE INDEX items_resume ON items(last_played DESC) WHERE played = 0 AND position > 0;
         CREATE INDEX items_resume_lib ON items(library_id, last_played DESC) WHERE played = 0 AND position > 0;
-        CREATE INDEX items_seasons ON items(series_id, kind, season_number, episode_number, sort_name);
-        CREATE INDEX items_episodes ON items(season_id, episode_number);
+        CREATE INDEX items_seasons ON items(series_id, kind, season_number, episode_number, sort_name) WHERE series_id IS NOT NULL;
+        CREATE INDEX items_episodes ON items(season_id, episode_number, sort_name) WHERE season_id IS NOT NULL;
         CREATE INDEX items_tmdb ON items(kind, tmdb_id, id) WHERE tmdb_id IS NOT NULL;
 
         CREATE VIRTUAL TABLE items_fts USING fts5(
             name, series_name, content = 'items', content_rowid = 'rowid',
             tokenize = 'unicode61 remove_diacritics 2', prefix = '1 2 3'
         );
-        CREATE TRIGGER items_fts_insert AFTER INSERT ON items BEGIN
+        CREATE TRIGGER items_fts_insert AFTER INSERT ON items
+        WHEN new.kind != 'season' BEGIN
             INSERT INTO items_fts(rowid, name, series_name) VALUES (new.rowid, new.name, new.series_name);
         END;
-        CREATE TRIGGER items_fts_delete AFTER DELETE ON items BEGIN
+        CREATE TRIGGER items_fts_delete AFTER DELETE ON items
+        WHEN old.kind != 'season' BEGIN
             INSERT INTO items_fts(items_fts, rowid, name, series_name) VALUES ('delete', old.rowid, old.name, old.series_name);
         END;
         CREATE TRIGGER items_fts_update AFTER UPDATE ON items
-        WHEN old.name IS NOT new.name OR old.series_name IS NOT new.series_name BEGIN
+        WHEN old.kind != 'season' AND new.kind != 'season' AND (old.name IS NOT new.name OR old.series_name IS NOT new.series_name) BEGIN
             INSERT INTO items_fts(items_fts, rowid, name, series_name) VALUES ('delete', old.rowid, old.name, old.series_name);
+            INSERT INTO items_fts(rowid, name, series_name) VALUES (new.rowid, new.name, new.series_name);
+        END;
+        CREATE TRIGGER items_fts_update_to_season AFTER UPDATE ON items
+        WHEN old.kind != 'season' AND new.kind = 'season' BEGIN
+            INSERT INTO items_fts(items_fts, rowid, name, series_name) VALUES ('delete', old.rowid, old.name, old.series_name);
+        END;
+        CREATE TRIGGER items_fts_update_from_season AFTER UPDATE ON items
+        WHEN old.kind = 'season' AND new.kind != 'season' BEGIN
             INSERT INTO items_fts(rowid, name, series_name) VALUES (new.rowid, new.name, new.series_name);
         END;
         """

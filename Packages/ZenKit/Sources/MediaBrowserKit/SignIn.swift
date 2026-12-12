@@ -20,17 +20,46 @@ public enum ServerFinder {
         try await find(text, accepting: Dialect.allCases, device: device, session: session)
     }
 
-    /// Tries each URL the text could mean, most likely first, and keeps the first server of an accepted kind.
+    /// Probes all candidate URLs concurrently (Happy Eyeballs) so a firewalled port doesn't stall
+    /// fallback for 5 seconds, while still preferring earlier candidates if both answer cleanly.
     static func find(_ text: String, accepting dialects: [Dialect], device: ClientDevice, session: URLSession) async throws -> ServerInfo {
         let candidates = SignInCore.candidates(for: text)
         guard !candidates.isEmpty else { throw MediaBrowserError.invalidAddress(text) }
-        var firstError: Error?
-        for url in candidates {
-            do { return try await serverInfo(at: url, accepting: dialects, device: device, session: session) } catch {
-                firstError = firstError ?? error
-            }
+        if candidates.count == 1 {
+            return try await serverInfo(at: candidates[0], accepting: dialects, device: device, session: session)
         }
-        throw firstError!
+        let result: Result<ServerInfo, Error> = await withTaskGroup(of: (Int, Result<ServerInfo, Error>).self) { group in
+            for (index, url) in candidates.enumerated() {
+                group.addTask {
+                    do {
+                        return (index, .success(try await serverInfo(at: url, accepting: dialects, device: device, session: session)))
+                    } catch {
+                        return (index, .failure(error))
+                    }
+                }
+            }
+            var errors: [Int: Error] = [:]
+            var winner: (index: Int, info: ServerInfo)?
+            while let (index, outcome) = await group.next() {
+                switch outcome {
+                case .success(let info):
+                    if index == 0 || (0..<index).allSatisfy({ errors[$0] != nil }) {
+                        group.cancelAll()
+                        return .success(info)
+                    }
+                    if winner == nil || index < winner!.index {
+                        winner = (index, info)
+                    }
+                    group.cancelAll()
+                    return .success(winner!.info)
+                case .failure(let error):
+                    errors[index] = error
+                }
+            }
+            if let winner { return .success(winner.info) }
+            return .failure(errors[0] ?? errors.values.first!)
+        }
+        return try result.get()
     }
 
     static func serverInfo(at url: URL, accepting dialects: [Dialect], device: ClientDevice, session: URLSession) async throws -> ServerInfo {

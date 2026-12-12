@@ -77,13 +77,15 @@ public final class AddonProgressStore: Sendable {
     }
 
     private func update(_ content: ContentID, _ change: (inout AddonProgress?) -> Void) {
-        entries.withLock { entries in
+        // Release the lock before JSON encoding and UserDefaults persistence.
+        let snapshot: [ContentID: AddonProgress] = entries.withLock { entries in
             change(&entries[content])
             if entries.count > limit {
                 let oldest = entries.sorted { $0.value.updated > $1.value.updated }.dropFirst(limit).map(\.key)
                 for id in oldest { entries[id] = nil }
             }
-            if let data = try? JSONEncoder().encode(entries) { backing.setData(data, forKey: key) }
+            return entries
         }
+        if let data = try? JSONEncoder().encode(snapshot) { backing.setData(data, forKey: key) }
     }
 }

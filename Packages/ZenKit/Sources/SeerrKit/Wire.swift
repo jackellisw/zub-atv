@@ -145,13 +145,19 @@ struct TitleDTO: Decodable {
 
     /// A show's creators or a movie's directors and writers, each person once, then the cast.
     private var people: [Credit] {
-        var makers = (createdBy ?? []).compactMap { creator in
-            creator.name.map { Credit(personID: creator.id, name: $0, role: .creator, photo: creator.profile_path.map(TMDBImage.init(path:))) }
+        var seen = Set<Int>()
+        var makers: [Credit] = []
+        for creator in createdBy ?? [] {
+            if let name = creator.name, seen.insert(creator.id).inserted {
+                makers.append(Credit(personID: creator.id, name: name, role: .creator, photo: creator.profile_path.map(TMDBImage.init(path:))))
+            }
         }
-        for (job, role) in Self.crewRoles {
-            for person in credits?.crew ?? [] where person.job == job && !makers.contains(where: { $0.personID == person.id }) {
-                if let name = person.name {
-                    makers.append(Credit(personID: person.id, name: name, role: role, photo: person.profilePath.map(TMDBImage.init(path:))))
+        if let crew = credits?.crew {
+            for (job, role) in Self.crewRoles {
+                for person in crew where person.job == job {
+                    if let name = person.name, seen.insert(person.id).inserted {
+                        makers.append(Credit(personID: person.id, name: name, role: role, photo: person.profilePath.map(TMDBImage.init(path:))))
+                    }
                 }
             }
         }

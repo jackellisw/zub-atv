@@ -13,16 +13,17 @@ struct DiscoverView: View {
     var body: some View {
         let discover = session.discover
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: theme.rowSpacing) {
+            // Non-lazy outer stack (like HomeView) so held Up/Down scrolling never stalls on placeholders.
+            VStack(alignment: .leading, spacing: theme.rowSpacing) {
                 ForEach(DiscoverModel.rows, id: \.self) { row in
-                    DiscoverRowView(row: row, title: row.title, accessibilityID: "discover.\(row.title)")
+                    DiscoverRowView(row: row, state: discover.state(for: row), title: row.title, accessibilityID: "discover.\(row.title)")
                 }
             }
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
         .overlay {
-            if DiscoverModel.rows.allSatisfy({ discover.pages[$0]?.titles.isEmpty ?? true }) {
+            if DiscoverModel.rows.allSatisfy({ discover.state(for: $0).pages.titles.isEmpty }) {
                 VStack(spacing: 20) {
                     if let failure = discover.failure {
                         Text("Couldn't load Discover").font(.headline)
@@ -42,28 +43,34 @@ struct DiscoverView: View {
 /// a look that numbers them shows its first ten beside their ranks instead.
 struct DiscoverRowView: View {
     let row: DiscoverRow
+    let state: DiscoverRowState
     let title: String
     let accessibilityID: String
     @Environment(Session.self) private var session
     @Environment(\.look) private var look
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        let titles = session.discover.pages[row]?.titles ?? []
+        let titles = state.pages.titles
         let onServer = session.discover.onServer
         if !titles.isEmpty {
             CardRow(title: title, id: accessibilityID) {
                 if row.kind == .ranked, look.cards.numbersRanked {
-                    let height = CardStyle(look, .ranked).height
+                    let style = CardStyle(look, .ranked)
+                    let height = style.height
                     ForEach(Array(titles.prefix(10).enumerated()), id: \.element.id) { index, title in
                         HStack(alignment: .bottom, spacing: -height * 0.1) {
                             RankNumber(rank: index + 1, height: height)
                             TMDBCard(title: title, badge: TitleBadge(title, onServer: onServer), kind: .ranked)
                         }
+                        .onAppear { prefetch(titles: titles, after: index, style: style) }
                     }
                 } else {
+                    let style = CardStyle(look, row.kind)
                     ForEach(Array(titles.enumerated()), id: \.element.id) { index, title in
                         TMDBCard(title: title, badge: TitleBadge(title, onServer: onServer), kind: row.kind)
                             .onAppear {
+                                prefetch(titles: titles, after: index, style: style)
                                 // Ask for the next page while a few cards are still to come.
                                 if index >= titles.count - 6 {
                                     Task { await session.discover.loadMore(row, from: session.seerr) }
@@ -72,6 +79,19 @@ struct DiscoverRowView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func prefetch(titles: [DiscoverTitle], after index: Int, style: CardStyle) {
+        let width = style.pixelWidth(scale)
+        let upper = min(titles.count, index + 5)
+        guard index + 1 < upper else { return }
+        for i in (index + 1)..<upper {
+            let item = titles[i]
+            let image = style.shape == .poster ? item.poster : item.backdrop ?? item.poster
+            guard let url = image?.url(width: width),
+                  RemoteImageCache.shared.cached(url, width: width) == nil else { continue }
+            Task { _ = await RemoteImageCache.shared.image(url, width: width, priority: .prefetch) }
         }
     }
 }

@@ -15,6 +15,10 @@ final class TitleModel {
         case searching
         /// Best first, in addon order. Empty when no addon has the title.
         case found([AddonStream])
+
+        var firstStream: AddonStream? {
+            if case .found(let list) = self { list.first } else { nil }
+        }
     }
 
     let title: DiscoverTitle
@@ -38,6 +42,14 @@ final class TitleModel {
     private let progress: AddonProgressStore
     private let playback: PlaybackCoordinator
     @ObservationIgnored private var lookup: Task<[AddonStream], Never>?
+    @ObservationIgnored private var childTasks: [Task<Void, Never>] = []
+
+    func cancelTasks() {
+        lookup?.cancel()
+        lookup = nil
+        for task in childTasks { task.cancel() }
+        childTasks.removeAll()
+    }
 
     init(title: DiscoverTitle, session: Session) {
         self.title = title
@@ -67,7 +79,12 @@ final class TitleModel {
     func load() async {
         guard details == nil else { return }
         let title = title
-        Task { ratings = try? await seerr.call { try await $0.ratings(title.mediaType, tmdbID: title.tmdbID) } }
+        let seerr = seerr
+        childTasks.append(Task { [weak self] in
+            let fetched = try? await seerr.call { try await $0.ratings(title.mediaType, tmdbID: title.tmdbID) }
+            guard !Task.isCancelled else { return }
+            self?.ratings = fetched
+        })
         do {
             details = try await seerr.call { try await $0.details(title.mediaType, tmdbID: title.tmdbID) }
         } catch {
@@ -103,10 +120,18 @@ final class TitleModel {
         }
         let start = progress.resumePosition(for: content)
         let next = isShow ? nextEpisodes() : nil
+        // Instant start path when the viewer picked a specific stream (or streams are already loaded):
+        // skip the `.resolving` loading card flash completely.
+        if let chosen = stream ?? (streams.firstStream) {
+            playback.playResolved(
+                .init(id: content.stremioID, name: name),
+                source: chosen.playbackSource(for: content, title: name, startPosition: start),
+                nextUp: next?(chosen.bingeGroup)
+            )
+            return
+        }
         playback.play(.init(id: content.stremioID, name: name)) {
-            var chosen = stream
-            if chosen == nil { chosen = await lookup.value.first }
-            guard let chosen else { throw NoStream.none }
+            guard let chosen = await lookup.value.first else { throw NoStream.none }
             return (chosen.playbackSource(for: content, title: name, startPosition: start), next?(chosen.bingeGroup))
         }
     }
@@ -142,10 +167,11 @@ final class TitleModel {
         let addons = addons
         let task = Task { await addons.streams(for: content) }
         lookup = task
-        Task {
+        childTasks.append(Task { [weak self] in
             let found = await task.value
-            if lookup == task { streams = .found(found) }
-        }
+            guard !Task.isCancelled, let self, self.lookup == task else { return }
+            self.streams = .found(found)
+        })
     }
 
     func playerTitle(_ ref: EpisodeRef?) -> String {

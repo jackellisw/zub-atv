@@ -4,12 +4,22 @@ import Foundation
 /// are sent by hand rather than through `HTTPCookieStorage`, so `SeerrSession` stays
 /// the only place a session lives.
 struct Connection: Sendable {
+    /// Dedicated session for Seerr calls (no URLCache, separate connection pool from Jellyfin/Emby).
+    static let defaultSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpMaximumConnectionsPerHost = 8
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
+
     static let cookieName = "connect.sid"
 
     var baseURL: URL
     var cookie: String?
     var session: URLSession
-    var timeout: TimeInterval = 30
+    var timeout: TimeInterval = 15
 
     /// How a non-2xx status reads for most routes. Seerr answers 401 with no cookie and
     /// 403 with an expired one.

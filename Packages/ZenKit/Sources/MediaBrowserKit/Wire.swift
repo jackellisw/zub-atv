@@ -7,7 +7,7 @@ package struct QueryResultDTO<Item: Decodable>: Decodable {
     package var Items: [Item]
 }
 
-package struct UserDataDTO: Decodable {
+package struct UserDataDTO: Decodable, Sendable {
     package var Played: Bool?
     package var PlaybackPositionTicks: Int64?
     package var LastPlayedDate: Date?
@@ -15,7 +15,14 @@ package struct UserDataDTO: Decodable {
     package var UnplayedItemCount: Int?
 }
 
-package struct ItemDTO: Decodable {
+/// Lean DTO for incremental fingerprint sweeps (3 fields instead of 42).
+package struct FingerprintDTO: Decodable, Sendable {
+    package var Id: String
+    package var Etag: String?
+    package var UserData: UserDataDTO?
+}
+
+package struct ItemDTO: Decodable, Sendable {
     package var Id: String
     package var Name: String?
     package var `Type`: String?
@@ -68,11 +75,11 @@ package struct ItemDTO: Decodable {
     package var Trickplay: [String: [String: TrickplayInfoDTO]]?
 }
 
-package struct NameDTO: Decodable {
+package struct NameDTO: Decodable, Sendable {
     package var Name: String?
 }
 
-package struct PersonDTO: Decodable {
+package struct PersonDTO: Decodable, Sendable {
     package var Id: String
     package var Name: String?
     /// The character, for an actor. Jellyfin sends an empty string for crew; Emby leaves it out.
@@ -83,19 +90,19 @@ package struct PersonDTO: Decodable {
 }
 
 /// A link to something elsewhere, such as a YouTube trailer.
-package struct MediaURLDTO: Decodable {
+package struct MediaURLDTO: Decodable, Sendable {
     package var Url: String?
     package var Name: String?
 }
 
-package struct ChapterDTO: Decodable {
+package struct ChapterDTO: Decodable, Sendable {
     package var StartPositionTicks: Int64
     package var Name: String?
     /// Emby only: `Chapter`, `IntroStart`, `IntroEnd` or `CreditsStart`.
     package var MarkerType: String?
 }
 
-package struct TrickplayInfoDTO: Decodable {
+package struct TrickplayInfoDTO: Decodable, Sendable {
     package var Width: Int
     package var Height: Int
     package var TileWidth: Int

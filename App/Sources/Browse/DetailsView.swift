@@ -27,11 +27,13 @@ struct DetailsView: View {
     @Environment(\.theme) private var theme
     @Environment(\.look) private var look
     @Environment(\.displayScale) private var scale
+    @Environment(\.isEnabled) private var isEnabled
     @State private var item: MediaItem
     /// The show's episode the page is on; nil for a movie, or for a show's next episode.
     @State private var selected: ItemID?
     @State private var seasons: [MediaItem]
     @State private var episodes: [MediaItem]
+    @State private var episodesByID: [ItemID: MediaItem]
     @State private var nextEpisode: MediaItem?
     @State private var episodesBySeason: [ItemID: [MediaItem]]
     private let initialRevision: UInt64
@@ -44,8 +46,6 @@ struct DetailsView: View {
     @State private var stage = DetailsStage.hero
     @FocusState private var focusedStage: DetailsStage?
     @FocusState private var playFocused: Bool
-    /// The hero's two lines cut the overview short, so About gives it whole.
-    @State private var overviewTruncated = false
     /// Asking before a whole show is marked watched or unwatched.
     @State private var confirmingShow = false
     /// The facts, rating sources and footer Settings has turned on.
@@ -73,6 +73,7 @@ struct DetailsView: View {
         }
         _seasons = State(initialValue: initialSeasons)
         _episodes = State(initialValue: initialEpisodes)
+        _episodesByID = State(initialValue: Dictionary(uniqueKeysWithValues: initialEpisodes.map { ($0.id, $0) }))
         _nextEpisode = State(initialValue: initialEpisodes.nextToPlay)
         _episodesBySeason = State(initialValue: Self.groupEpisodes(initialEpisodes))
     }
@@ -87,10 +88,10 @@ struct DetailsView: View {
         return grouped
     }
 
-    /// What Play starts: the item itself, or a show's selected episode, else its next one.
+    /// What Play starts: the item itself, or a show's selected episode, else its next one. O(1) lookup.
     private var target: MediaItem? {
         guard item.kind == .series else { return item }
-        return episodes.first { $0.id == selected } ?? nextEpisode
+        return selected.flatMap { episodesByID[$0] } ?? nextEpisode
     }
 
     /// What the lockup describes: a show's selected episode, else the title itself.
@@ -157,8 +158,11 @@ struct DetailsView: View {
         .background { backdrop }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { ArtworkClock.shared?.detailsAppeared() }
-        .themeSong(themeSources)
-        .task(id: item.id) { themeSources = await session.themeSources(for: item) }
+        .themeSong(isEnabled ? themeSources : [])
+        .task(id: item.id) {
+            guard isEnabled else { return }
+            themeSources = await session.themeSources(for: item)
+        }
         .task(id: item.id) {
             let id = item.id
             if item.kind == .series {
@@ -171,6 +175,7 @@ struct DetailsView: View {
                 async let watchEpisodes: Void = followChanges(.episodes(ofSeries: id), initial: episodes, since: initialRevision) {
                     if $0 != episodes {
                         episodes = $0
+                        episodesByID = Dictionary(uniqueKeysWithValues: $0.map { ($0.id, $0) })
                         nextEpisode = $0.nextToPlay
                         episodesBySeason = Self.groupEpisodes($0)
                     }
@@ -183,6 +188,12 @@ struct DetailsView: View {
             }
         }
         .task(id: extrasKey) {
+            guard isEnabled else { return }
+            // Debounce when scrubbing across episodes so scrolling 15 episodes fires 1 request instead of 15.
+            if extrasSettled {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled else { return }
+            }
             let extras = session.extras
             async let details: Void = extras.loadDetails(item: item.id, media: mediaID)
             async let similar: Void = hasSimilar ? extras.loadSimilar(to: item.id) : ()
@@ -191,7 +202,12 @@ struct DetailsView: View {
             extrasSettled = true
         }
         .task(id: target?.id) {
-            if let target { session.playback.prefetch(item: target) }
+            guard isEnabled, let target else { return }
+            if extrasSettled {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled else { return }
+            }
+            session.playback.prefetch(item: target)
         }
     }
 
@@ -218,7 +234,7 @@ struct DetailsView: View {
                 ArtworkView(ref: item.posterRef, pixelWidth: Int(260 * scale))
                     .frame(width: 260, height: 390)
                     .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius + 4, style: .continuous))
-                    .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
+                    .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
             }
         }
         .padding(.bottom, 80)
@@ -284,7 +300,6 @@ struct DetailsView: View {
             .lineLimit(2)
             .minimumScaleFactor(0.7)
             .foregroundStyle(theme.text)
-            .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
             .accessibilityIdentifier("details.title")
             .frame(maxWidth: 840, alignment: .leading)
     }
@@ -335,22 +350,18 @@ struct DetailsView: View {
     }
 
     /// Two lines at most; a show keeps room for both, so the lockup holds still as focus moves
-    /// along its episodes.
+    /// along its episodes. Avoids a `GeometryReader` + hidden duplicate `Text` double-layout pass.
     private func overviewText(_ overview: String) -> some View {
-        let text = { Text(overview).font(.system(size: 25)).lineSpacing(4) }
-        return text()
+        Text(overview)
+            .font(.system(size: 25))
+            .lineSpacing(4)
             .foregroundStyle(theme.text.opacity(0.84))
             .lineLimit(2, reservesSpace: item.kind == .series)
             .frame(maxWidth: 840, alignment: .leading)
-            .background {
-                GeometryReader { shown in
-                    let height = shown.size.height
-                    text()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .hidden()
-                        .onGeometryChange(for: Bool.self) { $0.size.height > height + 1 } action: { overviewTruncated = $0 }
-                }
-            }
+    }
+
+    private func isOverviewLikelyTruncated(_ overview: String) -> Bool {
+        overview.count > 130 || overview.contains("\n")
     }
 
     /// Each source's score that Settings allows: the server's, and Seerr's when it is signed in.
@@ -504,10 +515,11 @@ struct DetailsView: View {
         let facts = genres + DetailsFact.allCases.filter { fields.shows(.fact($0)) }.compactMap { fact in
             fact.entry(item, people: people, facts: titleFacts).map { (fact.rawValue, $0.label, $0.value) }
         }
-        let overview = item.overview.flatMap { $0.isEmpty || ($0 == heroOverview && !overviewTruncated) ? nil : $0 }
+        let overview = item.overview.flatMap { $0.isEmpty || ($0 == heroOverview && !isOverviewLikelyTruncated($0)) ? nil : $0 }
         let format = fields.shows(.file) ? mediaID.flatMap { session.extras.formats[$0] } : nil
-        if overview != nil || !facts.isEmpty || !scores.isEmpty || format != nil {
-            DetailsAbout(overview: overview, facts: facts, scores: scores,
+        let currentScores = scores
+        if overview != nil || !facts.isEmpty || !currentScores.isEmpty || format != nil {
+            DetailsAbout(overview: overview, facts: facts, scores: currentScores,
                          file: format.map { FileFooter(server: session.account.serverName, format: $0) })
         }
     }
@@ -523,43 +535,49 @@ struct DetailsView: View {
             switch look.details {
             case .backdrop:
                 ArtworkView(ref: ref, pixelWidth: Int(1920 * scale)) { ArtworkClock.shared?.detailsShown("backdrop") }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
             case .poster:
-                BlurredArtwork(ref: ref).overlay(theme.background.opacity(0.45))
+                BlurredArtwork(ref: ref).overlay(theme.background.opacity(stage == .below ? 0.84 : 0.45))
+                    .animation(.easeOut(duration: 0.35), value: stage == .below)
             case .minimal:
                 EmptyView()
             }
             LinearGradient(stops: [
-                .init(color: .clear, location: 0.52),
-                .init(color: theme.background.opacity(0.28), location: 0.70),
-                .init(color: theme.background.opacity(0.72), location: 0.88),
-                .init(color: theme.background.opacity(0.90), location: 1),
+                .init(color: .clear, location: 0.50),
+                .init(color: theme.background.opacity(0.32), location: 0.68),
+                .init(color: theme.background.opacity(0.75), location: 0.86),
+                .init(color: theme.background.opacity(0.92), location: 1),
             ], startPoint: .top, endPoint: .bottom)
-            RadialGradient(stops: [
-                .init(color: theme.background.opacity(0.58), location: 0),
-                .init(color: theme.background.opacity(0.28), location: 0.45),
-                .init(color: .clear, location: 1),
-            ], center: .bottomLeading, startRadius: 0, endRadius: 1150)
-            ZStack {
-                LinearGradient(stops: [
-                    .init(color: theme.background.opacity(0.68), location: 0),
-                    .init(color: theme.background.opacity(0.54), location: 0.5),
-                    .init(color: theme.background.opacity(0.20), location: 0.8),
-                    .init(color: theme.background.opacity(0.14), location: 1),
-                ], startPoint: .leading, endPoint: .trailing)
-                LinearGradient(stops: [
-                    .init(color: .clear, location: 0.55),
-                    .init(color: theme.background.opacity(0.85), location: 1),
-                ], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [
+                .init(color: theme.background.opacity(0.55), location: 0),
+                .init(color: theme.background.opacity(0.24), location: 0.38),
+                .init(color: .clear, location: 0.72),
+            ], startPoint: .bottomLeading, endPoint: .topTrailing)
+            if stage == .episodes {
+                ZStack {
+                    LinearGradient(stops: [
+                        .init(color: theme.background.opacity(0.68), location: 0),
+                        .init(color: theme.background.opacity(0.54), location: 0.5),
+                        .init(color: theme.background.opacity(0.20), location: 0.8),
+                        .init(color: theme.background.opacity(0.14), location: 1),
+                    ], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0.55),
+                        .init(color: theme.background.opacity(0.85), location: 1),
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+                .transition(.opacity)
             }
-            .opacity(stage == .episodes ? 1 : 0)
-            .animation(.easeOut(duration: 0.3), value: stage)
-            if look.details != .minimal {
+            // Only mount the blurred layer in `.backdrop` mode once the viewer scrolls below,
+            // avoiding duplicate `BlurredArtwork` in `.poster` mode and idle GPU texture retention at `.hero`.
+            if look.details == .backdrop, stage == .below {
                 BlurredArtwork(ref: ref)
                     .overlay(theme.background.opacity(0.84))
-                    .opacity(stage == .below ? 1 : 0)
-                    .animation(.easeOut(duration: 0.35), value: stage)
+                    .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.3), value: stage)
         .background(theme.background)
         .ignoresSafeArea()
     }

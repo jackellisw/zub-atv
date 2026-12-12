@@ -69,13 +69,20 @@ public struct RowPages: Equatable, Sendable {
     public private(set) var titles: [DiscoverTitle] = []
     /// Nil once the last page is in.
     public private(set) var nextPage: Int? = 1
+    private var seenIDs: Set<String> = []
 
     public init() {}
 
     public mutating func append(_ page: Page<DiscoverTitle>) {
-        let shown = Set(titles.map(\.id))
-        titles += page.items.filter { !shown.contains($0.id) }
+        seenIDs.reserveCapacity(seenIDs.count + page.items.count)
+        for item in page.items where seenIDs.insert(item.id).inserted {
+            titles.append(item)
+        }
         nextPage = page.nextPage
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.nextPage == rhs.nextPage && lhs.titles == rhs.titles
     }
 }
 
