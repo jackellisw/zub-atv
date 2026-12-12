@@ -36,7 +36,8 @@ struct PlayerOverlay: View {
         ZStack {
             Color.clear
             if controller.showsStats {
-                StatsView(stats: controller.engine.stats)
+                // Isolated into a leaf view so 1 Hz `engine.stats` updates never invalidate `PlayerOverlay.body`.
+                StatsOverlay(engine: controller.engine)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.top, 48).padding(.leading, 64)
             }
@@ -67,7 +68,8 @@ struct PlayerOverlay: View {
                 }
             }
             if showsScrubber {
-                PanelHint(tabs: controller.panel().tabs.map(\.tab))
+                // Static tab list (no `currentTime` or `stats` read) preserves leaf-view isolation.
+                PanelHint(tabs: controller.availablePanelTabs)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .transition(.opacity)
             }
@@ -148,7 +150,7 @@ private struct Timeline: View {
         VStack(spacing: 16) {
             ProgressTrack(
                 position: engine.currentTime, target: target, duration: duration, buffered: engine.bufferedRange,
-                chapters: controller.source.chapters.map(\.start).filter { $0 > 0 },
+                chapters: controller.positiveChapterStarts,
                 preview: controller.preview, hasTrickplay: controller.source.trickplay != nil,
                 targetChapter: target.flatMap { controller.source.chapter(at: $0)?.name }
             )
@@ -310,12 +312,11 @@ private struct OptionsPanel: View {
     }
 
     var body: some View {
-        let panel = controller.panel()
-        let tabs = panel.tabs
-        let sections = tabs.first { $0.tab == tab }?.sections ?? []
+        let tabs = controller.availablePanelTabs
+        let sections = controller.panelSections(for: tab)
         VStack(spacing: 30) {
             HStack(spacing: 8) {
-                ForEach(tabs.map(\.tab), id: \.self) { item in
+                ForEach(tabs, id: \.self) { item in
                     Button { focus = .tab(item) } label: { Text(item.title) }
                         .buttonStyle(TabStyle(selected: item == tab))
                         // From the rows, up reaches the open tab only, wherever it sits above them.
@@ -697,13 +698,8 @@ private struct SegmentCardView: View {
                 .background(.white, in: Capsule())
                 .accessibilityIdentifier("player.card.skip")
         case .upNext:
-            let seconds = Int((controller.overlay.countdown(at: controller.engine.currentTime) ?? 0).rounded(.up))
             HStack(spacing: 20) {
-                Text("\(seconds)")
-                    .font(.system(size: 30, weight: .bold).monospacedDigit())
-                    .frame(width: 64, height: 64)
-                    .overlay(Circle().stroke(.white, lineWidth: 3))
-                    .accessibilityIdentifier("player.card.countdown")
+                UpNextCountdown(controller: controller)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Next Episode").font(.system(size: 28, weight: .semibold))
                     if let next = controller.next {
@@ -735,6 +731,29 @@ private struct SegmentCardView: View {
 }
 
 // MARK: - Stats and status
+
+/// Isolates `engine.currentTime` observation so the `.glassEffect` Up Next card doesn't rebuild at 4 Hz.
+private struct UpNextCountdown: View {
+    let controller: PlayerController
+
+    var body: some View {
+        let seconds = Int((controller.overlay.countdown(at: controller.engine.currentTime) ?? 0).rounded(.up))
+        Text("\(seconds)")
+            .font(.system(size: 30, weight: .bold).monospacedDigit())
+            .frame(width: 64, height: 64)
+            .overlay(Circle().stroke(.white, lineWidth: 3))
+            .accessibilityIdentifier("player.card.countdown")
+    }
+}
+
+/// Isolates `engine.stats` observation from `PlayerOverlay.body`.
+private struct StatsOverlay: View {
+    let engine: any PlayerEngine
+
+    var body: some View {
+        StatsView(stats: engine.stats)
+    }
+}
 
 private struct StatsView: View {
     let stats: PlayerStats

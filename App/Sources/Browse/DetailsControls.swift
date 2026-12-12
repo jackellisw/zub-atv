@@ -190,10 +190,23 @@ struct TrailerButton: View {
     @State private var failedToOpen = false
     @Environment(\.openURL) private var openURL
 
+    /// Caches `UIApplication.shared.canOpenURL` per URL scheme so SwiftUI body passes never
+    /// issue repeated synchronous LaunchServices IPC calls on the main thread.
+    @MainActor private static var schemeCache: [String: Bool] = [:]
+
+    @MainActor
+    private static func canOpen(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        if let cached = schemeCache[scheme] { return cached }
+        let allowed = UIApplication.shared.canOpenURL(url)
+        schemeCache[scheme] = allowed
+        return allowed
+    }
+
     var body: some View {
         // tvOS 27 deprecates canOpenURL in favour of trying the link, but trying cannot tell
         // whether to show the button at all, and it still answers for the schemes Info.plist lists.
-        if let playback = trailers?.playback(canOpen: UIApplication.shared.canOpenURL) {
+        if let playback = trailers?.playback(canOpen: Self.canOpen) {
             Button {
                 switch playback {
                 case .server: playFile()

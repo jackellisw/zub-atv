@@ -10,20 +10,31 @@ enum MPVOptions {
             // only the first play after install pays for it.
             ("gpu-shader-cache-dir", shaderCache.path),
             ("hwdec", "videotoolbox"),
+            // Hardware-decode every codec VideoToolbox supports (HEVC, H.264, VP9, AV1, etc.).
+            ("hwdec-codecs", "all"),
             ("target-colorspace-hint", "yes"),
+            // Skip per-frame 4K HDR peak compute shader pass and use fast GPU scalers over MoltenVK
+            // so high-bitrate 4K remuxes maintain locked frame pacing with zero dropped frames.
+            ("hdr-compute-peak", "no"),
+            ("scale", "bilinear"), ("cscale", "bilinear"), ("dscale", "bilinear"),
             ("ao", "avfoundation"), ("audio-channels", "auto-safe"), ("audio-format", "float"),
             ("cache", "yes"),
             // Start playback immediately without waiting to pre-fill the cache.
             ("cache-pause-initial", "no"),
-            // Reads ahead aggressively within the byte cap: ~10 s of a 100 Mb/s remux, 2.5 s behind.
-            ("demuxer-max-bytes", "128MiB"), ("demuxer-max-back-bytes", "32MiB"),
+            // ~20 s forward and ~10+ s backward on a 100 Mb/s 4K remux so both -10 s rewind
+            // and +10 s skip hit RAM cache instantaneously without an HTTP Range round-trip.
+            ("demuxer-max-bytes", "256MiB"), ("demuxer-max-back-bytes", "128MiB"),
             ("demuxer-readahead-secs", "60"), ("cache-secs", "60"),
             ("demuxer-seekable-cache", "yes"),
             ("hr-seek", "no"),
-            ("demuxer-mkv-subtitle-preroll", "yes"), ("demuxer-mkv-subtitle-preroll-secs", "2"),
+            ("demuxer-mkv-subtitle-preroll", "yes"), ("demuxer-mkv-subtitle-preroll-secs", "1"),
             ("vd-lavc-threads", "0"),
             ("network-timeout", "15"),
-            ("video-sync", "display-resample"),
+            // Resilient HTTP reconnection for WAN / debrid addon streams.
+            ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=2"),
+            // DisplayMatcher already hardware-matches TV refresh rate, so avoid continuous
+            // multi-channel software audio resampling overhead.
+            ("video-sync", "audio"),
             ("keep-open", "yes"),
             ("idle", "yes"),
             ("input-default-bindings", "no"), ("input-vo-keyboard", "no"),

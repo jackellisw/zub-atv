@@ -64,10 +64,15 @@ extension ImageRef {
 }
 
 extension View {
-    /// Debug builds: checks `image` against the size this view is drawn at. See `ImageCheck`.
+    /// Debug builds: checks `image` against the size this view is drawn at when `-image-check` is active.
+    @ViewBuilder
     func imageCheck(_ id: String?, _ image: CGImage?, requestedWidth: Int, growth: CGFloat = 1, fill: Bool = true) -> some View {
         #if DEBUG
-        modifier(ImageCheckModifier(id: id, decoded: image.map { CGSize(width: $0.width, height: $0.height) }, requestedWidth: requestedWidth, growth: growth, fill: fill))
+        if ImageCheck.shows {
+            modifier(ImageCheckModifier(id: id, decoded: image.map { CGSize(width: $0.width, height: $0.height) }, requestedWidth: requestedWidth, growth: growth, fill: fill))
+        } else {
+            self
+        }
         #else
         self
         #endif

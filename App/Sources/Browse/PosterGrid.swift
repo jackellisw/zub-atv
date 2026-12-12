@@ -10,6 +10,8 @@ import ZenLook
 /// about one in a thousand (scripts/perf-ui.sh).
 struct PosterGrid: UIViewControllerRepresentable {
     let items: [MediaItem]
+    /// Monotonic token incremented when `items` changes so `updateUIViewController` skips O(N) diffing on unrelated updates.
+    var itemsVersion: Int = -1
     let artwork: ArtworkCache
     let look: GridLook
     let accessibilityID: String
@@ -27,7 +29,7 @@ struct PosterGrid: UIViewControllerRepresentable {
         // A disabled grid (the Look editor's preview) takes no focus.
         grid.isFocusable = context.environment.isEnabled
         grid.apply(look)
-        let changed = grid.show(items)
+        let changed = grid.show(items, version: itemsVersion)
         if changed || controller.isIndexed != indexed {
             controller.index(indexed ? items.map(\.sortName) : nil)
         }
@@ -148,11 +150,13 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     private var look: GridLook
     private var items: [ItemID: MediaItem] = [:]
     private var order: [ItemID] = []
+    private var lastItemsVersion: Int = -1
     private var dataSource: UICollectionViewDiffableDataSource<Int, ItemID>!
     private var settle: DispatchWorkItem?
     /// Artwork fetched ahead of the cells that will show it, until they have been on
     /// screen and left, or the grid calls the prefetch off.
-    private var prefetching: [ItemID: Task<Void, Never>] = [:]
+    private var prefetching: [ItemID: (token: UInt64, task: Task<Void, Never>)] = [:]
+    private var prefetchSequence: UInt64 = 0
     private var cachedRendition: (scale: CGFloat, look: GridLook, value: ArtworkRendition)?
     private var cachedColors: (look: GridLook, focused: UIColor, unfocused: UIColor)?
 
@@ -210,13 +214,33 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
         }
     }
 
+    deinit {
+        for entry in prefetching.values { entry.task.cancel() }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        cancelAllPrefetches()
+    }
+
+    private func cancelAllPrefetches() {
+        for entry in prefetching.values { entry.task.cancel() }
+        prefetching.removeAll(keepingCapacity: true)
+    }
+
     /// Lays the same items out again for a new look; nothing is fetched.
     func apply(_ newLook: GridLook) {
         guard newLook != look else { return }
+        let styleChanged = newLook.style != look.style
         look = newLook
+        cancelAllPrefetches()
         collectionView.setCollectionViewLayout(newLook.layout, animated: false)
         var snapshot = dataSource.snapshot()
-        snapshot.reloadItems(snapshot.itemIdentifiers)
+        if styleChanged {
+            snapshot.reloadItems(snapshot.itemIdentifiers)
+        } else {
+            snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        }
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
@@ -224,17 +248,30 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     /// artwork) are refilled in place; a new order starts again from the top.
     /// Returns true when the order or contents changed.
     @discardableResult
-    func show(_ newItems: [MediaItem]) -> Bool {
-        let newOrder = newItems.map(\.id)
-        let changed = newItems.filter { item in items[item.id].map { $0 != item } ?? false }.map(\.id)
-        guard newOrder != order || !changed.isEmpty else { return false }
-        let reordered = !order.isEmpty && newOrder != order && Set(newOrder) == Set(order)
-        items = Dictionary(uniqueKeysWithValues: newItems.map { ($0.id, $0) })
-        order = newOrder
+    func show(_ newItems: [MediaItem], version: Int = -1) -> Bool {
+        if version >= 0 && version == lastItemsVersion { return false }
+        var sameOrder = newItems.count == order.count
+        var changed: [ItemID] = []
+        for (idx, item) in newItems.enumerated() {
+            if sameOrder && order[idx] != item.id { sameOrder = false }
+            if let existing = items[item.id], existing != item {
+                changed.append(item.id)
+            }
+        }
+        lastItemsVersion = version
+        guard !sameOrder || !changed.isEmpty else { return false }
+        let newOrder = sameOrder ? order : newItems.map(\.id)
+        let reordered = !order.isEmpty && !sameOrder && newOrder.count == order.count && Set(newOrder) == Set(order)
+        if sameOrder {
+            for item in newItems where items[item.id] != item { items[item.id] = item }
+        } else {
+            items = Dictionary(uniqueKeysWithValues: newItems.map { ($0.id, $0) })
+            order = newOrder
+        }
         var snapshot = NSDiffableDataSourceSnapshot<Int, ItemID>()
         snapshot.appendSections([0])
         snapshot.appendItems(newOrder)
-        snapshot.reconfigureItems(changed)
+        if !changed.isEmpty { snapshot.reconfigureItems(changed) }
         dataSource.apply(snapshot, animatingDifferences: false)
         if reordered, !newOrder.isEmpty {
             collectionView.scrollToItem(at: IndexPath(item: 0, section: 0), at: .top, animated: false)
@@ -257,16 +294,19 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
             guard let ref = items[id].flatMap(look.artwork(for:)),
                   artwork.cachedImage(ref, width: rendition.width, cornerRadius: rendition.cornerRadius) == nil
             else { continue }
-            prefetching[id] = Task { [weak self, artwork] in
+            prefetchSequence &+= 1
+            let token = prefetchSequence
+            let task = Task { [weak self, artwork] in
                 _ = try? await artwork.image(ref, width: rendition.width, cornerRadius: rendition.cornerRadius, priority: .prefetch)
-                self?.prefetching[id] = nil
+                if self?.prefetching[id]?.token == token { self?.prefetching[id] = nil }
             }
+            prefetching[id] = (token, task)
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
         for id in indexPaths.compactMap(dataSource.itemIdentifier(for:)) {
-            prefetching.removeValue(forKey: id)?.cancel()
+            prefetching.removeValue(forKey: id)?.task.cancel()
         }
     }
 
@@ -277,7 +317,7 @@ final class PosterGridController: UICollectionViewController, UICollectionViewDa
     /// A cell that scrolled away stops loading, so what is on screen loads first.
     override func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         (cell as? ArtworkCell)?.loader.pause()
-        if let id = dataSource.itemIdentifier(for: indexPath) { prefetching.removeValue(forKey: id)?.cancel() }
+        if let id = dataSource.itemIdentifier(for: indexPath) { prefetching.removeValue(forKey: id)?.task.cancel() }
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -334,16 +374,20 @@ private final class ArtworkLoader {
             .map { UIImage(cgImage: $0) } ?? placeholder
         showsArtwork = view.image !== placeholder || ref == nil
         check()
-        resume()
+        // Only start `.visible` loads immediately if the cell is already onscreen (e.g. reconfigured);
+        // pre-dequeued offscreen cells wait for `willDisplay` so they don't compete with visible cells.
+        if view.window != nil { resume() }
     }
 
     /// Debug builds: checks the artwork on show against the size it is drawn at, grown by `growth`.
     func check(growth: CGFloat = 1) {
-        guard showsArtwork, let ref, let rendition, let image = view.image?.cgImage else { return }
+        #if DEBUG
+        guard ImageCheck.shows, showsArtwork, let ref, let rendition, let image = view.image?.cgImage else { return }
         ImageCheck.check(
             ref.checkID, decoded: CGSize(width: image.width, height: image.height), requestedWidth: rendition.width,
             points: rendition.size, scale: view.traitCollection.displayScale, growth: growth
         )
+        #endif
     }
 
     /// Fetches the artwork unless it is showing or on its way.
@@ -366,24 +410,34 @@ private final class ArtworkLoader {
         loading = nil
     }
 
-    private static var lastPlaceholder: (rendition: ArtworkRendition, image: UIImage)?
+    private static var lastPlaceholder: (radius: CGFloat, color: UIColor, image: UIImage)?
     private static var placeholders: [String: UIImage] = [:]
 
-    /// A rounded, faint card the size of the artwork.
+    /// A tiny 9-slice rounded card stretched to any cell size, avoiding multi-MB full-size
+    /// placeholder rasterizations on the main thread.
     private static func placeholder(_ rendition: ArtworkRendition) -> UIImage {
-        if let last = lastPlaceholder, last.rendition == rendition { return last.image }
-        let size = rendition.size
-        let key = "\(size.width)x\(size.height)r\(rendition.pointRadius)c\(rendition.placeholder.hash)"
+        let radius = rendition.pointRadius
+        if let last = lastPlaceholder, last.radius == radius, last.color == rendition.placeholder {
+            return last.image
+        }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        rendition.placeholder.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let key = "\(radius)_\(Int((r * 255).rounded()))_\(Int((g * 255).rounded()))_\(Int((b * 255).rounded()))_\(Int((a * 255).rounded()))"
         if let image = placeholders[key] {
-            lastPlaceholder = (rendition, image)
+            lastPlaceholder = (radius, rendition.placeholder, image)
             return image
         }
-        let image = UIGraphicsImageRenderer(size: size).image { _ in
+        let cap = ceil(radius) + 1
+        let dim = cap * 2 + 2
+        let size = CGSize(width: dim, height: dim)
+        let base = UIGraphicsImageRenderer(size: size).image { _ in
             rendition.placeholder.setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: rendition.pointRadius).fill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: radius).fill()
         }
+        let image = base.resizableImage(withCapInsets: UIEdgeInsets(top: cap, left: cap, bottom: cap, right: cap))
+        if placeholders.count >= 24 { placeholders.removeAll(keepingCapacity: true) }
         placeholders[key] = image
-        lastPlaceholder = (rendition, image)
+        lastPlaceholder = (radius, rendition.placeholder, image)
         return image
     }
 }
@@ -500,30 +554,46 @@ final class PosterCell: UICollectionViewCell, ArtworkCell {
         super.didUpdateFocus(in: context, with: coordinator)
         guard let look else { return }
         let focused = isFocused
-        let color = focused ? focusedColor : unfocusedColor
-        coordinator.addCoordinatedAnimations({
-            self.title.textColor = color
-            switch look.focus {
-            case .lift:
-                break
-            case .border:
-                let growth = look.focusScale
-                self.image.transform = focused ? CGAffineTransform(scaleX: growth, y: growth) : .identity
-                self.image.layer.borderWidth = focused ? 4 : 0
-                let push = self.image.bounds.height * (growth - 1) / 2
-                self.title.transform = focused ? CGAffineTransform(translationX: 0, y: push) : .identity
-            case .outline:
-                self.ring?.isHidden = !focused
+        let needsTitleColor = look.captions == .under
+        let needsFocusAnim = look.focus != .lift || needsTitleColor
+        if needsFocusAnim {
+            let color = focused ? focusedColor : unfocusedColor
+            coordinator.addCoordinatedAnimations({
+                if needsTitleColor { self.title.textColor = color }
+                switch look.focus {
+                case .lift:
+                    break
+                case .border:
+                    let growth = look.focusScale
+                    self.image.transform = focused ? CGAffineTransform(scaleX: growth, y: growth) : .identity
+                    self.image.layer.borderWidth = focused ? 4 : 0
+                    let push = self.image.bounds.height * (growth - 1) / 2
+                    self.title.transform = focused ? CGAffineTransform(translationX: 0, y: push) : .identity
+                case .outline:
+                    self.ring?.isHidden = !focused
+                }
+            }, completion: { [weak self] in
+                #if DEBUG
+                if ImageCheck.shows { self?.checkFocused() }
+                #endif
+            })
+        } else {
+            #if DEBUG
+            if ImageCheck.shows {
+                coordinator.addCoordinatedAnimations(nil, completion: { [weak self] in self?.checkFocused() })
             }
-        }, completion: { [weak self] in self?.checkFocused() })
+            #endif
+        }
     }
 
+    #if DEBUG
     /// Debug builds: checks the artwork at the size focus grew it to, as measured on screen.
     private func checkFocused() {
         guard isFocused, let look, image.bounds.width > 0 else { return }
         let focused = look.focus == .lift ? image.focusedFrameGuide.layoutFrame.width : image.frame.width
         loader.check(growth: focused / image.bounds.width)
     }
+    #endif
 
     func show(
         _ item: MediaItem, ref: ImageRef?, artwork: ArtworkCache, rendition: ArtworkRendition, look: GridLook,
@@ -582,6 +652,8 @@ final class ListCell: UICollectionViewCell, ArtworkCell {
     private let watched = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     fileprivate lazy var loader = ArtworkLoader(image)
     private var thumbWidth: NSLayoutConstraint!
+    private var look: GridLook?
+    private var lastItem: MediaItem?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -646,20 +718,30 @@ final class ListCell: UICollectionViewCell, ArtworkCell {
     }
 
     func show(_ item: MediaItem, artwork: ArtworkCache, rendition: ArtworkRendition, look: GridLook) {
-        card.layer.cornerRadius = look.cornerRadius + 4
-        facts.textColor = look.palette.secondaryText.uiColor
-        title.text = item.name
-        accessibilityLabel = item.name
-        var parts: [String] = []
-        if let year = item.year { parts.append(String(year)) }
-        if let rating = item.communityRating { parts.append(String(format: "★ %.1f", rating)) }
-        if let unplayed = item.userData.unplayedCount, unplayed > 0 { parts.append("\(unplayed) unwatched") }
-        else if let runtime = item.runtime { parts.append(Format.runtime(runtime)) }
-        facts.text = parts.joined(separator: "  ·  ")
-        overview.text = item.overview
-        overview.isHidden = item.overview?.isEmpty ?? true
-        watched.isHidden = !item.userData.played
-        thumbWidth.constant = look.artworkWidth
+        if self.look != look {
+            self.look = look
+            card.layer.cornerRadius = look.cornerRadius + 4
+            facts.textColor = look.palette.secondaryText.uiColor
+            if thumbWidth.constant != look.artworkWidth { thumbWidth.constant = look.artworkWidth }
+        }
+        if lastItem != item {
+            lastItem = item
+            if title.text != item.name { title.text = item.name }
+            accessibilityLabel = item.name
+            var parts: [String] = []
+            parts.reserveCapacity(3)
+            if let year = item.year { parts.append(String(year)) }
+            if let rating = item.communityRating { parts.append(String(format: "★ %.1f", rating)) }
+            if let unplayed = item.userData.unplayedCount, unplayed > 0 { parts.append("\(unplayed) unwatched") }
+            else if let runtime = item.runtime { parts.append(Format.runtime(runtime)) }
+            let joined = parts.joined(separator: "  ·  ")
+            if facts.text != joined { facts.text = joined }
+            if overview.text != item.overview { overview.text = item.overview }
+            let hideOverview = item.overview?.isEmpty ?? true
+            if overview.isHidden != hideOverview { overview.isHidden = hideOverview }
+            let hideWatched = !item.userData.played
+            if watched.isHidden != hideWatched { watched.isHidden = hideWatched }
+        }
         loader.load(item.posterRef, artwork: artwork, rendition: rendition)
     }
 }

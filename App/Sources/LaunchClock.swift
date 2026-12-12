@@ -153,7 +153,11 @@ final class ArtworkClock: NSObject {
     }
 
     @objc private func tick() {
-        if missing() == 0 { report(complete: true) }
+        if missing() == 0 {
+            report(complete: true)
+        } else if CACurrentMediaTime() - lastScroll > 15 {
+            report(complete: false)
+        }
     }
 
     /// A grid cell drew an image that had to load.

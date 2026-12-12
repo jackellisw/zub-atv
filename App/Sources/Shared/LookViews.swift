@@ -133,36 +133,49 @@ struct BlurredArtwork: View {
     }
 }
 
+/// Single shared CoreImage context across blurred backdrops and hero glass to avoid duplicating
+/// Metal command queues and shader caches.
+enum SharedCI {
+    static let context = CIContext(options: [.cacheIntermediates: false])
+}
+
 private enum Blur {
-    private static let context = CIContext(options: [.cacheIntermediates: false])
     nonisolated(unsafe) private static let cache: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
         cache.countLimit = 40
         return cache
     }()
+    @MainActor private static var inFlight: [String: Task<CGImage?, Never>] = [:]
 
-    private static func key(_ ref: ImageRef) -> NSString {
-        "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)" as NSString
+    private static func keyString(_ ref: ImageRef) -> String {
+        "\(ref.item.rawValue)/\(ref.kind.rawValue)/\(ref.tag)"
     }
 
     static func cached(_ ref: ImageRef) -> CGImage? {
-        cache.object(forKey: key(ref))
+        cache.object(forKey: keyString(ref) as NSString)
     }
 
     @MainActor
     static func image(_ ref: ImageRef, artwork: ArtworkCache) async -> CGImage? {
-        let k = key(ref)
+        let ks = keyString(ref)
+        let k = ks as NSString
         if let hit = cache.object(forKey: k) { return hit }
-        // 160 px wide with sigma 6 matches 320 px sigma 12 visually at 1/4 the pixels.
-        guard let small = try? await artwork.image(ref, width: 160) else { return nil }
-        guard let blurred = await Task.detached(priority: .userInitiated, operation: { blur(small) }).value else { return nil }
-        cache.setObject(blurred, forKey: k)
-        return blurred
+        if let existing = inFlight[ks] { return await existing.value }
+        let task = Task<CGImage?, Never> {
+            defer { inFlight[ks] = nil }
+            // 160 px wide with sigma 6 matches 320 px sigma 12 visually at 1/4 the pixels.
+            guard let small = try? await artwork.image(ref, width: 160) else { return nil }
+            guard let blurred = await Task.detached(priority: .userInitiated, operation: { blur(small) }).value else { return nil }
+            cache.setObject(blurred, forKey: k)
+            return blurred
+        }
+        inFlight[ks] = task
+        return await task.value
     }
 
     private static func blur(_ image: CGImage) -> CGImage? {
         let input = CIImage(cgImage: image)
         let output = input.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: input.extent)
-        return context.createCGImage(output, from: input.extent)
+        return SharedCI.context.createCGImage(output, from: input.extent)
     }
 }

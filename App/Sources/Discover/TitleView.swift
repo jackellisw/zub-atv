@@ -9,12 +9,34 @@ import ZenDiscover
 struct TitleRoute: View {
     let title: DiscoverTitle
     @Environment(Session.self) private var session
+    @State private var serverItem: MediaItem?
+    @State private var resolvedID: ItemID?
 
     var body: some View {
-        if let id = session.discover.onServer[title.tmdbKey], let item = try? session.store.fetch(.item(id)) {
-            DetailsView(item: item, store: session.store)
-        } else {
-            TitleView(title: title, session: session)
+        let onServerID = session.discover.onServer[title.tmdbKey]
+        Group {
+            if let serverItem, resolvedID == onServerID {
+                DetailsView(item: serverItem, store: session.store)
+            } else if onServerID == nil {
+                TitleView(title: title, session: session)
+            } else {
+                Color.clear
+            }
+        }
+        .task(id: onServerID) {
+            guard let id = onServerID else {
+                serverItem = nil
+                resolvedID = nil
+                return
+            }
+            if resolvedID == id, serverItem != nil { return }
+            let store = session.store
+            let fetched = await Task.detached(priority: .userInitiated) {
+                try? store.fetch(.item(id))
+            }.value
+            guard !Task.isCancelled else { return }
+            serverItem = fetched
+            resolvedID = id
         }
     }
 }
@@ -62,6 +84,7 @@ struct TitleView: View {
         .background { backdrop }
         .toolbar(.hidden, for: .tabBar)
         .task { await model.load() }
+        .onDisappear { model.cancelTasks() }
         .themeSong(model.isShow ? model.details?.tvdbID.map { [.plex(tvdbID: String($0))] } ?? [] : [])
         // The player's last save can land just before or just after it closes.
         .onChange(of: session.playback.request == nil) { _, closed in
@@ -197,6 +220,8 @@ struct TitleView: View {
     private var backdrop: some View {
         // tvOS draws every TV 1920 points wide.
         RemoteImage(image: model.title.backdrop, pixelWidth: Int(1920 * scale))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
             .overlay {
                 LinearGradient(
                     stops: [.init(color: theme.background.opacity(0.2), location: 0), .init(color: theme.background.opacity(0.97), location: 0.85)],
@@ -251,10 +276,11 @@ private struct EpisodeTile: View {
     var body: some View {
         let ref = EpisodeRef(season: season, episode: episode.number)
         Button { model.play(episode: ref) } label: {
+            let height = width * 9 / 16
+            let lift = liftScale(CGSize(width: width, height: height))
             VStack(alignment: .leading, spacing: 14) {
-                let lift = liftScale(CGSize(width: width, height: width * 9 / 16))
                 RemoteImage(image: episode.still, pixelWidth: Int((width * scale * lift).rounded(.up)), growth: lift)
-                    .frame(width: width, height: width * 9 / 16)
+                    .frame(width: width, height: height)
                     .overlay(alignment: .topTrailing) {
                         if ref == model.episode {
                             Image(systemName: "play.circle.fill").font(.system(size: 34)).padding(12)
@@ -262,10 +288,12 @@ private struct EpisodeTile: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .hoverEffect(.highlight)
-                Text("\(episode.number). \(episode.name)")
-                    .font(.system(size: 24, weight: .medium))
-                    .lineLimit(1)
-                    .frame(width: width, alignment: .leading)
+                FocusedCaption(overhang: height * (lift - 1) / 2) {
+                    Text("\(episode.number). \(episode.name)")
+                        .font(.system(size: 24, weight: .medium))
+                        .lineLimit(1)
+                        .frame(width: width, alignment: .leading)
+                }
             }
         }
         .buttonStyle(.borderless)
@@ -287,7 +315,7 @@ struct SourcesView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text(title).font(.title2.bold())
                 Text(streams.count == 1 ? "1 source" : "\(streams.count) sources").foregroundStyle(theme.secondaryText)
-                VStack(spacing: 6) {
+                LazyVStack(spacing: 6) {
                     ForEach(Array(streams.enumerated()), id: \.offset) { _, stream in
                         Button { play(stream) } label: {
                             SourceRow(stream: stream)

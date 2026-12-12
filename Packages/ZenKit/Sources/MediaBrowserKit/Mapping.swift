@@ -60,10 +60,12 @@ package extension ItemDTO {
     /// Own tags first; episodes and seasons fall back to their series' artwork.
     var images: ImageTags {
         var tags: [ImageKind: String] = [:]
-        for kind in [ImageKind.primary, .thumb, .logo] {
-            tags[kind] = ImageTags?[kind.wireName]
+        if let raw = ImageTags {
+            if let v = raw["Primary"] { tags[.primary] = v }
+            if let v = raw["Thumb"] { tags[.thumb] = v }
+            if let v = raw["Logo"] { tags[.logo] = v }
         }
-        tags[.backdrop] = BackdropImageTags?.first
+        if let v = BackdropImageTags?.first { tags[.backdrop] = v }
 
         var parents: [ImageKind: ImageRef] = [:]
         func parent(_ kind: ImageKind, _ item: String?, _ tag: String?) {
@@ -79,8 +81,21 @@ package extension ItemDTO {
     }
 }
 
+package extension FingerprintDTO {
+    var fingerprint: ItemFingerprint {
+        ItemFingerprint(id: ItemID(rawValue: Id), etag: Etag, userData: UserData?.userData ?? .init())
+    }
+}
+
 extension ImageKind {
-    var wireName: String { rawValue.capitalized }
+    var wireName: String {
+        switch self {
+        case .primary: "Primary"
+        case .backdrop: "Backdrop"
+        case .thumb: "Thumb"
+        case .logo: "Logo"
+        }
+    }
 }
 
 extension UserDataDTO {

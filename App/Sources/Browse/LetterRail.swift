@@ -13,6 +13,8 @@ final class IndexedGridController: UIViewController {
     private let bridge = UIFocusGuide()
     private var index: LetterIndex?
     private var indexedNames: [String]?
+    private var buttonsByLetter: [Character: RailLetter] = [:]
+    private var lastBridgeLetter: Character?
     /// The title focus goes back to from the rail.
     private var returnTo: Int?
     private var focusOverride: UIFocusEnvironment?
@@ -67,13 +69,16 @@ final class IndexedGridController: UIViewController {
         indexedNames = sortNames
         index = sortNames.map(LetterIndex.init(sortNames:))
         returnTo = nil
+        lastBridgeLetter = nil
         let letters = index?.letters ?? []
         if letters != rail.arrangedSubviews.compactMap({ ($0 as? RailLetter)?.letter }) {
             for view in rail.arrangedSubviews { view.removeFromSuperview() }
+            buttonsByLetter.removeAll(keepingCapacity: true)
             for letter in letters {
                 let button = RailLetter(letter)
                 button.addAction(UIAction { [weak self] _ in self?.returnToGrid() }, for: .primaryActionTriggered)
                 rail.addArrangedSubview(button)
+                buttonsByLetter[letter] = button
             }
         }
         rail.isHidden = letters.isEmpty
@@ -105,7 +110,10 @@ final class IndexedGridController: UIViewController {
             }
             returnTo = nil
             let letter = index.letter(at: item)
-            bridge.preferredFocusEnvironments = rail.arrangedSubviews.filter { ($0 as? RailLetter)?.letter == letter }
+            if letter != lastBridgeLetter {
+                lastBridgeLetter = letter
+                bridge.preferredFocusEnvironments = letter.flatMap { buttonsByLetter[$0] }.map { [$0] } ?? []
+            }
         }
     }
 
@@ -113,13 +121,18 @@ final class IndexedGridController: UIViewController {
     private func jump(to letter: Character) {
         guard let first = index?.firstIndex(of: letter) else { return }
         grid.collectionView.scrollToItem(at: IndexPath(item: first, section: 0), at: .top, animated: false)
-        grid.collectionView.layoutIfNeeded()
         returnTo = first
     }
 
     /// Focuses the title at `item`, by default the one the rail jumped to.
     private func returnToGrid(_ item: Int? = nil) {
-        guard let item = item ?? returnTo, let target = cell(at: item) else { return }
+        guard let item = item ?? returnTo else { return }
+        var target = cell(at: item)
+        if target == nil {
+            grid.collectionView.layoutIfNeeded()
+            target = cell(at: item)
+        }
+        guard let target else { return }
         focusOverride = target
         setNeedsFocusUpdate()
         updateFocusIfNeeded()

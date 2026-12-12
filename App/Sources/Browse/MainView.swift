@@ -20,8 +20,6 @@ struct MainView: View {
     @State private var section = Section.home
     /// The Settings pages open, kept like every other section's stack.
     @State private var settingsPath: [SettingsRoute] = []
-    /// Focus is inside a section's page rather than on the navigation.
-    @FocusedValue(\.inSection) private var inSection
     @Environment(TopBarLibraries.self) private var topBar
     @Environment(\.scenePhase) private var scenePhase
 
@@ -29,7 +27,9 @@ struct MainView: View {
         @Bindable var playback = session.playback
         sections
             .environment(session)
-            .background(BackOpensHome(action: section == .home || inSection == true ? nil : { section = .home }))
+            // Isolated into its own leaf view so `@FocusedValue(\.inSection)` changes on every
+            // tab-bar <-> content focus move never re-evaluate `MainView` or its `TabView`.
+            .background(BackOpensHomeBridge(isHome: section == .home) { section = .home })
             .onChange(of: session.seerr.client == nil) { _, signedOut in
                 // The Seerr sign-in ended while Discover was open.
                 if signedOut, section == .discover { section = .home }
@@ -80,6 +80,18 @@ struct MainView: View {
                 Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly)
             }
         }
+    }
+}
+
+/// Isolates `@FocusedValue(\.inSection)` so focus hops between the tab bar and tab content
+/// only update `BackOpensHome` without invalidating `MainView`.
+private struct BackOpensHomeBridge: View {
+    let isHome: Bool
+    let goHome: () -> Void
+    @FocusedValue(\.inSection) private var inSection
+
+    var body: some View {
+        BackOpensHome(action: isHome || inSection == true ? nil : goHome)
     }
 }
 
@@ -156,8 +168,9 @@ private struct QuickTabFade: UIViewRepresentable {
     /// other call to the delegate it replaced.
     final class Fade: NSObject, UITabBarControllerDelegate, UIViewControllerAnimatedTransitioning {
         /// How long the old page takes to fade out.
-        static let duration: TimeInterval = 0.35
+        static let duration: TimeInterval = 0.25
         private weak var original: UITabBarControllerDelegate?
+        private weak var activeOverlay: UIView?
 
         init(wrapping original: UITabBarControllerDelegate?, of tabs: UITabBarController) {
             self.original = original
@@ -193,13 +206,19 @@ private struct QuickTabFade: UIViewRepresentable {
             to.frame = context.finalFrame(for: toController)
             context.containerView.addSubview(to)
             context.completeTransition(true)
+            // Drop any previous fade snapshot immediately so fast tab swiping never stacks
+            // multiple full-screen 4K alpha-blended snapshots.
+            activeOverlay?.removeFromSuperview()
+            activeOverlay = nil
             guard let old else { return }
             old.isUserInteractionEnabled = false
             context.containerView.addSubview(old)
+            activeOverlay = old
             UIView.animate(withDuration: Self.duration, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
                 old.alpha = 0
-            } completion: { _ in
+            } completion: { [weak self] _ in
                 old.removeFromSuperview()
+                if self?.activeOverlay === old { self?.activeOverlay = nil }
             }
         }
     }
@@ -213,15 +232,23 @@ private extension UIView {
 }
 
 
+@Observable @MainActor
+private final class StackNavigator {
+    var path = NavigationPath()
+    @ObservationIgnored lazy var showDetails = ShowDetailsAction { [weak self] value in
+        self?.path.append(value)
+    }
+}
+
 /// A tab's navigation: a library pushes its full grid, items their details page, TMDB titles
 /// their title page, people the titles they are in.
 private struct BrowseStack<Root: View>: View {
     @ViewBuilder var root: Root
     @Environment(Session.self) private var session
-    @State private var path = NavigationPath()
+    @State private var navigator = StackNavigator()
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: $navigator.path) {
             page(root)
                 .navigationDestination(for: Library.self) { library in
                     page(LibraryGridView(library: library))
@@ -239,9 +266,9 @@ private struct BrowseStack<Root: View>: View {
         .section()
     }
 
-    /// Each page gets the action itself, so it reaches pages pushed onto the stack whatever
-    /// environment tvOS gives them.
+    /// Each page gets the stable action itself, so it reaches pages pushed onto the stack
+    /// without invalidating descendant environments on every stack change.
     private func page(_ content: some View) -> some View {
-        content.environment(\.showDetails, ShowDetailsAction { [$path] value in $path.wrappedValue.append(value) })
+        content.environment(\.showDetails, navigator.showDetails)
     }
 }

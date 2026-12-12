@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import ZenCore
 
 /// The `MediaServer` surface over the shared HTTP API. `JellyfinServer` and `EmbyServer`
@@ -43,16 +44,18 @@ package struct ServerCore: Sendable {
     }
 
     package func allItems(in library: Library) -> AsyncThrowingStream<[MediaItem], Error> {
-        pages(Self.rowQuery, in: library, size: Self.pageSize) { $0.compactMap { $0.mediaItem(library: library.id) } }
+        pages(Self.rowQuery, in: library, size: Self.pageSize, as: ItemDTO.self) { $0.compactMap { $0.mediaItem(library: library.id) } }
     }
 
     /// Both servers' `Etag` changes when an item's metadata is saved. Emby gives every item
     /// the same Etag until its first save after the scan, which is still a correct per-item signal.
+    /// Uses lean `FingerprintDTO` (3 fields instead of 42) to minimize JSON decoding cost.
     package func fingerprints(in library: Library) async throws -> [ItemFingerprint] {
         // Images off and only Etag requested: the smallest row either server returns.
         let query = ["fields": "Etag", "enableImages": "false", "enableUserData": "true"]
         var all: [ItemFingerprint] = []
-        for try await page in pages(query, in: library, size: Self.sweepPageSize, { $0.map(\.fingerprint) }) {
+        all.reserveCapacity(512)
+        for try await page in pages(query, in: library, size: Self.sweepPageSize, as: FingerprintDTO.self, { $0.map(\.fingerprint) }) {
             all += page
         }
         return all
@@ -60,6 +63,7 @@ package struct ServerCore: Sendable {
 
     package func items(_ ids: [ItemID]) async throws -> [MediaItem] {
         var items: [MediaItem] = []
+        items.reserveCapacity(ids.count)
         for start in stride(from: 0, to: ids.count, by: Self.idBatchSize) {
             let batch = ids[start..<min(start + Self.idBatchSize, ids.count)]
             let query = Self.rowQuery.merging(["ids": batch.map(\.rawValue).joined(separator: ",")]) { $1 }
@@ -181,9 +185,7 @@ package struct ServerCore: Sendable {
         // Fast path: Jellyfin/Emby item IDs and image tags are plain hex/alphanumeric.
         if ref.item.rawValue.utf8.allSatisfy(Self.isURLTokenSafe),
            ref.tag.utf8.allSatisfy(Self.isURLTokenSafe) {
-            var base = connection.baseURL.absoluteString
-            if base.hasSuffix("/") { base.removeLast() }
-            if let fast = URL(string: "\(base)/Items/\(ref.item.rawValue)/Images/\(ref.kind.wireName)?maxWidth=\(maxWidth)&quality=96&tag=\(ref.tag)") {
+            if let fast = URL(string: "\(connection.normalizedBaseURL)/Items/\(ref.item.rawValue)/Images/\(ref.kind.wireName)?maxWidth=\(maxWidth)&quality=96&tag=\(ref.tag)") {
                 return fast
             }
         }
@@ -207,8 +209,8 @@ package struct ServerCore: Sendable {
     /// type never waits behind a large one. A single-type query with no sort and no total count is
     /// the cheapest the server answers: on a 12k-item Jellyfin 12.3 library, one mixed-type query
     /// sorted by name took 30 s, per type 2.7 s.
-    private func pages<T: Sendable>(
-        _ query: [String: String], in library: Library, size: Int, _ transform: @escaping @Sendable ([ItemDTO]) -> [T]
+    private func pages<DTO: Decodable & Sendable, T: Sendable>(
+        _ query: [String: String], in library: Library, size: Int, as _: DTO.Type, _ transform: @escaping @Sendable ([DTO]) -> [T]
     ) -> AsyncThrowingStream<[T], Error> {
         let connection = connection
         let queries = library.kind.itemTypes.map { type in
@@ -216,46 +218,186 @@ package struct ServerCore: Sendable {
                 "parentId": library.id.rawValue, "recursive": "true", "includeItemTypes": type, "collapseBoxSetItems": "false",
             ]) { $1 })
         }
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    if queries.count == 1, let single = queries.first {
-                        try await Self.streamPages(single, size: size, connection: connection, transform: transform, yield: { continuation.yield($0) })
-                    } else {
-                        try await withThrowingTaskGroup(of: Void.self) { group in
-                            for query in queries {
-                                group.addTask {
-                                    try await Self.streamPages(query, size: size, connection: connection, transform: transform, yield: { continuation.yield($0) })
+        // Bounded backpressure: at most 2 pages buffered ahead of the SQLite writer so a fast LAN
+        // never buffers an entire 12k-item library in RAM.
+        let channel = BoundedPageChannel<[T]>(capacity: 2)
+        let producer = Task {
+            do {
+                if queries.count == 1, let single = queries.first {
+                    try await Self.streamPages(single, size: size, as: DTO.self, connection: connection, transform: transform) {
+                        try await channel.send($0)
+                    }
+                } else {
+                    try await withThrowingTaskGroup(of: Void.self) { group in
+                        for query in queries {
+                            group.addTask {
+                                try await Self.streamPages(query, size: size, as: DTO.self, connection: connection, transform: transform) {
+                                    try await channel.send($0)
                                 }
                             }
-                            try await group.waitForAll()
                         }
+                        try await group.waitForAll()
                     }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
                 }
+                channel.finish(throwing: nil)
+            } catch {
+                channel.finish(throwing: error)
             }
-            continuation.onTermination = { _ in task.cancel() }
+        }
+        return AsyncThrowingStream {
+            try await withTaskCancellationHandler {
+                try await channel.next()
+            } onCancel: {
+                producer.cancel()
+                channel.cancel()
+            }
         }
     }
 
-    private static func streamPages<T: Sendable>(
+    private static func streamPages<DTO: Decodable & Sendable, T: Sendable>(
         _ query: [String: String],
         size: Int,
+        as _: DTO.Type,
         connection: Connection,
-        transform: @Sendable ([ItemDTO]) -> [T],
-        yield: @Sendable ([T]) -> Void
+        transform: @Sendable ([DTO]) -> [T],
+        yield: @Sendable ([T]) async throws -> Void
     ) async throws {
         var start = 0
-        while true {
-            let page: QueryResultDTO<ItemDTO> = try await connection.get("/Items", query.merging([
+        while !Task.isCancelled {
+            let page: QueryResultDTO<DTO> = try await connection.get("/Items", query.merging([
                 "startIndex": String(start), "limit": String(size), "enableTotalRecordCount": "false",
             ]) { $1 })
-            yield(transform(page.Items))
+            let items = transform(page.Items)
+            if !items.isEmpty {
+                try await yield(items)
+            }
             if page.Items.count < size { break }
             start += size
         }
+    }
+}
+
+/// Bounded FIFO channel providing true end-to-end backpressure between network producers and SQLite consumers.
+private final class BoundedPageChannel<Element: Sendable>: Sendable {
+    private struct State {
+        var buffer: [Element] = []
+        var finished = false
+        var error: Error?
+        var cancelled = false
+        var consumer: CheckedContinuation<Element?, Error>?
+        var producers: [(Element, CheckedContinuation<Void, Error>)] = []
+    }
+
+    private let capacity: Int
+    private let state = Mutex(State())
+
+    init(capacity: Int) { self.capacity = max(1, capacity) }
+
+    private enum SendAction {
+        case resumeProducer
+        case deliver(CheckedContinuation<Element?, Error>)
+        case fail(Error)
+        case wait
+    }
+
+    private enum NextAction {
+        case pop(Element, CheckedContinuation<Void, Error>?)
+        case finish(Error?)
+        case wait
+    }
+
+    func send(_ element: Element) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let action = state.withLock { s -> SendAction in
+                if s.cancelled || s.finished { return .fail(CancellationError()) }
+                if let consumer = s.consumer {
+                    s.consumer = nil
+                    return .deliver(consumer)
+                }
+                if s.buffer.count < capacity {
+                    s.buffer.append(element)
+                    return .resumeProducer
+                }
+                s.producers.append((element, continuation))
+                return .wait
+            }
+            switch action {
+            case .resumeProducer:
+                continuation.resume()
+            case .deliver(let consumer):
+                consumer.resume(returning: element)
+                continuation.resume()
+            case .fail(let err):
+                continuation.resume(throwing: err)
+            case .wait:
+                break
+            }
+        }
+    }
+
+    func next() async throws -> Element? {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Element?, Error>) in
+            let action = state.withLock { s -> NextAction in
+                if !s.buffer.isEmpty {
+                    let first = s.buffer.removeFirst()
+                    var wakeProducer: CheckedContinuation<Void, Error>?
+                    if !s.producers.isEmpty {
+                        let (queued, p) = s.producers.removeFirst()
+                        s.buffer.append(queued)
+                        wakeProducer = p
+                    }
+                    return .pop(first, wakeProducer)
+                }
+                if !s.producers.isEmpty {
+                    let (queued, p) = s.producers.removeFirst()
+                    return .pop(queued, p)
+                }
+                if s.finished || s.cancelled {
+                    return .finish(s.error)
+                }
+                s.consumer = continuation
+                return .wait
+            }
+            switch action {
+            case .pop(let value, let wakeProducer):
+                wakeProducer?.resume()
+                continuation.resume(returning: value)
+            case .finish(let err):
+                if let err { continuation.resume(throwing: err) } else { continuation.resume(returning: nil) }
+            case .wait:
+                break
+            }
+        }
+    }
+
+    func finish(throwing error: Error?) {
+        let (consumer, producers) = state.withLock { s -> (CheckedContinuation<Element?, Error>?, [CheckedContinuation<Void, Error>]) in
+            s.finished = true
+            if s.error == nil { s.error = error }
+            let c = s.buffer.isEmpty ? s.consumer : nil
+            if c != nil { s.consumer = nil }
+            let p = s.producers.map(\.1)
+            s.producers.removeAll()
+            return (c, p)
+        }
+        for p in producers { p.resume(throwing: CancellationError()) }
+        if let consumer {
+            if let error { consumer.resume(throwing: error) } else { consumer.resume(returning: nil) }
+        }
+    }
+
+    func cancel() {
+        let (consumer, producers) = state.withLock { s -> (CheckedContinuation<Element?, Error>?, [CheckedContinuation<Void, Error>]) in
+            s.cancelled = true
+            s.buffer.removeAll()
+            let c = s.consumer
+            s.consumer = nil
+            let p = s.producers.map(\.1)
+            s.producers.removeAll()
+            return (c, p)
+        }
+        for p in producers { p.resume(throwing: CancellationError()) }
+        consumer?.resume(returning: nil)
     }
 }
 

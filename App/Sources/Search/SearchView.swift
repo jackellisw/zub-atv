@@ -41,25 +41,29 @@ final class SearchModel {
     private func search() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         localSearch?.cancel()
+        remote?.cancel()
         if text.isEmpty {
             library = []
-            rebuildResults()
-        } else {
-            let store = store
-            localSearch = Task {
-                let hits = await Task.detached(priority: .userInitiated) {
-                    (try? store.fetch(.search(text, limit: 40))) ?? []
-                }.value
-                guard !Task.isCancelled else { return }
-                library = hits
-                rebuildResults()
-            }
-        }
-        remote?.cancel()
-        guard !text.isEmpty, canSearchTMDB else {
             tmdb = []
             searchingTMDB = false
             rebuildResults()
+            return
+        }
+        let store = store
+        localSearch = Task {
+            // Brief debounce avoids piling up SQLite FTS5 scans while typing fast on the Siri Remote / iPhone keyboard.
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+            let hits = await Task.detached(priority: .userInitiated) {
+                (try? store.fetch(.search(text, limit: 40))) ?? []
+            }.value
+            guard !Task.isCancelled else { return }
+            library = hits
+            rebuildResults()
+        }
+        guard canSearchTMDB else {
+            tmdb = []
+            searchingTMDB = false
             return
         }
         searchingTMDB = true

@@ -15,6 +15,7 @@ struct LibraryGridView: View {
     @Environment(\.isEnabled) private var isEnabled
     @State private var sort = LibrarySort.name
     @State private var items: [MediaItem] = []
+    @State private var itemsVersion = 0
 
     var body: some View {
         let indexed = sort == .name && isEnabled
@@ -36,7 +37,7 @@ struct LibraryGridView: View {
             // Up from any column reaches the sort.
             .focusSection()
             PosterGrid(
-                items: items, artwork: session.artwork, look: GridLook(look, library: library),
+                items: items, itemsVersion: itemsVersion, artwork: session.artwork, look: GridLook(look, library: library),
                 accessibilityID: "grid.\(library.name)", indexed: indexed
             ) { item in
                 showDetails(item)
@@ -45,13 +46,20 @@ struct LibraryGridView: View {
             .ignoresSafeArea(edges: indexed ? [.bottom, .trailing] : .bottom)
         }
         .task(id: sort) {
+            let store = session.store
             let query = LibraryQuery.items(in: library, sortedBy: sort)
-            let snapshot = try? session.store.snapshot(query)
+            // Fetch the full library off @MainActor so pushing the grid or switching sort never stalls the UI.
+            let snapshot = await Task.detached(priority: .userInitiated) {
+                try? store.snapshot(query)
+            }.value
+            guard !Task.isCancelled else { return }
             let initial = snapshot?.value ?? []
             items = initial
+            itemsVersion &+= 1
             do {
-                for try await value in session.store.observeChanges(to: query, initial: initial, since: snapshot?.revision ?? session.store.currentRevision) where value != items {
+                for try await value in store.observeChanges(to: query, initial: initial, since: snapshot?.revision ?? store.currentRevision) {
                     items = value
+                    itemsVersion &+= 1
                 }
             } catch {}
         }

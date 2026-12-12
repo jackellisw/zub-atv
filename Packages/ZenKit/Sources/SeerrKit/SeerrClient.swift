@@ -1,4 +1,64 @@
 import Foundation
+import Synchronization
+
+/// Per-client in-memory TTL cache for Seerr metadata that rarely changes within a session
+/// (user permissions, Radarr/Sonarr servers and profiles). Each `SeerrClient` owns its own
+/// instance so tests stay completely isolated.
+private final class RequestFlowCache: Sendable {
+    private struct Entry<T: Sendable>: Sendable {
+        var value: T
+        var expires: ContinuousClock.Instant
+    }
+
+    private struct State: Sendable {
+        var user: Entry<SeerrUser>?
+        var servers: [MediaType: Entry<[RequestServer]>] = [:]
+        var options: [String: Entry<RequestServerOptions>] = [:]
+    }
+
+    private let state = Mutex(State())
+
+    func user() -> SeerrUser? {
+        let now = ContinuousClock.now
+        return state.withLock { s in
+            guard let entry = s.user, now < entry.expires else { return nil }
+            return entry.value
+        }
+    }
+
+    func setUser(_ user: SeerrUser) {
+        let expires = ContinuousClock.now + .seconds(60)
+        state.withLock { $0.user = Entry(value: user, expires: expires) }
+    }
+
+    func servers(for type: MediaType) -> [RequestServer]? {
+        let now = ContinuousClock.now
+        return state.withLock { s in
+            guard let entry = s.servers[type], now < entry.expires else { return nil }
+            return entry.value
+        }
+    }
+
+    func setServers(_ servers: [RequestServer], for type: MediaType) {
+        let expires = ContinuousClock.now + .seconds(120)
+        state.withLock { $0.servers[type] = Entry(value: servers, expires: expires) }
+    }
+
+    func serverOptions(for type: MediaType, id: Int) -> RequestServerOptions? {
+        let key = "\(type.rawValue)-\(id)"
+        let now = ContinuousClock.now
+        return state.withLock { s in
+            guard let entry = s.options[key], now < entry.expires else { return nil }
+            return entry.value
+        }
+    }
+
+    func setServerOptions(_ options: RequestServerOptions, for type: MediaType, id: Int) {
+        let key = "\(type.rawValue)-\(id)"
+        let expires = ContinuousClock.now + .seconds(120)
+        state.withLock { $0.options[key] = Entry(value: options, expires: expires) }
+    }
+}
 
 /// A signed-in Seerr: TMDB discover rows, search, details and requests. Seerr calls TMDB
 /// with its own key, so the app needs none. A call throws `SeerrError.signedOut` once
@@ -6,10 +66,11 @@ import Foundation
 public struct SeerrClient: Sendable {
     public let session: SeerrSession
     let connection: Connection
+    private let cache = RequestFlowCache()
 
-    public init(session: SeerrSession, urlSession: URLSession = .shared) {
+    public init(session: SeerrSession, urlSession: URLSession? = nil) {
         self.session = session
-        connection = Connection(baseURL: session.baseURL, cookie: session.cookie, session: urlSession)
+        connection = Connection(baseURL: session.baseURL, cookie: session.cookie, session: urlSession ?? Connection.defaultSession)
     }
 
     /// The signed-in user; doubles as the check that the stored session still works.
@@ -91,17 +152,55 @@ public struct SeerrClient: Sendable {
     }
 
     /// The request sheet for `title`: the user's permissions and, when they may choose, every
-    /// server's options. A server Seerr cannot reach is left out; with none left, Seerr's
-    /// defaults apply.
+    /// server's options. Fetches user and servers concurrently and caches them per session.
     public func requestFlow(for title: TitleDetails) async throws -> RequestFlow {
-        let user = try await currentUser()
         let type = title.summary.mediaType
+        let cachedUser = cache.user()
+        let cachedServers = cache.servers(for: type)
+
+        let user: SeerrUser
+        let allServers: [RequestServer]?
+        if let cachedUser {
+            user = cachedUser
+            allServers = cachedServers
+        } else if cachedServers == nil {
+            // Overlap `/auth/me` and `/service/radarr|sonarr` instead of waiting sequentially.
+            async let userFetch = currentUser()
+            async let serversFetch = try? servers(for: type)
+            user = try await userFetch
+            cache.setUser(user)
+            if let fetched = await serversFetch {
+                cache.setServers(fetched, for: type)
+                allServers = fetched
+            } else {
+                allServers = nil
+            }
+        } else {
+            user = try await currentUser()
+            cache.setUser(user)
+            allServers = cachedServers
+        }
+
         var options: [RequestServerOptions] = []
         if user.permissions.canChooseRequestOptions {
-            let servers = ((try? await servers(for: type)) ?? []).filter { !$0.is4K }
+            let resolvedServers: [RequestServer]
+            if let allServers {
+                resolvedServers = allServers
+            } else if let fetched = try? await servers(for: type) {
+                cache.setServers(fetched, for: type)
+                resolvedServers = fetched
+            } else {
+                resolvedServers = []
+            }
+            let servers = resolvedServers.filter { !$0.is4K }
             let found = await withTaskGroup(of: RequestServerOptions?.self) { group in
                 for server in servers {
-                    group.addTask { try? await serverOptions(for: type, server: server.id) }
+                    group.addTask {
+                        if let cached = cache.serverOptions(for: type, id: server.id) { return cached }
+                        guard let fetched = try? await serverOptions(for: type, server: server.id) else { return nil }
+                        cache.setServerOptions(fetched, for: type, id: server.id)
+                        return fetched
+                    }
                 }
                 return await group.reduce(into: [Int: RequestServerOptions]()) { found, options in
                     if let options { found[options.server.id] = options }

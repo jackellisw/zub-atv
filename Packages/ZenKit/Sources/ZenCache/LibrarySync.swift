@@ -47,6 +47,12 @@ public actor LibrarySync {
 
     private func unwatch(_ id: UUID) { watchers[id] = nil }
 
+    /// Cancels any sync currently running (for example, when a session closes).
+    public func cancel() {
+        running?.cancel()
+        running = nil
+    }
+
     /// Runs one sync, or joins the one already running.
     public func sync() async throws {
         if let running { return try await running.value }
@@ -54,7 +60,11 @@ public actor LibrarySync {
         running = run
         defer { running = nil }
         do {
-            try await run.value
+            try await withTaskCancellationHandler {
+                try await run.value
+            } onCancel: {
+                run.cancel()
+            }
             state = .idle
         } catch {
             state = .failed(error)
@@ -77,37 +87,55 @@ public actor LibrarySync {
     private func perform() async throws {
         syncedCount = 0
         report(nil)
+        let store = store
         let libraries = try await server.libraries()
-        if (try? store.fetch(.libraries)) != libraries {
+        let storedLibraries = try? await Task.detached(priority: .userInitiated) { try store.fetch(.libraries) }.value
+        if storedLibraries != libraries {
             try await store.setLibraries(libraries)
         }
 
         // Sync libraries concurrently so Movies and Shows overlap network & SQLite work.
-        try await withThrowingTaskGroup(of: Void.self) { group in
+        let didFullPull = try await withThrowingTaskGroup(of: Bool.self) { group in
             for library in libraries {
                 group.addTask {
                     try await self.syncLibrary(library)
                 }
             }
-            try await group.waitForAll()
+            var fullPull = false
+            for try await pulled in group {
+                if pulled { fullPull = true }
+            }
+            return fullPull
+        }
+        if didFullPull {
+            await store.optimize()
         }
     }
 
-    private func syncLibrary(_ library: Library) async throws {
+    /// Returns true if a full initial pull ran for `library`.
+    private func syncLibrary(_ library: Library) async throws -> Bool {
         report(library)
         let server = server
         let store = store
 
+        // Run blocking SQLite reads off the actor executor so concurrent libraries truly run in parallel.
+        let (lastSynced, hadPrevious) = try await Task.detached(priority: .userInitiated) {
+            let synced = try store.fetch(.lastSynced(library.id))
+            let hasAny = synced == nil ? try store.hasItems(in: library.id) : true
+            return (synced, hasAny)
+        }.value
+
         // Never finished a full pull: page through everything, pipelining the next network
         // page while SQLite writes the current one.
-        if try store.fetch(.lastSynced(library.id)) == nil {
-            let hadPrevious = try store.hasItems(in: library.id)
+        if lastSynced == nil {
             var pulledIDs = Set<ItemID>()
             var pendingWrite: Task<Void, Error>?
             do {
                 for try await page in server.allItems(in: library) {
-                    let mapped = page.map { $0.in(library) }
+                    guard !page.isEmpty else { continue }
+                    let mapped = page.allSatisfy { $0.library == library.id } ? page : page.map { $0.in(library) }
                     if hadPrevious {
+                        pulledIDs.reserveCapacity(pulledIDs.count + mapped.count)
                         for item in mapped { pulledIDs.insert(item.id) }
                     }
                     // Wait for the previous page's write before starting the next write so
@@ -126,35 +154,47 @@ public actor LibrarySync {
                 try await store.prune(in: library.id, keeping: pulledIDs)
             }
             try await store.markSynced(library.id, at: Date())
-            return
+            return true
         }
 
-        // Incremental sweep: fetch remote fingerprints while reading local fingerprints in parallel.
+        // Incremental sweep: fetch remote fingerprints while reading local fingerprints off-actor in parallel.
         async let remoteTask = server.fingerprints(in: library)
-        let local = try store.fingerprints(in: library.id)
+        let local = try await Task.detached(priority: .userInitiated) {
+            try store.fingerprints(in: library.id)
+        }.value
         let remote = try await remoteTask
 
-        var remoteIDs = Set<ItemID>(minimumCapacity: remote.count)
-        var stale: [ItemID] = []
-        var userData: [ItemID: UserData] = [:]
-        for fingerprint in remote {
-            remoteIDs.insert(fingerprint.id)
-            guard let stored = local[fingerprint.id], stored.etag == fingerprint.etag else {
-                stale.append(fingerprint.id)
-                continue
+        // Diff off-actor so large libraries never block the actor executor.
+        let (stale, userData, removed) = await Task.detached(priority: .userInitiated) {
+            var remoteIDs = Set<ItemID>(minimumCapacity: remote.count)
+            var stale: [ItemID] = []
+            var userData: [ItemID: UserData] = [:]
+            for fingerprint in remote {
+                remoteIDs.insert(fingerprint.id)
+                guard let stored = local[fingerprint.id], stored.etag == fingerprint.etag else {
+                    stale.append(fingerprint.id)
+                    continue
+                }
+                if stored.userData != fingerprint.userData { userData[fingerprint.id] = fingerprint.userData }
             }
-            if stored.userData != fingerprint.userData { userData[fingerprint.id] = fingerprint.userData }
-        }
-        let removed = local.keys.filter { !remoteIDs.contains($0) }
+            var removed: [ItemID] = []
+            for id in local.keys where !remoteIDs.contains(id) {
+                removed.append(id)
+            }
+            return (stale, userData, removed)
+        }.value
+
         if !removed.isEmpty || !userData.isEmpty {
             try await store.reconcile(removing: removed, userData: userData)
-            report(library, added: userData.count)
+            if !userData.isEmpty { report(library, added: userData.count) }
         }
 
         if !stale.isEmpty {
             let batches = stride(from: 0, to: stale.count, by: Self.fetchBatch).map { start in
                 Array(stale[start..<min(start + Self.fetchBatch, stale.count)])
             }
+            var pendingUpsert: [MediaItem] = []
+            pendingUpsert.reserveCapacity(min(stale.count, Self.fetchBatch * 4))
             try await withThrowingTaskGroup(of: [MediaItem].self) { group in
                 var nextBatch = 0
                 let initial = min(Self.maxConcurrentBatches, batches.count)
@@ -169,13 +209,25 @@ public actor LibrarySync {
                         nextBatch += 1
                         group.addTask { try await server.items(ids) }
                     }
-                    let mapped = items.map { $0.in(library) }
-                    try await store.upsert(mapped)
-                    report(library, added: mapped.count)
+                    for item in items {
+                        pendingUpsert.append(item.library == library.id ? item : item.in(library))
+                    }
+                    // Coalesce up to 400 items per transaction so observers aren't woken every 100 rows.
+                    if pendingUpsert.count >= Self.fetchBatch * 4 {
+                        let chunk = pendingUpsert
+                        pendingUpsert.removeAll(keepingCapacity: true)
+                        try await store.upsert(chunk)
+                        report(library, added: chunk.count)
+                    }
                 }
+            }
+            if !pendingUpsert.isEmpty {
+                try await store.upsert(pendingUpsert)
+                report(library, added: pendingUpsert.count)
             }
         }
         try await store.markSynced(library.id, at: Date())
+        return false
     }
 }
 

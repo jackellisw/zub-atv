@@ -106,7 +106,6 @@ struct CreditCard: View {
                         Circle().strokeBorder(theme.accent, lineWidth: isFocused ? 5 : 0).frame(width: CreditCard.size, height: CreditCard.size)
                     }
                     .scaleEffect(isFocused ? Lift.scale : 1, anchor: .top)
-                    .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 16, y: 10)
                     .animation(.easeOut(duration: 0.16), value: isFocused)
             }
         }
@@ -121,29 +120,39 @@ struct TitleAbout: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Button {} label: { panel }
+        let computedFacts = facts
+        Button {} label: { panel(computedFacts) }
             .buttonStyle(Panel())
-            .accessibilityLabel(([details.tagline].compactMap { $0 } + facts.map { "\($0.label): \($0.value)" }).joined(separator: ". "))
+            .accessibilityLabel(([details.tagline].compactMap { $0 } + computedFacts.map { "\($0.label): \($0.value)" }).joined(separator: ". "))
             .accessibilityIdentifier("title.about")
     }
 
-    private var panel: some View {
+    private func panel(_ facts: [Fact]) -> some View {
         VStack(alignment: .leading, spacing: 30) {
             if let tagline = details.tagline {
                 Text(tagline)
                     .font(.system(size: 30, weight: .semibold).italic())
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .topLeading), count: 3),
-                      alignment: .leading, spacing: 30) {
-                ForEach(facts, id: \.label) { fact in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(fact.label.uppercased())
-                            .font(.system(size: 19, weight: .bold))
-                            .kerning(0.8)
-                            .foregroundStyle(theme.secondaryText)
-                        Text(fact.value)
-                            .font(.system(size: 25, weight: .medium))
-                            .lineLimit(3)
+            VStack(alignment: .leading, spacing: 30) {
+                ForEach(Array(stride(from: 0, to: facts.count, by: 3)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 40) {
+                        ForEach(start..<start + 3, id: \.self) { index in
+                            if index < facts.count {
+                                let fact = facts[index]
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(fact.label.uppercased())
+                                        .font(.system(size: 19, weight: .bold))
+                                        .kerning(0.8)
+                                        .foregroundStyle(theme.secondaryText)
+                                    Text(fact.value)
+                                        .font(.system(size: 25, weight: .medium))
+                                        .lineLimit(3)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            }
+                        }
                     }
                 }
             }
@@ -179,16 +188,26 @@ struct TitleAbout: View {
 
     private var facts: [Fact] {
         let isShow = details.summary.mediaType == .tv
-        let names = { (role: Credit.Role) in details.credits.filter { $0.role == role }.map(\.name).joined(separator: ", ") }
+        var creators: [String] = []
+        var directors: [String] = []
+        var writers: [String] = []
+        for credit in details.credits {
+            switch credit.role {
+            case .creator: creators.append(credit.name)
+            case .director: directors.append(credit.name)
+            case .writer: writers.append(credit.name)
+            case .actor: break
+            }
+        }
         let entries: [(String, String?)] = [
             (isShow ? "First Aired" : "Released", details.summary.releaseDate.flatMap(Self.date)),
             ("Last Aired", details.nextAirDate == nil ? details.lastAirDate.flatMap(Self.date) : nil),
             ("Next Episode", details.nextAirDate.flatMap(Self.date)),
             // A movie's date already says it is out.
             ("Status", details.status == "Released" ? nil : details.status),
-            ("Created By", names(.creator)),
-            ("Directed By", names(.director)),
-            ("Written By", names(.writer)),
+            ("Created By", creators.joined(separator: ", ")),
+            ("Directed By", directors.joined(separator: ", ")),
+            ("Written By", writers.joined(separator: ", ")),
             (isShow ? "Network" : "Studio", details.studios.prefix(3).joined(separator: ", ")),
             ("Episodes", details.episodeCount.map { count in
                 let seasons = details.seasons.count
