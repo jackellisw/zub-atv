@@ -25,19 +25,6 @@ and looks you can change with presets.
 
 ---
 
-## Why
-
-Zen Media replaces Kodi and VidHub on one Apple TV. It keeps the parts that worked and
-drops the parts that didn't:
-
-| | Keep | Fix |
-|---|---|---|
-| **Kodi** | Plays any file. Plenty of theming. | Slow, even on fast hardware. |
-| **VidHub** | Polished, shows network usage while streaming. | Oversized Play buttons, no theming or presets, no Discover, no Seerr, no addons. |
-
-The goal is to beat both on speed. Browsing reads from a local cache, so it never
-waits on the network.
-
 ## A look around
 
 ### Home
