@@ -37,7 +37,7 @@ MEDIA="$DIR/media/Movies"
 REGENERATED=false
 if [[ ! -f "$DIR/media/.done-$COUNT-art" ]]; then
   log "generating $COUNT movies"
-  rm -rf "$DIR/media" && mkdir -p "$MEDIA" "$DIR/tmp"
+  rm -rf "${DIR:?}/media" && mkdir -p "$MEDIA" "$DIR/tmp"
   "$FFMPEG" -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=320x180:r=24:d=2" \
     -c:v libx264 -preset ultrafast -crf 40 -pix_fmt yuv420p "$DIR/tmp/tiny.mkv"
   "$FFMPEG" -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=1920x1080:d=1" -frames:v 1 -q:v 4 "$DIR/tmp/backdrop.jpg"

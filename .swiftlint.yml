@@ -1,0 +1,33 @@
+# SwiftLint, run by .github/workflows/checks.yml with --strict against .swiftlint-baseline.json:
+# a pull request fails only on violations it adds. Rules that fight this codebase's deliberate
+# style are off; regenerate the baseline after fixing old violations (see the workflow).
+included:
+  - App
+  - UITests
+  - Packages/ZenKit/Sources
+  - Packages/ZenKit/Tests
+  - Packages/ZenKit/Package.swift
+excluded:
+  - build
+  - Packages/ZenKit/.build
+
+disabled_rules:
+  - identifier_name        # short names (id, x, a, b) are fine here
+  - trailing_comma         # multiline literals keep a trailing comma
+  - statement_position     # aligned `if … else if` ladders on one line each
+  - inclusive_language     # HLS calls it a master playlist
+  - todo
+  # Size and complexity metrics: judged in review, not by a counter.
+  - file_length
+  - type_body_length
+  - function_body_length
+  - cyclomatic_complexity
+  - nesting
+  - large_tuple
+  - function_parameter_count
+
+line_length:
+  warning: 160
+  error: 250
+  ignores_urls: true
+  ignores_comments: true
