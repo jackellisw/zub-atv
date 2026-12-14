@@ -130,7 +130,7 @@ what the details page shows, and manage Seerr and addons.
 
 ## Speed
 
-Budgets from the project brief. They are measured on the real Apple TV, since the
+The budgets the app is held to. They are measured on the real Apple TV, since the
 simulator cannot show real decoding or speed.
 
 | Measure | Budget |
@@ -182,11 +182,18 @@ scripts/             build, install, test and measurement scripts
 docs/                status, decisions, research and screenshots
 ```
 
-The product brief is [PROJECT_BRIEF.md](PROJECT_BRIEF.md), build progress is in
-[docs/STATUS.md](docs/STATUS.md), and every decision and its evidence is in
-[docs/decisions.tsv](docs/decisions.tsv).
+Build progress is in [docs/STATUS.md](docs/STATUS.md), and every decision and its
+evidence is in [docs/decisions.tsv](docs/decisions.tsv).
 
 ## Checks
+
+Every pull request runs [`.github/workflows/checks.yml`](.github/workflows/checks.yml):
+SwiftLint, ShellCheck and actionlint, the ZenKit package tests, and a tvOS simulator build
+of the app and its UI tests, on Xcode 27.2. SwiftLint fails only on violations a change
+adds; the ones already there are listed in `.swiftlint-baseline.json`. The UI tests need
+the local test servers, so they run locally only.
+
+Locally:
 
 - `scripts/check.sh` runs the package tests on the Mac and builds the app for the tvOS
   simulator.

@@ -170,9 +170,11 @@ The simulator cannot show HDR, Dolby Vision, real decoding or real speed.
   Vision.
 - The remux's segments can run longer than the playlist states (11.9 s
   against 6 s on one title), which may slow seeks on the native path.
-- There is no CI. Every merge rests on a local run of `scripts/check.sh` and,
-  for screen changes, `scripts/ui-test.sh`. Live tests skip when the local
-  test servers are down.
+- CI (`.github/workflows/checks.yml`) runs SwiftLint, ShellCheck, the package
+  tests and a tvOS simulator build on every pull request, but not the UI tests,
+  which need the local test servers: screen changes still rest on a local
+  `scripts/ui-test.sh`. Live package tests skip when `scripts/test-server/.env`
+  is absent, as in CI; when it exists they need the servers up.
 
 ## How the work is checked
 

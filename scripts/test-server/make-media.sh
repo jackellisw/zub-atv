@@ -20,18 +20,19 @@ ff() { "$FFMPEG" -hide_banner -loglevel error -y "$@"; }
 # so every frame shows its own timestamp and seeks are visible.
 video() { # size rate seconds
   local size=$1 rate=$2 secs=$3
-  echo "testsrc2=s=$size:r=$rate:d=$secs[bg];testsrc=s=320x240:r=$rate:d=$secs:n=2,scale=iw*2:ih*2[ts];[bg][ts]overlay=40:40[v]"
+  echo "testsrc2=s=$size:r=$rate:d=${secs}[bg];testsrc=s=320x240:r=$rate:d=$secs:n=2,scale=iw*2:ih*2[ts];[bg][ts]overlay=40:40[v]"
 }
 
 # Writes to a temp path and renames, so an interrupted run never leaves a partial file behind.
 make() { # output, ffmpeg args...
   local out=$1; shift
-  if [[ -s "$out" ]]; then echo "exists  ${out#$MEDIA/}"; return; fi
+  if [[ -s "$out" ]]; then echo "exists  ${out#"$MEDIA"/}"; return; fi
   mkdir -p "$(dirname "$out")"
-  local tmp="$TMP/$(basename "$out")"
+  local tmp
+  tmp="$TMP/$(basename "$out")"
   ff "$@" "$tmp"
   mv "$tmp" "$out"
-  echo "created ${out#$MEDIA/}"
+  echo "created ${out#"$MEDIA"/}"
 }
 
 # Local NFO metadata and artwork keep titles deterministic; up.sh turns off online fetchers.
@@ -41,7 +42,7 @@ text() { # output, content
   printf '%s\n' "$2" >"$TMP/text"
   if cmp -s "$TMP/text" "$1"; then rm "$TMP/text"; return; fi
   mv "$TMP/text" "$1"
-  echo "wrote   ${1#$MEDIA/}"
+  echo "wrote   ${1#"$MEDIA"/}"
 }
 art() { # folder seed: poster.jpg (2:3) and backdrop.jpg (16:9) from a testsrc2 frame
   make "$1/poster.jpg" -f lavfi -i "testsrc2=s=1000x1500:d=1,trim=start_frame=$2" -frames:v 1 -q:v 4
@@ -252,13 +253,14 @@ dolby_vision() { # profile title year seed
   local out="$dir/$2 ($3).mkv" work="$TMP/dv-$1" frames=720
   movie_nfo "$dir" "$title" "$year" Documentary
   art "$dir" "$4"
-  if [[ -s "$out" ]]; then echo "exists  ${out#$DIR/}"; return; fi
+  if [[ -s "$out" ]]; then echo "exists  ${out#"$DIR"/}"; return; fi
   mkdir -p "$work" "$dir"
   printf '{"cm_version":"V40","length":%d,"source_min_pq":7,"source_max_pq":3079,
   "level6":{"max_display_mastering_luminance":1000,"min_display_mastering_luminance":1,"max_content_light_level":1000,"max_frame_average_light_level":400},
   "default_metadata_blocks":[{"Level1":{"min_pq":0,"max_pq":3079,"avg_pq":1229}}]}\n' "$frames" >"$work/rpu.json"
   dovi_tool generate -j "$work/rpu.json" -p "$profile" -o "$work/rpu.bin" >/dev/null
   local color=() # profile 5 carries IPTPQc2, which x265 signals itself
+  # shellcheck disable=SC2054 # the commas are inside x265 values (--max-cll 1000,400)
   [[ "$profile" == 8.1 ]] && color=(--hdr10 --hdr10-opt --colorprim bt2020 --transfer smpte2084 --colormatrix bt2020nc
     --master-display "G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)" --max-cll 1000,400)
   ff -filter_complex "$(video 3840x2160 24 30)" -map '[v]' -pix_fmt yuv420p10le -f rawvideo - |
@@ -273,10 +275,10 @@ dolby_vision() { # profile title year seed
   mkvmerge -q --deterministic 1 --no-date --disable-track-statistics-tags -o "$work/out.mkv" --title "$title" \
     --default-duration 0:24fps "$work/video.hevc" "$work/av.mka"
   ffprobe -v error -select_streams v:0 -show_entries stream_side_data=dv_profile -of csv=p=0 "$work/out.mkv" | grep -qx "${profile%.*}" ||
-    { echo "error: ${out#$DIR/} has no Dolby Vision configuration record" >&2; exit 1; }
+    { echo "error: ${out#"$DIR"/} has no Dolby Vision configuration record" >&2; exit 1; }
   mv "$work/out.mkv" "$out"
   rm -rf "$work"
-  echo "created ${out#$DIR/}"
+  echo "created ${out#"$DIR"/}"
 }
 if [[ "${ZEN_DOLBY_VISION:-}" == 1 ]]; then
   mkdir -p "$DV_MEDIA/Shows"

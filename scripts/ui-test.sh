@@ -70,6 +70,7 @@ done
 # Test selection: class names, Class/test or -only-testing:ZenMediaUITests/Class[/test].
 SELECTION=()
 for arg in "$@"; do
+  # shellcheck disable=SC2207 # class names have no spaces; macOS bash 3.2 has no mapfile
   case $arg in
     --changed) SELECTION+=($(changed_classes origin/main)) ;;
     --changed=*) SELECTION+=($(changed_classes "${arg#--changed=}")) ;;
@@ -87,6 +88,7 @@ echo "ui-test: ${SELECTION[*]}"
 STAMP=build/ui-test-build.sha
 hash=$(git ls-files -z -co --exclude-standard -- App Packages/ZenKit/Sources 'Packages/ZenKit/Package.*' UITests project.yml Config |
   xargs -0 shasum | sort | shasum | cut -d' ' -f1)
+# shellcheck disable=SC2012 # newest by mtime; the names are ours
 XCTESTRUN=$(ls -t build/DerivedData/Build/Products/ZenMedia_*.xctestrun 2>/dev/null | head -1 || true)
 mkdir -p build
 if [[ -n $XCTESTRUN && "$(cat $STAMP 2>/dev/null)" == "$hash" ]]; then
@@ -97,6 +99,7 @@ else
     -derivedDataPath build/DerivedData build-for-testing >build/ui-test-build.log 2>&1 ||
     { grep -E "error:" build/ui-test-build.log | head -20; echo "build failed: build/ui-test-build.log" >&2; exit 1; }
   echo "$hash" >$STAMP
+  # shellcheck disable=SC2012
   XCTESTRUN=$(ls -t build/DerivedData/Build/Products/ZenMedia_*.xctestrun | head -1)
   echo "ui-test: built in $((SECONDS - started)) s"
 fi

@@ -1,0 +1,1637 @@
+[
+  {
+    "text": "        account.token = String(decoding: token, as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 25,
+        "file": "App/Sources/AppModel.swift",
+        "line": 138
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "        guard (people[item] == nil || needsFormat), !inFlightDetails.contains(key) else { return }",
+    "violation": {
+      "severity": "warning",
+      "reason": "`if`, `for`, `guard`, `switch`, `while`, and `catch` statements shouldn't unnecessarily wrap their conditionals or arguments in parentheses",
+      "ruleDescription": "`if`, `for`, `guard`, `switch`, `while`, and `catch` statements shouldn't unnecessarily wrap their conditionals or arguments in parentheses",
+      "ruleName": "Control Statement",
+      "location": {
+        "character": 9,
+        "file": "App/Sources/Browse/DetailsExtras.swift",
+        "line": 71
+      },
+      "ruleIdentifier": "control_statement"
+    }
+  },
+  {
+    "text": "        case .years: isShow ? item.year.map { start in facts.endYear.map { \"\\(start)\u2013\\($0)\" } ?? (facts.status == .continuing ? \"\\(start)\u2013\" : \"\\(start)\") } : nil",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 161 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/DetailsFields.swift",
+        "line": 33
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                            SeasonsSection(seasons: seasons, episodesBySeason: episodesBySeason, selected: target?.id) { selected = $0 } togglePlayed: { season in",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 162 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/DetailsView.swift",
+        "line": 117
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let genres: [DetailsAbout.Fact] = item.genres.isEmpty ? [] : [(\"genres\", item.genres.count == 1 ? \"Genre\" : \"Genres\", item.genres.joined(separator: \", \"))]",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 163 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/DetailsView.swift",
+        "line": 514
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "    init(seasons: [MediaItem], episodesBySeason: [ItemID: [MediaItem]], selected: ItemID?, select: @escaping (ItemID) -> Void, togglePlayed: @escaping (MediaItem) -> Void) {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 173 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/DetailsView.swift",
+        "line": 619
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                            .aspectRatio(contentMode: .fill)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleDescription": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleName": "Legacy SwiftUI Aspect Ratio",
+      "location": {
+        "character": 30,
+        "file": "App/Sources/Browse/HeroBanner.swift",
+        "line": 484
+      },
+      "ruleIdentifier": "legacy_swiftui_aspect_ratio"
+    }
+  },
+  {
+    "text": "                    LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.38)], startPoint: .leading, endPoint: .trailing)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 173 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/HeroBanner.swift",
+        "line": 496
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                .aspectRatio(contentMode: .fill)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleDescription": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleName": "Legacy SwiftUI Aspect Ratio",
+      "location": {
+        "character": 18,
+        "file": "App/Sources/Browse/HeroGlass.swift",
+        "line": 142
+      },
+      "ruleIdentifier": "legacy_swiftui_aspect_ratio"
+    }
+  },
+  {
+    "text": "",
+    "violation": {
+      "severity": "warning",
+      "reason": "Limit vertical whitespace to a single empty line; currently 2",
+      "ruleDescription": "Limit vertical whitespace to a single empty line",
+      "ruleName": "Vertical Whitespace",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/MainView.swift",
+        "line": 234
+      },
+      "ruleIdentifier": "vertical_whitespace"
+    }
+  },
+  {
+    "text": "                .page(.detailsPage, value: detailsFields.hidden.isEmpty ? \"All Shown\" : \"\\(DetailsField.all.count - detailsFields.hidden.count) of \\(DetailsField.all.count) Shown\"),",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 181 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/SettingsView.swift",
+        "line": 72
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                .info(\"settings.sync\", \"Library\", syncDescription, detail: \"Zen keeps a copy of your library so pages open at once, and syncs it in the background.\"),",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 166 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/SettingsView.swift",
+        "line": 90
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                SettingsRow(id: \"look.preset\", title: \"Preset\", detail: \"A whole look in one press: colours, cards, Home and the details page.\", kind: .picker(picker)),",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 168 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/SettingsView.swift",
+        "line": 112
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                SettingsRow(id: \"look.customize\", title: \"Customize\", detail: \"Change any part of the look with a live preview, then save it as a preset of your own.\",",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 167 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/SettingsView.swift",
+        "line": 113
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                .toggle(\"settings.themeMusic\", \"Theme Music\", detail: \"Play a title's theme song on its pages, faded in, and stop it when you leave.\", isOn: isOn),",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 163 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Browse/SettingsView.swift",
+        "line": 151
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                Image(decorative: decoded, scale: 1).resizable().aspectRatio(contentMode: .fill)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleDescription": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleName": "Legacy SwiftUI Aspect Ratio",
+      "location": {
+        "character": 66,
+        "file": "App/Sources/Discover/TMDBViews.swift",
+        "line": 40
+      },
+      "ruleIdentifier": "legacy_swiftui_aspect_ratio"
+    }
+  },
+  {
+    "text": "                RemoteImage(image: style.shape == .poster ? title.poster : title.backdrop ?? title.poster, pixelWidth: style.pixelWidth(scale), growth: style.focusScale)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 169 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Discover/TMDBViews.swift",
+        "line": 367
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "            log.notice(\"debug play item \\(item.name, privacy: .public) (\\(item.id.rawValue, privacy: .public)) from \\(source.startPosition, privacy: .public) s\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 161 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Player/DebugPlayer.swift",
+        "line": 87
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "            log.notice(\"stats state=\\(String(describing: engine.state), privacy: .public) t=\\(engine.currentTime, format: .fixed(precision: 2), privacy: .public) cached=\\(cached, privacy: .public) aid=\\(engine.selectedAudioIndex ?? -1, privacy: .public) sid=\\(engine.selectedSubtitleIndex ?? -1, privacy: .public) \\(engine.stats.description, privacy: .public)\")",
+    "violation": {
+      "severity": "error",
+      "reason": "Line should be 250 characters or less; currently it has 361 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Player/DebugPlayer.swift",
+        "line": 198
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                log.notice(\"debug session ended: \\(end.source.title, privacy: .public) at \\(end.position, privacy: .public) s watched=\\(end.watched, privacy: .public)\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 168 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Player/DebugPlayer.swift",
+        "line": 286
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                        Image(decorative: preview, scale: 1).resizable().aspectRatio(contentMode: .fill)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleDescription": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleName": "Legacy SwiftUI Aspect Ratio",
+      "location": {
+        "character": 74,
+        "file": "App/Sources/Player/PlayerOverlay.swift",
+        "line": 235
+      },
+      "ruleIdentifier": "legacy_swiftui_aspect_ratio"
+    }
+  },
+  {
+    "text": "                        Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleDescription": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleName": "Legacy SwiftUI Aspect Ratio",
+      "location": {
+        "character": 72,
+        "file": "App/Sources/Player/PlayerOverlay.swift",
+        "line": 586
+      },
+      "ruleIdentifier": "legacy_swiftui_aspect_ratio"
+    }
+  },
+  {
+    "text": "                        Label(\"\\(server.name)  \\(Text(\"\\(server.kind.name)  \\(server.url.absoluteString)\").foregroundStyle(.secondary))\", systemImage: \"server.rack\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 165 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Setup/SetupView.swift",
+        "line": 37
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "            modifier(ImageCheckModifier(id: id, decoded: image.map { CGSize(width: $0.width, height: $0.height) }, requestedWidth: requestedWidth, growth: growth, fill: fill))",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 175 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Shared/ImageCheck.swift",
+        "line": 72
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                    stops: [.init(color: theme.accent.opacity(0.45), location: 0), .init(color: theme.accent.opacity(0.08), location: 0.6), .init(color: .clear, location: 1)],",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 175 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/Shared/LookViews.swift",
+        "line": 23
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                    .aspectRatio(contentMode: .fill)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleDescription": "Prefer `scaledToFit()` or `scaledToFill()` over `aspectRatio(contentMode:)` with a constant content mode",
+      "ruleName": "Legacy SwiftUI Aspect Ratio",
+      "location": {
+        "character": 22,
+        "file": "App/Sources/Shared/LookViews.swift",
+        "line": 109
+      },
+      "ruleIdentifier": "legacy_swiftui_aspect_ratio"
+    }
+  },
+  {
+    "text": "        Self.log.notice(\"theme \\(file.lastPathComponent, privacy: .public) started: volume \\(Self.volume, format: .fixed(precision: 2)), isPlaying \\(player.isPlaying), duration \\(player.duration, format: .fixed(precision: 1)) s\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 229 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/ThemeMusic.swift",
+        "line": 90
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        Self.log.notice(\"theme \\(player.url?.lastPathComponent ?? \"?\", privacy: .public) fading out: isPlaying \\(player.isPlaying), currentTime \\(player.currentTime, format: .fixed(precision: 1)) s\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 199 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "App/Sources/ThemeMusic.swift",
+        "line": 98
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let re2160 = try! Regex(#\"\\b(2160p|4k|uhd)\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 53,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 40
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let re1080 = try! Regex(#\"\\b1080[pi]\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 53,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 41
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let re720 = try! Regex(#\"\\b720p\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 52,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 42
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let re480 = try! Regex(#\"\\b(480p|576p|sd)\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 52,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 43
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let reDV = try! Regex(#\"\\b(dv|dovi|dolby ?vision)\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 51,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 44
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let reHDR10Plus = try! Regex(#\"\\bhdr10(\\+|plus)\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 58,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 45
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let reHDR = try! Regex(#\"\\bhdr(10)?\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 52,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 46
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let reHEVC = try! Regex(#\"\\b(x265|h\\.?265|hevc)\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 53,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 47
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let reAVC = try! Regex(#\"\\b(x264|h\\.?264|avc)\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 52,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 48
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "    private static nonisolated(unsafe) let reAV1 = try! Regex(#\"\\bav1\\b\"#).ignoresCase().wordBoundaryKind(.simple)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 52,
+        "file": "Packages/ZenKit/Sources/AddonKit/StreamQuality.swift",
+        "line": 49
+      },
+      "ruleIdentifier": "force_try"
+    }
+  },
+  {
+    "text": "            guard buf[4] == 45, buf[7] == 45, (buf[10] == 84 || buf[10] == 116 || buf[10] == 32),",
+    "violation": {
+      "severity": "warning",
+      "reason": "`if`, `for`, `guard`, `switch`, `while`, and `catch` statements shouldn't unnecessarily wrap their conditionals or arguments in parentheses",
+      "ruleDescription": "`if`, `for`, `guard`, `switch`, `while`, and `catch` statements shouldn't unnecessarily wrap their conditionals or arguments in parentheses",
+      "ruleName": "Control Statement",
+      "location": {
+        "character": 13,
+        "file": "Packages/ZenKit/Sources/MediaBrowserKit/Connection.swift",
+        "line": 185
+      },
+      "ruleIdentifier": "control_statement"
+    }
+  },
+  {
+    "text": "            if let fast = URL(string: \"\\(connection.normalizedBaseURL)/Items/\\(ref.item.rawValue)/Images/\\(ref.kind.wireName)?maxWidth=\\(maxWidth)&quality=96&tag=\\(ref.tag)\") {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 176 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/MediaBrowserKit/Server.swift",
+        "line": 188
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        DisplayTitle: String? = nil, Profile: String? = nil, AudioSpatialFormat: String? = nil, IsDefault: Bool? = nil, IsForced: Bool? = nil, IsExternal: Bool? = nil,",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 167 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/MediaBrowserKit/Wire.swift",
+        "line": 183
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let http = response as! HTTPURLResponse",
+    "violation": {
+      "severity": "error",
+      "reason": "Force casts should be avoided",
+      "ruleDescription": "Force casts should be avoided",
+      "ruleName": "Force Cast",
+      "location": {
+        "character": 29,
+        "file": "Packages/ZenKit/Sources/SeerrKit/Connection.swift",
+        "line": 60
+      },
+      "ruleIdentifier": "force_cast"
+    }
+  },
+  {
+    "text": "    public var rating: Double? = nil",
+    "violation": {
+      "severity": "warning",
+      "reason": "Optional should be implicitly initialized without nil",
+      "ruleDescription": "Optionals should be consistently initialized, either with `= nil` or without.",
+      "ruleName": "Implicit Optional Initialization",
+      "location": {
+        "character": 16,
+        "file": "Packages/ZenKit/Sources/SeerrKit/Models.swift",
+        "line": 144
+      },
+      "ruleIdentifier": "implicit_optional_initialization"
+    }
+  },
+  {
+    "text": "    public var genre: String? = nil",
+    "violation": {
+      "severity": "warning",
+      "reason": "Optional should be implicitly initialized without nil",
+      "ruleDescription": "Optionals should be consistently initialized, either with `= nil` or without.",
+      "ruleName": "Implicit Optional Initialization",
+      "location": {
+        "character": 16,
+        "file": "Packages/ZenKit/Sources/SeerrKit/Models.swift",
+        "line": 146
+      },
+      "ruleIdentifier": "implicit_optional_initialization"
+    }
+  },
+  {
+    "text": "    public var releaseDate: String? = nil",
+    "violation": {
+      "severity": "warning",
+      "reason": "Optional should be implicitly initialized without nil",
+      "ruleDescription": "Optionals should be consistently initialized, either with `= nil` or without.",
+      "ruleName": "Implicit Optional Initialization",
+      "location": {
+        "character": 16,
+        "file": "Packages/ZenKit/Sources/SeerrKit/Models.swift",
+        "line": 148
+      },
+      "ruleIdentifier": "implicit_optional_initialization"
+    }
+  },
+  {
+    "text": "        return directory.appending(path: String(decoding: hex, as: UTF8.self))",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 42,
+        "file": "Packages/ZenKit/Sources/ZenCache/ArtworkCache.swift",
+        "line": 351
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "        let json = String(decoding: try encoder.encode(libraries.map(\\.id.rawValue)), as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 20,
+        "file": "Packages/ZenKit/Sources/ZenCache/LibraryStore.swift",
+        "line": 327
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "                if pulled { fullPull = true }",
+    "violation": {
+      "severity": "warning",
+      "reason": "`where` clauses are preferred over a single `if` inside a `for`",
+      "ruleDescription": "`where` clauses are preferred over a single `if` inside a `for`",
+      "ruleName": "Prefer For-Where",
+      "location": {
+        "character": 17,
+        "file": "Packages/ZenKit/Sources/ZenCache/LibrarySync.swift",
+        "line": 106
+      },
+      "ruleIdentifier": "for_where"
+    }
+  },
+  {
+    "text": "            return String(decoding: slice, as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 20,
+        "file": "Packages/ZenKit/Sources/ZenCache/MediaItemCodec.swift",
+        "line": 342
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "    public init(index: Int, language: String? = nil, title: String? = nil, codec: String, isDefault: Bool = false, isForced: Bool = false, externalURL: URL? = nil) {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 165 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenCore/Playback.swift",
+        "line": 59
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        case .sdr: (kCMFormatDescriptionColorPrimaries_ITU_R_709_2, kCMFormatDescriptionTransferFunction_ITU_R_709_2, kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 162 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/DisplayCriteria.swift",
+        "line": 39
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        case .pq: (kCMFormatDescriptionColorPrimaries_ITU_R_2020, kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ, kCMFormatDescriptionYCbCrMatrix_ITU_R_2020)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 164 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/DisplayCriteria.swift",
+        "line": 40
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        case .hlg: (kCMFormatDescriptionColorPrimaries_ITU_R_2020, kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG, kCMFormatDescriptionYCbCrMatrix_ITU_R_2020)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 163 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/DisplayCriteria.swift",
+        "line": 41
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "    override class var layerClass: AnyClass { MPVMetalLayer.self }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/MPV/MPVEngine.swift",
+        "line": 550
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    override class var layerClass: AnyClass { AVPlayerLayer.self }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/Native/AVEngine.swift",
+        "line": 536
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }",
+    "violation": {
+      "severity": "error",
+      "reason": "Force casts should be avoided",
+      "ruleDescription": "Force casts should be avoided",
+      "ruleName": "Force Cast",
+      "location": {
+        "character": 44,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/Native/AVEngine.swift",
+        "line": 537
+      },
+      "ruleIdentifier": "force_cast"
+    }
+  },
+  {
+    "text": "    func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 161 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/Native/MasterPlaylistLoader.swift",
+        "line": 52
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "            log.notice(\"chose subtitle \\(track.map { \"\\($0.index) (\\($0.language ?? \"-\"))\" } ?? \"off\", privacy: .public) for \\(self.memoryScope, privacy: .public)\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 164 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/PlayerController.swift",
+        "line": 229
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        log.notice(\"adjusted: speed \\(self.adjustments.speed, privacy: .public) audio \\(self.adjustments.audioDelay, privacy: .public) s subtitles \\(self.adjustments.subtitleDelay, privacy: .public) s zoom \\(self.adjustments.zoom.rawValue, privacy: .public)\")",
+    "violation": {
+      "severity": "error",
+      "reason": "Line should be 250 characters or less; currently it has 259 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/PlayerController.swift",
+        "line": 324
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        log.notice(\"tracks for \\(next.title, privacy: .public): audio \\(selection.audio.map(String.init) ?? \"-\", privacy: .public) (\\(selection.audioBasis.rawValue, privacy: .public)) subtitle \\(selection.subtitle.map(String.init) ?? \"off\", privacy: .public) (\\(selection.subtitleBasis.rawValue, privacy: .public))\")",
+    "violation": {
+      "severity": "error",
+      "reason": "Line should be 250 characters or less; currently it has 316 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/PlayerController.swift",
+        "line": 359
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        set {}",
+    "violation": {
+      "severity": "warning",
+      "reason": "Setter value is not used",
+      "ruleDescription": "Setter value is not used",
+      "ruleName": "Unused Setter Value",
+      "location": {
+        "character": 9,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/PlayerEngine.swift",
+        "line": 94
+      },
+      "ruleIdentifier": "unused_setter_value"
+    }
+  },
+  {
+    "text": "        set {}",
+    "violation": {
+      "severity": "warning",
+      "reason": "Setter value is not used",
+      "ruleDescription": "Setter value is not used",
+      "ruleName": "Unused Setter Value",
+      "location": {
+        "character": 9,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/PlayerEngine.swift",
+        "line": 99
+      },
+      "ruleIdentifier": "unused_setter_value"
+    }
+  },
+  {
+    "text": "            StatsRow(label: \"Timing\", value: join([startupTime.map { \"start \\(Self.ms($0))\" }, lastSeekTime.map { \"seek \\(Self.ms($0))\" }, seeks > 0 ? \"seeks \\(seeks)\" : nil])),",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 177 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/StatsRows.swift",
+        "line": 27
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        log.notice(\"\\(source.title, privacy: .public) plays through \\(kind.rawValue, privacy: .public) (\\(note, privacy: .public)) from \\(position, privacy: .public) s\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 169 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/SwitchingEngine.swift",
+        "line": 201
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        self.init(forced: forced, hdrEligible: { AVPlayer.eligibleForHDRPlayback }) { kind in",
+    "violation": {
+      "severity": "warning",
+      "reason": "Trailing closure syntax should not be used when passing more than one closure argument",
+      "ruleDescription": "Trailing closure syntax should not be used when passing more than one closure argument",
+      "ruleName": "Multiple Closures with Trailing Closure",
+      "location": {
+        "character": 85,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/SwitchingEngine.swift",
+        "line": 337
+      },
+      "ruleIdentifier": "multiple_closures_with_trailing_closure"
+    }
+  },
+  {
+    "text": "    public init(manifest: TrickplayManifest, cachedSheets: Int = 4, fetch: @escaping Fetch = { try await TrickplayThumbnails.defaultSession.data(from: $0).0 }) {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 161 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Sources/ZenPlayer/TrickplayThumbnails.swift",
+        "line": 32
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "    #expect(String(decoding: data, as: UTF8.self) == #\"[\"tt0133093\",\"tt0898266:9:17\"]\"#)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 13,
+        "file": "Packages/ZenKit/Tests/AddonKitTests/ManifestTests.swift",
+        "line": 141
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "    override class func canInit(with request: URLRequest) -> Bool { true }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Tests/AddonKitTests/Support.swift",
+        "line": 60
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Tests/AddonKitTests/Support.swift",
+        "line": 61
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "                guard count > 0, String(decoding: buffer[..<count], as: UTF8.self).contains(\"EmbyServer\") else { continue }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 34,
+        "file": "Packages/ZenKit/Tests/EmbyKitTests/FixtureTests.swift",
+        "line": 227
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "        MediaStreamDTO(Index: 1, Type: \"Audio\", Codec: codec, Title: title, DisplayTitle: display, Profile: profile, AudioSpatialFormat: spatial).audioFormat.codec",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 163 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Tests/JellyfinKitTests/DetailsTests.swift",
+        "line": 56
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                guard count > 0, String(decoding: buffer[..<count], as: UTF8.self).contains(\"JellyfinServer\") else { continue }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 34,
+        "file": "Packages/ZenKit/Tests/JellyfinKitTests/FixtureTests.swift",
+        "line": 321
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "        let lines = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 21,
+        "file": "Packages/ZenKit/Tests/JellyfinKitTests/LiveTests.swift",
+        "line": 181
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "    try JSONSerialization.jsonObject(with: JSONEncoder().encode(RequestBodyDTO(draft))) as! NSDictionary",
+    "violation": {
+      "severity": "error",
+      "reason": "Force casts should be avoided",
+      "ruleDescription": "Force casts should be avoided",
+      "ruleName": "Force Cast",
+      "location": {
+        "character": 89,
+        "file": "Packages/ZenKit/Tests/SeerrKitTests/FixtureTests.swift",
+        "line": 212
+      },
+      "ruleIdentifier": "force_cast"
+    }
+  },
+  {
+    "text": "    override class func canInit(with request: URLRequest) -> Bool { true }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Tests/ZenCacheTests/ArtworkCacheTests.swift",
+        "line": 62
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Tests/ZenCacheTests/ArtworkCacheTests.swift",
+        "line": 63
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    override class func canInit(with request: URLRequest) -> Bool { true }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Tests/ZenCacheTests/ThemeSongCacheTests.swift",
+        "line": 28
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer `static` over `class` in a final class",
+      "ruleDescription": "Prefer `static` over `class` when the declaration is not allowed to be overridden in child classes due to its context being final. Likewise, the compiler complains about `open` being used in `final` classes.",
+      "ruleName": "Static Over Final Class",
+      "location": {
+        "character": 5,
+        "file": "Packages/ZenKit/Tests/ZenCacheTests/ThemeSongCacheTests.swift",
+        "line": 29
+      },
+      "ruleIdentifier": "static_over_final_class"
+    }
+  },
+  {
+    "text": "    #expect(MediaFormat(resolution: .uhd, range: .dolbyVision(profile: 8, compatibleWith: .hdr10), videoCodec: \"hevc\", audio: atmos).highlights == [\"4K\", \"Dolby Vision\"])",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 170 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Tests/ZenCoreTests/MediaFormatTests.swift",
+        "line": 43
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "    let json = String(decoding: try JSONEncoder().encode(preset), as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 16,
+        "file": "Packages/ZenKit/Tests/ZenLookTests/PresetTests.swift",
+        "line": 98
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "    let json = String(decoding: data, as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 16,
+        "file": "Packages/ZenKit/Tests/ZenLookTests/PresetTests.swift",
+        "line": 127
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "    let json = String(decoding: try JSONEncoder().encode(preset), as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 16,
+        "file": "Packages/ZenKit/Tests/ZenLookTests/PresetTests.swift",
+        "line": 327
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English SRT - SUBRIP\",DEFAULT=NO,FORCED=NO,AUTOSELECT=YES,URI=\"ea47/Subtitles/2/subtitles.m3u8?SegmentLength=30&ApiKey=k\",LANGUAGE=\"eng\"",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 186 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Tests/ZenPlayerTests/CopyOnlyMasterTests.swift",
+        "line": 9
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "private func play(_ overlay: inout SegmentOverlay, from: TimeInterval, to: TimeInterval, segments: [MediaSegment], hasNext: Bool = true, duration: TimeInterval = 120) -> TimeInterval? {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 185 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "Packages/ZenKit/Tests/ZenPlayerTests/SegmentOverlayTests.swift",
+        "line": 12
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        if overlay.update(position: step, duration: duration, segments: segments, hasNext: hasNext) { return step }",
+    "violation": {
+      "severity": "warning",
+      "reason": "`where` clauses are preferred over a single `if` inside a `for`",
+      "ruleDescription": "`where` clauses are preferred over a single `if` inside a `for`",
+      "ruleName": "Prefer For-Where",
+      "location": {
+        "character": 9,
+        "file": "Packages/ZenKit/Tests/ZenPlayerTests/SegmentOverlayTests.swift",
+        "line": 14
+      },
+      "ruleIdentifier": "for_where"
+    }
+  },
+  {
+    "text": "    lazy var engine = SwitchingEngine(forced: forced, hdrEligible: { [unowned self] in hdrEligible }, firstFrameTimeout: .milliseconds(300)) {",
+    "violation": {
+      "severity": "warning",
+      "reason": "Trailing closure syntax should not be used when passing more than one closure argument",
+      "ruleDescription": "Trailing closure syntax should not be used when passing more than one closure argument",
+      "ruleName": "Multiple Closures with Trailing Closure",
+      "location": {
+        "character": 142,
+        "file": "Packages/ZenKit/Tests/ZenPlayerTests/SwitchingEngineTests.swift",
+        "line": 62
+      },
+      "ruleIdentifier": "multiple_closures_with_trailing_closure"
+    }
+  },
+  {
+    "text": "        [unowned self] kind in",
+    "violation": {
+      "severity": "warning",
+      "reason": "Closure parameters should be on the same line as opening brace",
+      "ruleDescription": "Closure parameters should be on the same line as opening brace",
+      "ruleName": "Closure Parameter Position",
+      "location": {
+        "character": 18,
+        "file": "Packages/ZenKit/Tests/ZenPlayerTests/SwitchingEngineTests.swift",
+        "line": 63
+      },
+      "ruleIdentifier": "closure_parameter_position"
+    }
+  },
+  {
+    "text": "        [unowned self] kind in",
+    "violation": {
+      "severity": "warning",
+      "reason": "Closure parameters should be on the same line as opening brace",
+      "ruleDescription": "Closure parameters should be on the same line as opening brace",
+      "ruleName": "Closure Parameter Position",
+      "location": {
+        "character": 24,
+        "file": "Packages/ZenKit/Tests/ZenPlayerTests/SwitchingEngineTests.swift",
+        "line": 63
+      },
+      "ruleIdentifier": "closure_parameter_position"
+    }
+  },
+  {
+    "text": "            XCTAssert(waitUntil(play.hasFocus, timeout: 5), \"\\(preset): Back from the rows should return to Play; focus is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 178 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/DetailsUITests.swift",
+        "line": 93
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(app.descendants(matching: .any)[\"title.facts\"].label.contains(\"2 h 19 min\"), \"facts read \\(app.descendants(matching: .any)[\"title.facts\"].label)\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 164 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/DiscoverUITests.swift",
+        "line": 194
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "            let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 184 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/HomeLookUITests.swift",
+        "line": 123
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil(grid.cells[firsts[letter]!].hasFocus, timeout: 3), \"Left should focus \\(firsts[letter]!), focus is on \\(focused(in: app)?.label ?? \"nothing\")\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 171 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/LibrarySectionsUITests.swift",
+        "line": 100
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let items = (try JSONSerialization.jsonObject(with: try await URLSession.shared.data(for: list).0) as? [String: Any])?[\"Items\"] as? [[String: Any]] ?? []",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 161 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/LibrarySectionsUITests.swift",
+        "line": 157
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil(episode.hasFocus, timeout: 5), \"Down into the episodes should land on \\(name); focus is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 171 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/NavigationUITests.swift",
+        "line": 203
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil(play.hasFocus, timeout: 5), \"Back from the episodes should return to Play; focus is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 167 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/NavigationUITests.swift",
+        "line": 223
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "            XCTAssert(waitUntil(self.app.tabBars.buttons[name].hasFocus, timeout: 2), \"focus did not move to \\(name); it is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 179 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/NavigationUITests.swift",
+        "line": 241
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "                  \"\\(place): Back should return to \\(element), but \\(inApp ? \"focus is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\" : \"the app left the screen\")\",",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 172 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/NavigationUITests.swift",
+        "line": 295
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(navigationHasFocus, \"\\(place): Back did not reach the tab bar; focus is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\", file: file, line: line)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 169 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/NavigationUITests.swift",
+        "line": 307
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let movies = try XCTUnwrap(libraries.first { $0.localizedCaseInsensitiveContains(\"movie\") || $0.localizedCaseInsensitiveContains(\"film\") } ?? libraries.first)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 166 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/OwnerSmokeUITests.swift",
+        "line": 28
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let shows = try XCTUnwrap(libraries.first { $0 != movies && [\"show\", \"tv\", \"series\"].contains(where: $0.localizedCaseInsensitiveContains) } ?? libraries.dropFirst().first)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 179 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/OwnerSmokeUITests.swift",
+        "line": 29
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil(focusedCard.exists && focusedCard.isSelected, timeout: 3), \"down did not land on the chapter playing; focused: \\(focusedDescription)\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 162 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/PlayerUITests.swift",
+        "line": 125
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil((start...start + 5).contains(self.seconds(elapsed.label)), timeout: 5), \"the chapter starts at \\(start) s, elapsed \\(elapsed.label)\")",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 161 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/PlayerUITests.swift",
+        "line": 137
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let focusedRow = app.buttons.matching(NSPredicate(format: \"identifier BEGINSWITH 'player.' AND NOT identifier BEGINSWITH 'player.tab.' AND hasFocus == true\")).firstMatch",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 177 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/PlayerUITests.swift",
+        "line": 283
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil(focusedTab.exists || focusedRow.exists, timeout: 5), \"nothing in the panel has focus; focused: \\(focusedDescription)\", file: file, line: line)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 170 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/PlayerUITests.swift",
+        "line": 284
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(waitUntil(button.hasFocus && button.isSelected, timeout: 3), \"focus on \\(tab) did not open it; focused: \\(focusedDescription)\", file: file, line: line)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 169 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/PlayerUITests.swift",
+        "line": 298
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        let query = \"recursive=true&includeItemTypes=Movie,Episode&enableUserData=true&searchTerm=\\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)\"",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 175 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/PlayerUITests.swift",
+        "line": 472
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        XCTAssert(element.hasFocus, \"could not move focus to \\(element) (\\(element.frame)); focus is on \\(focused(in: app)?.debugDescription ?? \"nothing\")\", file: file, line: line)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Line should be 160 characters or less; currently it has 180 characters",
+      "ruleDescription": "Lines should not span too many characters.",
+      "ruleName": "Line Length",
+      "location": {
+        "character": 1,
+        "file": "UITests/Remote.swift",
+        "line": 34
+      },
+      "ruleIdentifier": "line_length"
+    }
+  },
+  {
+    "text": "        return String(decoding: try! JSONSerialization.data(withJSONObject: account), as: UTF8.self)",
+    "violation": {
+      "severity": "warning",
+      "reason": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleDescription": "Prefer failable `String(bytes:encoding:)` initializer when converting `Data` to `String`",
+      "ruleName": "Optional Data -> String Conversion",
+      "location": {
+        "character": 16,
+        "file": "UITests/Remote.swift",
+        "line": 284
+      },
+      "ruleIdentifier": "optional_data_string_conversion"
+    }
+  },
+  {
+    "text": "        return String(decoding: try! JSONSerialization.data(withJSONObject: account), as: UTF8.self)",
+    "violation": {
+      "severity": "error",
+      "reason": "Force tries should be avoided",
+      "ruleDescription": "Force tries should be avoided",
+      "ruleName": "Force Try",
+      "location": {
+        "character": 33,
+        "file": "UITests/Remote.swift",
+        "line": 284
+      },
+      "ruleIdentifier": "force_try"
+    }
+  }
+]

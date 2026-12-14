@@ -1,6 +1,6 @@
 # Media server APIs: Jellyfin, Emby, Plex
 
-Researched 2026-12-07 for Zen Media (see `PROJECT_BRIEF.md`). It covers what a Swift client needs for sign-in, library sync, home rows, artwork, direct play, progress reporting, trickplay and skip segments.
+Researched 2026-12-07 for Zen Media. It covers what a Swift client needs for sign-in, library sync, home rows, artwork, direct play, progress reporting, trickplay and skip segments.
 
 How the facts were checked:
 

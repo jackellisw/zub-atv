@@ -1,0 +1,118 @@
+# Lint, test and build on every pull request.
+#   scripts   ShellCheck on scripts/, actionlint on this workflow (Linux: cheap minutes)
+#   swift     SwiftLint, the ZenKit package tests, and a tvOS simulator build of the app and its
+#             UI tests (macOS with Xcode 27.2, the version the app is developed with)
+# The UI tests themselves need the local Jellyfin, Seerr and addon servers (Docker), so they stay
+# local: scripts/ui-test.sh. The package's live tests skip here, as scripts/test-server/.env is
+# not committed.
+#
+# SwiftLint runs --strict against .swiftlint-baseline.json, so a pull request fails only on
+# violations it adds. After fixing old ones, shrink the baseline:
+#   swiftlint lint --quiet --write-baseline .swiftlint-baseline.json
+name: Checks
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SWIFTLINT_VERSION: 0.65.1
+  SWIFTLINT_SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
+  XCODEGEN_VERSION: 2.49.1
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+  SHELLCHECK_VERSION: v0.11.0
+  SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+
+jobs:
+  scripts:
+    name: Lint scripts and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ShellCheck and actionlint
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_VERSION/shellcheck-$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf shellcheck.tar.xz && mv "shellcheck-$SHELLCHECK_VERSION/shellcheck" bin/
+          curl -fsSLo actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz -C bin actionlint
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: ShellCheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -f gcc
+
+      - name: actionlint
+        run: actionlint -color
+
+  swift:
+    name: Lint, test and build
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install SwiftLint and XcodeGen
+        run: |
+          xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
+          curl -fsSLo swiftlint.zip "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
+          echo "$SWIFTLINT_SHA256  swiftlint.zip" | shasum -a 256 -c -
+          unzip -q swiftlint.zip -d swiftlint
+          curl -fsSLo xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/tools/swiftlint" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/tools/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: SwiftLint
+        run: swiftlint lint --quiet --strict --baseline .swiftlint-baseline.json --reporter github-actions-logging
+
+      - name: Cache Swift packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Packages/ZenKit/.build
+            build/SourcePackages
+          key: spm-xcode27.2-${{ hashFiles('Packages/ZenKit/Package.swift', 'Packages/ZenKit/Package.resolved', 'project.yml') }}
+          restore-keys: spm-xcode27.2-
+
+      - name: Package tests
+        working-directory: Packages/ZenKit
+        run: swift test 2>&1 | xcbeautify --renderer github-actions
+
+      - name: Build the app and UI tests for the tvOS simulator
+        run: |
+          xcodegen generate --quiet
+          xcodebuild -project ZenMedia.xcodeproj -scheme ZenMedia \
+            -destination 'generic/platform=tvOS Simulator' \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            build-for-testing 2>&1 | xcbeautify --renderer github-actions

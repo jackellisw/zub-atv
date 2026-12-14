@@ -144,6 +144,7 @@ OPTIONS='{"LibraryOptions":{"Enabled":true,"EnableTrickplayImageExtraction":true
 add_library() { # name collectionType path
   grep -qx "$1" <<<"$EXISTING" && return
   log "creating library $1"
+  # shellcheck disable=SC2059 # OPTIONS is the format, with %s for the path
   api POST "/Library/VirtualFolders?name=$1&collectionType=$2&refreshLibrary=false" "$(printf "$OPTIONS" "$3")"
 }
 add_library Movies movies /media/Movies
