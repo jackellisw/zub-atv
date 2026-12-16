@@ -278,7 +278,7 @@ func typedAddressesBecomeCandidateURLs(text: String, expected: [String]) {
     #expect(info.Version?.hasPrefix("12.") == true)
 }
 
-@Test func discoveryReportsEachServerOnceThenTimesOut() async throws {
+@Test(.enabled(if: canBroadcast, "needs a network that carries UDP broadcast")) func discoveryReportsEachServerOnceThenTimesOut() async throws {
     let responder = try FakeDiscoveryResponder()
     defer { responder.stop() }
     let start = ContinuousClock.now
@@ -289,6 +289,25 @@ func typedAddressesBecomeCandidateURLs(text: String, expected: [String]) {
     #expect(events.last == .timedOut)
     #expect(ContinuousClock.now - start < .seconds(3))
 }
+
+/// Whether this machine can send a UDP broadcast at all. GitHub's macOS runners cannot, so the
+/// discovery tests run only where a broadcast can leave the socket.
+private let canBroadcast: Bool = {
+    let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+    guard fd >= 0 else { return false }
+    defer { close(fd) }
+    var on: Int32 = 1
+    var address = sockaddr_in()
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = in_port_t(9).bigEndian // discard
+    address.sin_addr.s_addr = INADDR_BROADCAST
+    guard setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size)) == 0 else { return false }
+    return withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            sendto(fd, nil, 0, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+        }
+    }
+}()
 
 /// Answers Jellyfin's probe on UDP 7359 twice per request, to prove the client dedupes.
 private final class FakeDiscoveryResponder: Sendable {
