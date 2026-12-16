@@ -4,7 +4,7 @@ Issue #55 asks for a player revamp modelled on Infuse 8 for tvOS. This page reco
 
 ## Sources and confidence
 
-The Infuse facts come from Firecore's support pages and release notes: [Playback Controls](https://support.firecore.com/hc/en-us/articles/215564857-Playback-Controls), [Using Subtitles](https://support.firecore.com/hc/en-us/articles/215654577-Using-Subtitles), [Settings Overview](https://support.firecore.com/hc/en-us/articles/217534437-Settings-Overview) and [release notes](https://firecore.com/releases). Firecore does not document layout, sizes or tab order. Those parts of this design follow tvOS 26's Liquid Glass and Apple's own player instead.
+The Infuse facts come from Firecore's support pages and release notes: [Playback Controls](https://support.firecore.com/hc/en-us/articles/215564857-Playback-Controls), [Using Subtitles](https://support.firecore.com/hc/en-us/articles/215654577-Using-Subtitles), [Settings Overview](https://support.firecore.com/hc/en-us/articles/217534437-Settings-Overview) and [release notes](https://firecore.com/releases). Firecore does not document layout, sizes or tab order. Layout and tab order follow tvOS 26's Liquid Glass and Apple's own player instead. The options panel's sizes are measured, as below.
 
 ## What Infuse does
 
@@ -18,6 +18,20 @@ The Infuse facts come from Firecore's support pages and release notes: [Playback
 - Chapters lists chapter names and times as text.
 - The stats overlay (8.3.3) shows video codec, resolution, frame rate, bit depth, HDR format and bitrate.
 - Skip Intro and Skip Credits come from server markers. Infuse can also skip them automatically.
+
+## Measured sizes
+
+Measured on 2026-12-16 from two pictures in Firecore's [Infuse 8 announcement thread](https://community.firecore.com/t/51308): Firecore's own capture of the player, and a viewer's photo of the open panel. Sizes are in points on a 1920-point-wide screen, found by fitting the system font to the width of known words. The photo's are within a point or two.
+
+| Part | Infuse 8 | Here |
+|---|---|---|
+| Tab names | 31, semibold | 31, semibold |
+| Focused tab's height | 73 | 72 |
+| Row text | 32 | 31 |
+| Column titles | 22 to 23 | 23 |
+| Panel width | 1760, the safe area | 1760 |
+
+Rows here are taller than Infuse's, 88 against 52, because each has a second line for the track's format.
 
 ## What this player takes
 
