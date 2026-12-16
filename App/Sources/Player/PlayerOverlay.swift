@@ -39,7 +39,8 @@ struct PlayerOverlay: View {
                 // Isolated into a leaf view so 1 Hz `engine.stats` updates never invalidate `PlayerOverlay.body`.
                 StatsOverlay(engine: controller.engine)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.top, 48).padding(.leading, 64)
+                    // Below the panel hint while it shows: the two would overlap.
+                    .padding(.top, showsScrubber ? 48 + PanelScale.tabHeight + 24 : 48).padding(.leading, 64)
             }
             PlaybackStatus(state: controller.engine.state)
             if controller.controls.isDoubleSpeed {
@@ -268,21 +269,30 @@ private struct ProgressTrack: View {
     }
 }
 
+/// The options panel's sizes, measured from Infuse 8 on a 1920-point screen
+/// (docs/research/infuse-player.md): tabs and rows at tvOS's callout size, small print at caption 2.
+private enum PanelScale {
+    static let text: CGFloat = 31
+    static let detail: CGFloat = 23
+    static let title: CGFloat = 46
+    static let tabHeight: CGFloat = 72
+}
+
 /// While the scrubber shows, the panel's tab names wait faintly at the top, as in Apple's player:
-/// a swipe down opens them.
+/// a swipe down opens them. They are as large as the open panel's tabs.
 private struct PanelHint: View {
     let tabs: [PanelTab]
 
     var body: some View {
-        HStack(spacing: 28) {
+        HStack(spacing: 40) {
             Image(systemName: "chevron.down")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: 27, weight: .bold))
             ForEach(tabs, id: \.self) { Text($0.title) }
         }
-        .font(.system(size: 22, weight: .semibold))
+        .font(.system(size: PanelScale.text, weight: .semibold))
         .foregroundStyle(.white.opacity(0.75))
-        .padding(.horizontal, 28)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 40)
+        .frame(height: PanelScale.tabHeight)
         .glassEffect(.regular.tint(.black.opacity(0.25)), in: .capsule)
         .padding(.top, 48)
         .accessibilityElement(children: .ignore)
@@ -305,7 +315,8 @@ private struct OptionsPanel: View {
     let tab: PanelTab
     @FocusState private var focus: PanelFocus?
 
-    private static let contentHeight: CGFloat = 360
+    /// A column title and four rows.
+    private static let contentHeight: CGFloat = 424
 
     private var inRows: Bool {
         if case .row? = focus { true } else { false }
@@ -340,12 +351,11 @@ private struct OptionsPanel: View {
         .padding(.top, 28)
         .padding(.bottom, 36)
         .glassEffect(.regular.tint(.black.opacity(0.4)), in: RoundedRectangle(cornerRadius: 52, style: .continuous))
-        .padding(.horizontal, 80)
         .padding(.top, 48)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(alignment: .top) {
             LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 720)
+                .frame(height: 800)
                 .ignoresSafeArea()
         }
         .accessibilityElement(children: .contain)
@@ -386,7 +396,7 @@ private struct TabContent: View {
             ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: 14) {
                     Text(section.title.uppercased())
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: PanelScale.detail, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.6))
                         .padding(.leading, tab == .info ? 0 : section.rows.first.map(isCard) == true ? Self.cardInset : ChoiceRow.textInset)
                     column(section)
@@ -453,29 +463,29 @@ private struct InfoColumn: View {
                         Text(row.title).foregroundStyle(.white.opacity(0.6))
                         Text(detail).accessibilityIdentifier("player.\(row.id)")
                     }
-                    .font(.system(size: 26, weight: .medium))
+                    .font(.system(size: PanelScale.text, weight: .medium))
                 } else {
                     Text(row.title)
-                        .font(.system(size: 38, weight: .bold))
+                        .font(.system(size: PanelScale.title, weight: .bold))
                         .lineLimit(2)
                         .gridCellColumns(2)
                         .accessibilityIdentifier("player.\(row.id)")
                 }
             }
         }
-        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: 800, alignment: .leading)
     }
 }
 
 /// A choice in a column: a fixed checkmark column and a text column, so names, details and
 /// checkmarks line up whatever the column's length.
 private struct ChoiceRow: View {
-    static let width: CGFloat = 560
+    static let width: CGFloat = 680
     /// Beside two more columns, or beside the chapter cards.
-    static let narrowWidth: CGFloat = 420
-    static let height: CGFloat = 76
-    static let inset: CGFloat = 20
-    private static let checkWidth: CGFloat = 28
+    static let narrowWidth: CGFloat = 500
+    static let height: CGFloat = 88
+    static let inset: CGFloat = 24
+    private static let checkWidth: CGFloat = 32
     private static let gap: CGFloat = 16
     /// Where a row's text starts, so the column title sits over it.
     static let textInset = inset + checkWidth + gap
@@ -487,13 +497,13 @@ private struct ChoiceRow: View {
         Button(action: choose) {
             HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 26, weight: .bold))
                     .frame(width: Self.checkWidth)
                     .opacity(row.isSelected ? 1 : 0)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(row.title).font(.system(size: 26, weight: .medium))
+                    Text(row.title).font(.system(size: PanelScale.text, weight: .medium))
                     if let detail = row.detail, !detail.isEmpty {
-                        Text(detail).font(.system(size: 20)).opacity(0.7)
+                        Text(detail).font(.system(size: PanelScale.detail)).opacity(0.7)
                     }
                 }
                 .lineLimit(1)
@@ -517,17 +527,17 @@ private struct StepperRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(row.title).font(.system(size: 26, weight: .medium))
+            Text(row.title).font(.system(size: PanelScale.text, weight: .medium))
             HStack(spacing: 20) {
                 button("minus", up: false)
                 Text(value)
-                    .font(.system(size: 26, weight: .semibold).monospacedDigit())
-                    .frame(minWidth: 120)
+                    .font(.system(size: PanelScale.text, weight: .semibold).monospacedDigit())
+                    .frame(minWidth: 144)
                     .accessibilityIdentifier("player.\(row.id).value")
                 button("plus", up: true)
             }
             if let detail = row.detail {
-                Text(detail).font(.system(size: 20)).opacity(0.7)
+                Text(detail).font(.system(size: PanelScale.detail)).opacity(0.7)
             }
         }
         .padding(.leading, ChoiceRow.textInset)
@@ -537,8 +547,8 @@ private struct StepperRow: View {
     private func button(_ symbol: String, up: Bool) -> some View {
         Button { step(up) } label: {
             Image(systemName: symbol)
-                .font(.system(size: 24, weight: .bold))
-                .frame(width: 64, height: 64)
+                .font(.system(size: 28, weight: .bold))
+                .frame(width: 76, height: 76)
         }
         .buttonStyle(RoundStyle())
         .focused(focus, equals: .row("\(row.id).\(up ? "up" : "down")"))
@@ -570,7 +580,7 @@ private struct RoundStyle: ButtonStyle {
 /// A chapter: its trickplay frame where the server has them, name and start time. The card
 /// lifts under focus, as tvOS cards do.
 private struct ChapterCard: View {
-    static let size = CGSize(width: 352, height: 198)
+    static let size = CGSize(width: 416, height: 234)
 
     let controller: PlayerController
     let row: PanelRow
@@ -591,12 +601,12 @@ private struct ChapterCard: View {
                 .frame(width: Self.size.width, height: Self.size.height)
                 LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(row.title).font(.system(size: 24, weight: .semibold)).lineLimit(1)
+                    Text(row.title).font(.system(size: 29, weight: .semibold)).lineLimit(1)
                     HStack(spacing: 8) {
                         Text(row.detail ?? "").monospacedDigit()
                         if row.isSelected { Text("· Now Playing") }
                     }
-                    .font(.system(size: 19, weight: .medium))
+                    .font(.system(size: PanelScale.detail, weight: .medium))
                     .opacity(0.75)
                 }
                 .foregroundStyle(.white)
@@ -631,10 +641,10 @@ private struct TabStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 26, weight: .semibold))
+                .font(.system(size: PanelScale.text, weight: .semibold))
                 .foregroundStyle(focused ? Color.black : .white.opacity(selected ? 1 : 0.6))
                 .padding(.horizontal, 28)
-                .padding(.vertical, 12)
+                .frame(height: PanelScale.tabHeight)
                 .controlFill(focused ? .solid(.white) : selected ? .glass(tint: .white.opacity(0.18)) : .none, in: .capsule)
                 .scaleEffect(focused ? 1.06 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
